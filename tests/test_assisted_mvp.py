@@ -87,7 +87,7 @@ def test_profile_preferences_round_trip(configuration):
     assert loaded.profile.career_entries == configuration.profile.career_entries
     assert loaded.search_criteria.weekly_hours == 30
     assert loaded.search_criteria.needs_sponsorship is True
-    assert loaded.bot.apply_mode == "watch"
+    assert loaded.bot.model_dump() == {"min_match_score": 0}
 
 
 def test_normalization_no_fabricated_metadata(job):
@@ -361,10 +361,10 @@ def test_api_never_returns_existing_key(configuration, monkeypatch):
     configuration.llm.api_key = "fixture-sensitive-key"
     monkeypatch.setattr("routes.assistant.current_config", lambda: configuration)
     monkeypatch.setattr("routes.config.load_config", lambda: configuration)
-    for url in ("/api/config", "/api/assistant/config"):
-        response = app.test_client().get(url)
-        assert response.status_code == 200
-        assert "fixture-sensitive-key" not in response.get_data(as_text=True)
+    url = "/api/assistant/config"
+    response = app.test_client().get(url)
+    assert response.status_code == 200
+    assert "fixture-sensitive-key" not in response.get_data(as_text=True)
 
 
 def test_pdf_download_and_source_registration(configuration, job, tmp_path, monkeypatch):

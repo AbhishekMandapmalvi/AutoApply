@@ -1,8 +1,8 @@
-<section class="screen hidden" id="screen-assistant" lang="pt-BR">
+<section id="screen-assistant">
   <h1 id="assistant-title">Meu perfil</h1><p id="assistant-intro"></p>
   <div id="assistant-welcome" class="card hidden">Comece pelo perfil e pelas preferências. A IA é opcional; depois, busque vagas nas empresas escolhidas.</div>
   <p id="assistant-message" role="status" aria-live="polite"></p><p id="assistant-save-status" role="status">Sem alterações pendentes.</p>
-  <div data-assistant-page="profile">
+  <div id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" data-assistant-page="profile">
     <details class="card" open><summary>Contatos</summary><div id="assistant-contact" class="assistant-grid"></div>
       <p class="text-dim">Site pessoal ou portfólio: página que apresenta seus trabalhos. Pode deixar vazio se não tiver. GitHub é um contato separado; repositórios não são importados.</p>
       <p id="assistant-contact-notes" class="text-dim" style="white-space:pre-wrap"></p>
@@ -21,7 +21,7 @@
       <details><summary>Restrições de divulgação e precisão — não entram no currículo</summary><p>Estas observações acompanham o perfil para impedir afirmações indevidas. Não são experiências ou qualificações.</p><div id="assistant-profile-constraints"></div></details>
     </div>
   </div>
-  <div data-assistant-page="preferences" hidden>
+  <div id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" data-assistant-page="preferences" hidden>
     <div class="card" id="assistant-mobility"><h2>Mobilidade profissional</h2><p>Configure aceitação direta, mudança e trabalho remoto separadamente. Países para realocação não exigem cidades cadastradas.</p>
       <p id="mobility-current-location" class="assistant-summary"></p>
       <fieldset id="assistant-work-modes"><legend>Modalidades aceitas</legend><label><input type="checkbox" value="on-site"> Presencial</label><label><input type="checkbox" value="hybrid"> Híbrido</label><label><input type="checkbox" value="remote"> Remoto</label></fieldset>
@@ -44,15 +44,14 @@
     <div class="card"><h2>Oportunidades desejadas</h2><p>Cargos e palavras incluídas orientam a busca; palavras excluídas e empresas bloqueadas são restrições.</p><div id="assistant-preferences" class="assistant-grid"></div></div>
     <details class="card"><summary>Outras preferências e idioma do currículo</summary><p>Salário, jornada, contratos, horas e idiomas exigem conferência manual quando não há dados comparáveis. Áreas e realocação são contexto, sem filtro automático.</p><div id="assistant-extra-preferences" class="assistant-grid"></div></details>
   </div>
-  <div data-assistant-page="settings" hidden>
+  <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-assistant-page="settings" hidden>
     <div class="card"><h2>Inteligência artificial — opcional</h2><p>Teste a conexão sem enviar dados pessoais. Testar não salva a configuração.</p><div id="assistant-ai" class="assistant-grid"></div>
       <p id="assistant-key-status"></p><p id="assistant-test-status" role="status">Conexão não testada.</p><details id="assistant-test-details" hidden><summary>Detalhes técnicos</summary><dl id="assistant-test-metadata"></dl></details>
       <div class="assistant-toolbar"><button class="btn btn-ghost" id="assistant-ai-test">Testar conexão</button><button class="btn btn-ghost" id="assistant-remove-key">Remover chave armazenada</button></div>
       <label><input id="assistant-use-ai" type="checkbox"> Usar IA para selecionar informações relevantes. Autorizo enviar fatos confirmados e a descrição da vaga ao provedor.</label><p class="text-dim">Os modos local e com IA preservam o texto confirmado. A seleção por IA não traduz ou reescreve o currículo. Nome e contatos não são enviados para a seleção.</p>
     </div>
-    <details class="card"><summary>Recursos históricos avançados</summary><p>Dados e documentos anteriores continuam disponíveis. Perfil, preferências e IA são configurados nas quatro áreas principais.</p><button class="btn btn-ghost" data-legacy="resumes">Biblioteca anterior</button><button class="btn btn-ghost" data-legacy="analytics">Estatísticas anteriores</button></details>
   </div>
-  <div data-assistant-page="jobs" hidden>
+  <div id="panel-jobs" role="tabpanel" aria-labelledby="tab-jobs" data-assistant-page="jobs" hidden>
     <details class="card"><summary>Empresas e fontes consultadas</summary><p>Consultamos as páginas configuradas no Greenhouse e Lever. Esta busca não cobre toda a internet.</p><div id="assistant-sources"></div>
       <div class="assistant-grid"><label>Nome da empresa<input id="source-name"></label><label>Página de carreiras suportada<input id="source-url" type="url" placeholder="https://jobs.lever.co/empresa"></label></div><button class="btn btn-ghost" id="assistant-add-source">Adicionar página de carreiras</button>
       <details><summary>Identificadores técnicos das fontes</summary><div id="assistant-boards" class="assistant-grid"></div></details>
@@ -63,8 +62,7 @@
     </div>
   </div>
   <button class="btn btn-primary" id="assistant-save">Salvar alterações</button>
-  <dialog id="assistant-preview"><button id="assistant-close-preview" class="btn btn-ghost">Fechar visualização</button><iframe title="Currículo PDF" id="assistant-pdf-frame"></iframe></dialog>
-  <dialog id="assistant-review"><h2>Revisar currículo</h2><p>Confira cada redação e sua fonte confirmada. Edições pertencem somente a esta versão.</p><div id="assistant-review-facts"></div><button id="assistant-review-confirm" class="btn btn-primary">Confirmar revisão e gerar PDF/DOCX</button><button id="assistant-review-cancel" class="btn btn-ghost">Cancelar</button></dialog>
+  <dialog id="assistant-preview" aria-label="Visualização do currículo"><button id="assistant-close-preview" class="btn btn-ghost">Fechar visualização</button><iframe title="Currículo PDF" id="assistant-pdf-frame"></iframe></dialog>
   <dialog id="assistant-import-review" aria-labelledby="assistant-import-review-title">
     <h2 id="assistant-import-review-title">Revisar importação</h2><p id="assistant-import-summary" role="status"></p>
     <p>Nenhuma informação foi aplicada ainda. Corrija os campos, exclua itens indesejados e escolha aplicar rascunhos ou confirmar os itens revisados.</p>
@@ -76,50 +74,3 @@
     <div class="assistant-toolbar"><button type="button" id="assistant-import-apply" class="btn btn-primary">Aplicar como rascunhos</button><button type="button" id="assistant-import-confirm-apply" class="btn btn-success">Confirmar itens revisados e aplicar</button><button type="button" id="assistant-import-cancel" class="btn btn-ghost">Cancelar</button></div>
   </dialog>
 </section>
-<style>
-  #screen-assistant {max-width:1120px;margin:auto;padding-bottom:40px}
-  #screen-assistant .card {margin:18px 0;padding:24px}
-  #screen-assistant summary {cursor:pointer;font-weight:600;padding:5px 0}
-  .mobility-destination {display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:12px 0}
-  .mobility-destination label {display:flex;flex-direction:column;gap:6px;flex:1;min-width:150px}
-  .geographic-badge {display:inline-block;border:1px solid currentColor;border-radius:16px;padding:4px 10px}
-  #assistant-location-summary {white-space:pre-line;line-height:1.65}
-  .geographic-relocation {color:#f2c66d}.geographic-direct {color:#90dca8}.geographic-remote {color:#8fc9ff}.geographic-review {color:#e1caa1}.geographic-outside {color:#e6a1a1}
-  #screen-assistant .activity-editor {margin:18px 0;padding:16px;border:1px solid var(--border,#738095);border-radius:8px}
-  #screen-assistant .activity-editor fieldset {min-width:0;border:1px solid var(--border,#738095);border-radius:8px;padding:14px;margin:14px 0}
-  #screen-assistant .activity-editor .assistant-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-  #screen-assistant .activity-editor .activity-wide {grid-column:1 / -1}
-  #screen-assistant .activity-editor textarea {min-height:64px}
-  #screen-assistant .activity-editor [data-activity-field=text] {min-height:110px}
-  #assistant-message {white-space:pre-wrap;margin:16px 0}
-  .assistant-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:18px 0}
-  .assistant-grid label,.assistant-toolbar label {display:flex;flex-direction:column;gap:7px}
-  #screen-assistant input:not([type=checkbox]):not([type=file]),#screen-assistant select,#screen-assistant textarea {width:100%;box-sizing:border-box;background:var(--bg,#101823);color:var(--text,#edf2f7);border:1px solid var(--border,#738095);border-radius:7px;padding:10px;font:inherit}
-  #screen-assistant textarea {min-height:110px;resize:vertical}
-  #screen-assistant button {white-space:normal}
-  .assistant-toolbar,.assistant-chips {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
-  .assistant-chip {display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border,#738095);border-radius:18px;padding:3px 10px;font-size:.9rem}
-  .assistant-chip button {border:0;background:transparent;color:inherit;cursor:pointer;font-size:1.2rem}
-  .assistant-fact,.assistant-job {border:1px solid var(--border,#738095);border-radius:10px;padding:20px;margin:14px 0}
-  .assistant-job pre {white-space:pre-wrap;font-family:inherit;max-height:450px;overflow:auto}
-  .assistant-summary {border-left:3px solid var(--accent,#65a6fa);padding:12px 16px}
-  #assistant-work-modes {display:flex;flex-wrap:wrap;gap:24px;padding:16px;border:1px solid var(--border,#738095)}
-  #assistant-preview,#assistant-review {width:min(1000px,90vw);max-height:90vh;overflow:auto;background:var(--bg,#101823);color:var(--text,#edf2f7);border:1px solid var(--border,#738095);border-radius:12px;padding:24px}
-  #assistant-preview {height:90vh} #assistant-pdf-frame {width:100%;height:85%;border:0} #screen-assistant dialog::backdrop {background:#0009}
-  #assistant-save {box-shadow:0 3px 15px #0005}
-  #screen-assistant [hidden] {display:none!important}
-  #assistant-import-review {width:min(1100px,94vw);max-height:92vh;overflow:auto;background:var(--bg,#101823);color:var(--text,#edf2f7);border:1px solid var(--border,#738095);border-radius:12px;padding:24px;margin:auto}
-  #assistant-import-review .import-wide {grid-column:1 / -1}
-  #assistant-import-review fieldset {border:1px solid var(--border,#738095);border-radius:8px;padding:14px;margin:14px 0}
-  #assistant-import-review > .assistant-toolbar {position:sticky;bottom:0;background:var(--bg,#101823);padding:12px 0;border-top:1px solid var(--border,#738095)}
-  #assistant-import-review pre {white-space:pre-wrap;max-height:240px;overflow:auto;font-family:inherit}
-  #assistant-import-review input[type=checkbox] {width:auto}
-  @media(max-width:600px) { #screen-assistant .card {padding:16px}.assistant-grid {grid-template-columns:1fr}#navbar {flex-wrap:wrap}#navbar .nav-tabs {overflow-x:auto;max-width:100%}}
-  @media(max-width:600px) {
-    #navbar {height:auto;display:grid;grid-template-columns:1fr auto;gap:0;padding:6px 12px}
-    #navbar .logo {grid-row:1;grid-column:1}
-    #navbar .nav-right {grid-row:1;grid-column:2;margin:0;font-size:.7rem}
-    #navbar .nav-tabs {grid-row:2;grid-column:1 / -1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;height:auto;overflow:visible;gap:0;margin:0}
-    #navbar .nav-tabs li a {padding:10px 4px;font-size:.75rem;line-height:1.3;text-align:center;white-space:normal;display:block}
-  }
-</style>

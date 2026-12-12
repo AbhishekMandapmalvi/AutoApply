@@ -221,7 +221,7 @@ def test_endpoint_canonicalization(endpoint, protocol, expected):
     assert destination("openai", endpoint, protocol)[0] == expected
 
 
-def test_both_http_validators_use_unsaved_selection(tmp_path, monkeypatch):
+def test_http_validator_uses_unsaved_selection(tmp_path, monkeypatch):
     from app import app
 
     monkeypatch.setenv("AUTOAPPLY_DATA_DIR", str(tmp_path))
@@ -229,10 +229,10 @@ def test_both_http_validators_use_unsaved_selection(tmp_path, monkeypatch):
     monkeypatch.setattr(ai.requests, "post", post)
     client = app.test_client()
     draft = {"provider": "openai", "model": "gpt-6.1-sol", "api_key": "fixture-secret"}
-    for route in ("/api/ai/validate", "/api/assistant/ai/test"):
-        result = client.post(route, json=draft)
-        assert result.status_code == 200 and result.json["valid"]
-        assert post.call_args.kwargs["json"]["model"] == draft["model"]
+    route = "/api/ai/validate"
+    result = client.post(route, json=draft)
+    assert result.status_code == 200 and result.json["valid"]
+    assert post.call_args.kwargs["json"]["model"] == draft["model"]
     assert not (tmp_path / "config.json").exists()
 
 
@@ -280,7 +280,7 @@ def test_legacy_vault_migration_and_removal_do_not_resurrect_key(tmp_path, monke
     assert load_config().llm.api_key == ""
 
 
-def test_environment_metadata_agrees_in_both_configuration_apis(tmp_path, monkeypatch):
+def test_configuration_reports_environment_credential_metadata(tmp_path, monkeypatch):
     from app import app
     from config.settings import AppConfig, save_config
 
@@ -292,10 +292,10 @@ def test_environment_metadata_agrees_in_both_configuration_apis(tmp_path, monkey
         llm=dict(provider="openai"),
     )
     save_config(config)
-    for route in ("/api/config", "/api/assistant/config"):
-        result = app.test_client().get(route)
-        assert (
-            result.json["llm"]["has_api_key"]
-            and result.json["llm"]["credential_source"] == "environment"
-        )
-        assert "fixture-env-secret" not in result.get_data(as_text=True)
+    route = "/api/assistant/config"
+    result = app.test_client().get(route)
+    assert (
+        result.json["llm"]["has_api_key"]
+        and result.json["llm"]["credential_source"] == "environment"
+    )
+    assert "fixture-env-secret" not in result.get_data(as_text=True)

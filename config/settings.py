@@ -328,13 +328,6 @@ def merge_search_criteria(existing, patch):
     return merged
 
 
-class ScheduleConfig(BaseModel):
-    enabled: bool = False
-    days_of_week: list[str] = ["mon", "tue", "wed", "thu", "fri"]
-    start_time: str = "09:00"  # HH:MM in 24-hour local time
-    end_time: str = "17:00"  # HH:MM in 24-hour local time
-
-
 class LLMConfig(BaseModel):
     provider: str = ""  # "anthropic" | "openai" | "google" | "deepseek"
     api_key: str = ""
@@ -344,45 +337,18 @@ class LLMConfig(BaseModel):
     credential_version: int = 2
 
 
-class ResumeReuseConfig(BaseModel):
-    """Configuration for smart resume reuse via Knowledge Base assembly."""
+class MatchingConfig(BaseModel):
+    """Preferência de pontuação do fluxo assistido."""
 
-    enabled: bool = True
-    min_score: float = 0.0
-    min_experience_bullets: int = 6
-    scoring_method: str = "auto"  # "tfidf" | "onnx" | "auto"
-    cover_letter_strategy: str = "generate"  # "generate" | "template"
-
-
-class LatexConfig(BaseModel):
-    """Configuration for LaTeX resume compilation."""
-
-    template: str = "classic"  # template name in templates/latex/
-    font_family: str = "helvetica"  # helvetica, times, palatino
-    font_size: int = 11  # 10, 11, 12
-    margin: str = "0.75in"
-
-
-class BotConfig(BaseModel):
-    enabled_platforms: list[str] = ["linkedin", "indeed"]
     min_match_score: int = 75
-    max_applications_per_day: int = 50
-    delay_between_applications_seconds: int = 45
-    search_interval_seconds: int = 1800
-    apply_mode: str = "watch"  # Automatic submission requires explicit opt-in.
-    watch_mode: bool = False  # Deprecated: use apply_mode instead
-    cover_letter_enabled: bool = True
-    cover_letter_template: str = ""
-    schedule: ScheduleConfig = ScheduleConfig()
 
 
 class AppConfig(BaseModel):
     profile: UserProfile
     search_criteria: SearchCriteria
-    bot: BotConfig = BotConfig()
+    # Campo legado do JSON, mantido para preservar a preferência já salva.
+    bot: MatchingConfig = Field(default_factory=MatchingConfig)
     llm: LLMConfig = LLMConfig()
-    resume_reuse: ResumeReuseConfig = ResumeReuseConfig()
-    latex: LatexConfig = LatexConfig()
     company_blacklist: list[str] = []
     version: str = "2.0"
 
@@ -427,13 +393,13 @@ def load_config() -> AppConfig | None:
             if stored_key:
                 keyring.set_password(KEYRING_SERVICE, credential_name, stored_key)
                 config.llm.api_key = stored_key
-                _save_config_raw(config, strip_api_key=True)
+                _save_config_raw(config)
         if stored_key:
             config.llm.api_key = stored_key
         elif config.llm.api_key:
             # Migration: move plaintext key into keyring
             keyring.set_password(KEYRING_SERVICE, credential_name, config.llm.api_key)
-            _save_config_raw(config, strip_api_key=True)
+            _save_config_raw(config)
             _logger.info("Migrated API key from config.json to OS keyring")
 
     return config
@@ -454,19 +420,14 @@ def save_config(config: AppConfig) -> None:
 
         keyring.set_password(KEYRING_SERVICE, _credential_name(config.llm), config.llm.api_key)
 
-    _save_config_raw(config, strip_api_key=True)
+    _save_config_raw(config)
 
 
-def _save_config_raw(config: AppConfig, strip_api_key: bool = False) -> None:
+def _save_config_raw(config: AppConfig) -> None:
     data_dir = get_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
     config_path = data_dir / "config.json"
     dump = config.model_dump()
-    if strip_api_key:
-        dump.get("llm", {})["api_key"] = ""
+    dump["llm"]["api_key"] = ""
     with open(config_path, "w", encoding="utf-8") as f:
         json.dump(dump, f, indent=2)
-
-
-def is_first_run() -> bool:
-    return not (get_data_dir() / "config.json").exists()

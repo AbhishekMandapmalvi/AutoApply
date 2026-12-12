@@ -18,6 +18,7 @@ def test_guided_workflow_in_chromium(tmp_path, monkeypatch):
     from app import app
 
     monkeypatch.setenv("AUTOAPPLY_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("AUTOAPPLY_DEV", raising=False)
     monkeypatch.setattr(app_state, "db", Database(tmp_path / "browser.db"))
     monkeypatch.setattr("config.settings._check_keyring", lambda: True)
     vault = {}

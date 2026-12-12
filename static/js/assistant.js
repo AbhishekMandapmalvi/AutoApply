@@ -1,7 +1,5 @@
 import { apiFetch, escHtml as esc } from './api.js';
 import { aiFields, readAI, bindAI, testAI, credentialStatus } from './ai-config.js';
-import { state } from './state.js';
-import { updateAIIndicators } from './ai-status.js';
 import { openImportReview } from './import-review.js';
 import { activityEditor, collectActivities, changeActivity } from './activities.js';
 import { loadMobility, readMobility, mobilitySummary, bindMobility, geographyLabels, compareGeography } from './mobility.js';
@@ -11,6 +9,12 @@ let previewUrl;
 let activePage='profile', cities=[], sourceNames={}, dirty=new Set();
 let generationConstraints=[], contactNotes=[];
 const $ = id => document.getElementById(id);
+
+function setAIStatus(available) {
+  const indicator = $('nav-ai-indicator');
+  indicator.textContent = available ? 'IA configurada' : 'IA não configurada';
+  indicator.classList.toggle('available', Boolean(available));
+}
 const statuses = {saved:'Descoberta', skipped:'Não tenho interesse', selected:'Quero me candidatar', resume_prepared:'Currículo preparado', applied:'Candidatura realizada', response_received:'Resposta recebida', interview:'Entrevista', rejected:'Rejeitada', accepted:'Contratado'};
 const categories = {experience:'Experiência profissional', education:'Formação acadêmica', project:'Projeto', skill:'Competência', language:'Idioma', certification:'Certificação', research:'Pesquisa / monitoria / publicação', other:'Outras informações'};
 const contacts = [['first_name','Nome'],['last_name','Sobrenome'],['email','E-mail'],['phone_country_code','Código telefônico'],['phone','Telefone'],['city','Cidade'],['state','Estado'],['country','País'],['linkedin_url','LinkedIn'],['github_url','GitHub'],['portfolio_url','Portfólio'],['professional_links','Outros links profissionais','list']];
@@ -96,7 +100,7 @@ async function save() {
   await apiFetch('/api/assistant/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   $('ai-api_key').value='';
   config=await apiFetch('/api/assistant/config');dirty.clear();
-  state.aiAvailable=!!config.llm.available;updateAIIndicators();
+  setAIStatus(config.llm.available);
   $('assistant-welcome').classList.toggle('hidden',!!config.profile.first_name||!!entries.length);
   $('assistant-key-status').textContent=credentialStatus(config.llm);
   $('assistant-save-status').textContent='Alterações salvas neste computador.';
@@ -155,6 +159,7 @@ export async function loadAssistant(page='profile') {
       sourceNames={...(config.search_criteria.source_names||{})};
       document.querySelectorAll('#assistant-work-modes input').forEach(el=>el.checked=config.search_criteria.remote_only?el.value==='remote':(!config.search_criteria.work_modes.length||config.search_criteria.work_modes.includes(el.value))&&(el.value!=='remote'||config.search_criteria.mobility.remote_enabled));
       $('assistant-ai').innerHTML=aiFields(config.llm,'ai');
+      setAIStatus(config.llm.available);
       $('assistant-key-status').textContent=credentialStatus(config.llm);
       bindAI('ai',text=>{$('assistant-key-status').textContent=text;$('assistant-test-status').textContent='Configuração alterada. Teste novamente.';markDirty('settings');});
       $('assistant-min-score').value=config.bot.min_match_score;
@@ -188,10 +193,9 @@ function initEvents() {
     if(boardPrefs.some(f=>id===`pref-${f[0]}`))showSources();
   };
   $('screen-assistant').addEventListener('click',e=>{
-    const add=e.target.closest('[data-chip-add]'),remove=e.target.closest('[data-chip-remove]'),legacy=e.target.closest('[data-legacy]');
+    const add=e.target.closest('[data-chip-add]'),remove=e.target.closest('[data-chip-remove]');
     if(add)chipAction(add.dataset.chipAdd);
     if(remove)chipAction(remove.dataset.chipRemove,remove.dataset.value);
-    if(legacy)window.switchScreen(legacy.dataset.legacy);
   });
   $('screen-assistant').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.chipInput){e.preventDefault();chipAction(e.target.dataset.chipInput);}});
   $('assistant-add-fact').onclick=()=>{collectEntries();entries.push({id:crypto.randomUUID(),category:$('assistant-new-category').value,text:'',source:'manual',confirmed:false});showFacts();markDirty('profile');};
@@ -232,7 +236,7 @@ function initEvents() {
   $('assistant-remove-key').onclick=()=>action(async()=>{
     if(dirty.has('settings'))throw new Error('Salve primeiro o destino selecionado para remover sua chave armazenada.');
     const r=await apiFetch('/api/ai/credential',{method:'DELETE'});$('ai-api_key').value='';config.llm=r.llm;
-    state.aiAvailable=!!r.llm?.available;updateAIIndicators();
+    setAIStatus(r.llm?.available);
     $('assistant-key-status').textContent=credentialStatus(r.llm);$('assistant-test-status').textContent='Chave removida do cofre. Variáveis de ambiente são gerenciadas fora do aplicativo.';
   });
   ['assistant-filter','assistant-min-score','assistant-status-filter','assistant-geography-filter','assistant-sort'].forEach(id=>$(id).oninput=renderJobs);
@@ -281,5 +285,4 @@ function initEvents() {
   $('assistant-jobs').onchange=e=>{const s=e.target.closest('[data-job-status]');if(s)action(async()=>{await apiFetch(`/api/assistant/jobs/${s.dataset.jobStatus}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:s.value})});await refresh();message('Estado registrado no histórico.');});};
   $('assistant-close-preview').onclick=()=>{$('assistant-preview').close();$('assistant-pdf-frame').src='about:blank';if(previewUrl)URL.revokeObjectURL(previewUrl);};
   window.addEventListener('beforeunload',e=>{if(dirty.size){e.preventDefault();e.returnValue='';}});
-  window.addEventListener('autoapply-config-saved',()=>{if(!dirty.size){config=null;loadAssistant(activePage);}});
 }

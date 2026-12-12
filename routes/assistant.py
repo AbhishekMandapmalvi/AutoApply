@@ -48,7 +48,7 @@ def current_config():
             bio="",
         ),
         search_criteria=dict(job_titles=[], locations=[]),
-        bot=dict(min_match_score=0, apply_mode="watch"),
+        bot=dict(min_match_score=0),
     )
 
 
@@ -356,11 +356,3 @@ def kb_suggestions():
             )
         )
     return jsonify(entries=result)
-
-
-@assistant_bp.post("/api/assistant/ai/test")
-def test_ai():
-    # The legacy and guided screens use exactly the same diagnosis, including drafts.
-    from routes.config import validate_ai_key
-
-    return validate_ai_key()

@@ -24,8 +24,6 @@ def application(tmp_path, monkeypatch):
     import app_state
     from app import app
 
-    monkeypatch.setattr(app_state.socketio.server.eio, "allow_upgrades", False)
-
     monkeypatch.setenv("AUTOAPPLY_DATA_DIR", str(tmp_path))
     monkeypatch.setattr("config.settings._check_keyring", lambda: False)
     db = Database(tmp_path / "browser.db")
@@ -121,7 +119,7 @@ def test_mobility_configuration_persistence_badges_filtering_and_sorting(applica
         cfg = load_config()
         assert len(cfg.search_criteria.mobility.destinations) == 21
         assert cfg.search_criteria.mobility.available_from == "2027-02-01"
-        assert cfg.profile.city == "Cidade de residência" and cfg.bot.apply_mode == "watch"
+        assert cfg.profile.city == "Cidade de residência"
         page.reload()
         page.locator('[data-screen="preferences"]').click()
         expect(page.locator("[data-destination-country]")).to_have_count(21)

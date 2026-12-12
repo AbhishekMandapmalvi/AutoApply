@@ -281,23 +281,6 @@ def test_priorities_change_ranking_without_changing_fit_or_excluding_selected_co
     assert {"Alemanha", "Japão", "Coreia do Sul", "Portugal"} <= set(search_locations(criteria))
 
 
-@pytest.mark.parametrize("engine", ["linkedin", "indeed"])
-def test_legacy_searchers_include_country_wide_destinations(criteria, monkeypatch, engine):
-    from bot.search.indeed import IndeedSearcher
-    from bot.search.linkedin import LinkedInSearcher
-
-    searcher = LinkedInSearcher() if engine == "linkedin" else IndeedSearcher()
-    queried = []
-    monkeypatch.setattr(
-        searcher,
-        "_search_page",
-        lambda page, title, location, *args: queried.append(location) or iter([]),
-    )
-    list(searcher.search(criteria, page=object()))
-    assert {"Alemanha", "Japão", "Coreia do Sul", "Portugal", "Remote"} <= set(queried)
-    assert not any("Busan" in q for q in queried)
-
-
 def test_duplicate_country_alias_migration_does_not_lose_legacy_values():
     data = dict(job_titles=[], locations=["Old City"], countries=["Germany", "Japan", "Alemanha"])
     result = SearchCriteria(**data)
@@ -429,9 +412,8 @@ def test_remote_scope_never_converts_hq_or_negative_clauses_to_permission(
     assert location_eligibility(profile, criteria, job)["category"] == expected
 
 
-@pytest.mark.parametrize("route", ["/api/assistant/config", "/api/config"])
 def test_search_ranks_before_limit_and_preference_changes_reevaluate_history(
-    profile, criteria, tmp_path, monkeypatch, route
+    profile, criteria, tmp_path, monkeypatch
 ):
     import app_state
     from app import app
@@ -488,7 +470,8 @@ def test_search_ranks_before_limit_and_preference_changes_reevaluate_history(
         if country(d.country) != "coreia do sul"
     ]
     response = app.test_client().put(
-        route, json=dict(search_criteria=dict(mobility=dict(destinations=destinations)))
+        "/api/assistant/config",
+        json=dict(search_criteria=dict(mobility=dict(destinations=destinations))),
     )
     assert response.status_code == 200
     history = list_jobs(db)
@@ -501,7 +484,7 @@ def test_search_ranks_before_limit_and_preference_changes_reevaluate_history(
             ).fetchone()[0]
             == before
         )
-    assert load_config().bot.apply_mode == "watch"
+    assert load_config().bot.min_match_score == 0
     cfg.search_criteria.max_results = 2
     limited = search_jobs(Database(tmp_path / "limited.db"), cfg)
     assert limited["matching"] == 5 and len(limited["job_ids"]) == 2
