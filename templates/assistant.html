@@ -1,8 +1,9 @@
 <section id="screen-assistant">
   <h1 id="assistant-title">Meu perfil</h1><p id="assistant-intro"></p>
-  <div id="assistant-welcome" class="card hidden">Comece pelo perfil e pelas preferências. A IA é opcional; depois, busque vagas nas empresas escolhidas.</div>
   <p id="assistant-message" role="status" aria-live="polite"></p><p id="assistant-save-status" role="status">Sem alterações pendentes.</p>
   <div id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" data-assistant-page="profile">
+    {% include 'interview.html' %}
+    <details class="card" id="assistant-profile-editor"><summary>Revisão do perfil</summary>
     <details class="card" open><summary>Contatos</summary><div id="assistant-contact" class="assistant-grid"></div>
       <p class="text-dim">Site pessoal ou portfólio: página que apresenta seus trabalhos. Pode deixar vazio se não tiver. GitHub é um contato separado; repositórios não são importados.</p>
       <p id="assistant-contact-notes" class="text-dim" style="white-space:pre-wrap"></p>
@@ -10,7 +11,7 @@
     </details>
     <div class="card"><h2>Trajetória e competências</h2><p>Registre fatos da sua trajetória. Apenas informações confirmadas entram nos currículos.</p>
       <div class="assistant-toolbar"><label>Tipo de informação<select id="assistant-new-category"></select></label><button class="btn btn-primary" id="assistant-add-fact">Adicionar informação</button></div>
-      <details><summary>Importar ou recuperar informações</summary><p>PDF, DOCX, TXT ou Markdown, até 5 MB. O texto é extraído localmente primeiro.</p>
+      <details id="assistant-import-block"><summary>Importar ou recuperar informações</summary><p>PDF, DOCX, TXT ou Markdown, até 5 MB. O texto é extraído localmente primeiro.</p>
         <label>Modo de importação<select id="assistant-import-mode"><option value="structured">Extração estruturada local (títulos e campos, sem IA)</option><option value="ai">Importação inteligente com IA quando necessária</option><option value="basic">Importação básica de texto (sem extração de campos)</option></select></label>
         <p id="assistant-import-mode-help">A extração local aproveita títulos e campos de Markdown, DOCX, PDF e TXT. Você revisa os campos antes de aplicá-los.</p>
         <label id="assistant-import-consent" hidden><input id="assistant-import-ai" type="checkbox"> Autorizo enviar o texto necessário ao provedor configurado quando a estrutura local não for suficiente. Notas de confidencialidade são tratadas como restrições.</label>
@@ -20,6 +21,7 @@
       <button class="btn btn-ghost" id="assistant-confirm-all">Confirmar todos os rascunhos revisados abaixo</button><div id="assistant-facts"></div>
       <details><summary>Restrições de divulgação e precisão — não entram no currículo</summary><p>Estas observações acompanham o perfil para impedir afirmações indevidas. Não são experiências ou qualificações.</p><div id="assistant-profile-constraints"></div></details>
     </div>
+    </details>
   </div>
   <div id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" data-assistant-page="preferences" hidden>
     <div class="card" id="assistant-mobility"><h2>Mobilidade profissional</h2><p>Configure aceitação direta, mudança e trabalho remoto separadamente. Países para realocação não exigem cidades cadastradas.</p>
@@ -36,7 +38,12 @@
       <label>Condições para avaliar a mudança<textarea id="mobility-relocation_conditions" placeholder="Ex.: remuneração, custo de vida, contrato e apoio à mudança"></textarea></label>
       <div class="assistant-grid"><label>Disponível a partir de (opcional)<input type="date" id="mobility-available_from"></label><label>Disponibilidade futura e condições de início<textarea id="mobility-availability_notes"></textarea></label></div>
       <details><summary>Autorização de trabalho e parâmetro financeiro (opcionais)</summary><p>Informe apenas autorizações que você já possui. Destinos desejados e residência não comprovam autorização. Salário ausente ou incomparável gera revisão.</p>
-        <label>Países com autorização de trabalho declarada (separados por vírgula)<input id="mobility-work_authorization_countries"></label>
+        <div class="assistant-grid">
+          <label>Cidadanias (países separados por vírgula)<input id="mobility-citizenship_countries"></label>
+          <label>Passaportes válidos (somente os países)<input id="mobility-valid_passport_countries"></label>
+          <label>Países onde você já tem autorização para trabalhar<input id="mobility-work_authorization_countries"></label>
+          <label>Países onde você precisaria de patrocínio de visto<input id="mobility-sponsorship_countries"></label>
+        </div>
         <div class="assistant-grid"><label>Mínimo bruto para avaliar mudança<input type="number" min="0" id="mobility-salary_min"></label><label>Moeda do parâmetro<input id="mobility-salary_currency" placeholder="Ex.: EUR"></label><label>Período<select id="mobility-salary_period"><option value="">Não definido</option><option value="annual">Anual</option><option value="monthly">Mensal</option><option value="hourly">Por hora</option></select></label></div>
       </details>
       <h3>Resumo das regras</h3><p id="assistant-location-summary" class="assistant-summary" aria-live="polite"></p>
@@ -65,9 +72,11 @@
   <dialog id="assistant-preview" aria-label="Visualização do currículo"><button id="assistant-close-preview" class="btn btn-ghost">Fechar visualização</button><iframe title="Currículo PDF" id="assistant-pdf-frame"></iframe></dialog>
   <dialog id="assistant-import-review" aria-labelledby="assistant-import-review-title">
     <h2 id="assistant-import-review-title">Revisar importação</h2><p id="assistant-import-summary" role="status"></p>
-    <p>Nenhuma informação foi aplicada ainda. Corrija os campos, exclua itens indesejados e escolha aplicar rascunhos ou confirmar os itens revisados.</p>
+    <p id="assistant-review-instructions">Corrija os campos, exclua itens indesejados e escolha aplicar rascunhos ou confirmar os itens revisados.</p>
     <p id="assistant-import-review-warnings" role="status" style="white-space:pre-wrap"></p>
     <div id="assistant-import-legacy"></div>
+    <div id="assistant-interview-saved"></div>
+    <div id="assistant-interview-preferences"></div>
     <h3>Contatos</h3><div id="assistant-import-review-contacts" class="assistant-grid"></div><p id="assistant-import-contact-notes" style="white-space:pre-wrap"></p>
     <div id="assistant-import-review-facts"></div>
     <details open><summary>Restrições preservadas (fora do conteúdo do currículo)</summary><ul id="assistant-import-review-constraints"></ul></details>

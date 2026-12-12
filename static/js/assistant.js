@@ -1,11 +1,12 @@
 import { apiFetch, escHtml as esc } from './api.js';
 import { aiFields, readAI, bindAI, testAI, credentialStatus } from './ai-config.js';
+import { bindInterview } from './interview.js';
 import { openImportReview } from './import-review.js';
 import { activityEditor, collectActivities, changeActivity } from './activities.js';
 import { loadMobility, readMobility, mobilitySummary, bindMobility, geographyLabels, compareGeography } from './mobility.js';
 
 let config, entries = [], jobs = [], busy = false;
-let previewUrl;
+let previewUrl, renderInterview;
 let activePage='profile', cities=[], sourceNames={}, dirty=new Set();
 let generationConstraints=[], contactNotes=[];
 const $ = id => document.getElementById(id);
@@ -23,7 +24,7 @@ const fields = [['category','Categoria','category'],['organization','Empresa / i
 const split = value => value.split(',').map(x=>x.trim()).filter(Boolean);
 const pageInfo = {profile:['Meu perfil','Cadastre ou importe sua trajetória e confirme o que poderá entrar nos currículos.'], preferences:['Preferências de vagas','Defina onde e como aceita trabalhar. Campos opcionais vazios não restringem a busca.'], jobs:['Vagas e candidaturas','Busque oportunidades nas empresas escolhidas e prepare seu currículo antes de abrir a vaga.'], settings:['Configurações','Configure e teste a IA opcionalmente. O teste funciona mesmo com o perfil vazio.']};
 const markDirty = page => {dirty.add(page);$('assistant-save-status').textContent='Alterações pendentes. Elas são mantidas ao navegar entre as quatro áreas.';};
-const basicPrefs = preferences.filter(f=>['job_titles','keywords_include','keywords_exclude','experience_levels','max_results'].includes(f[0]));
+const basicPrefs = preferences.filter(f=>['job_titles','keywords_include','keywords_exclude','experience_levels','salary_min','max_results'].includes(f[0]));
 const extraPrefs = preferences.filter(f=>!['job_titles','keywords_include','keywords_exclude','experience_levels','max_results','locations','work_modes','remote_only','countries','willing_to_relocate','salary_min','greenhouse_boards','lever_boards'].includes(f[0]));
 const boardPrefs = preferences.filter(f=>['greenhouse_boards','lever_boards'].includes(f[0]));
 function factFields(e) {
@@ -63,7 +64,7 @@ function collectEntries() {
   entries = entries.map((e,i)=>({...e,...read(`fact-${i}`,factFields(e)),confirmed:$(`fact-${i}-confirmed`).checked}));
 }
 function showFacts() {
-  $('assistant-facts').innerHTML = entries.map((e,i)=>`<details class="assistant-fact" ${e.confirmed||e.import_key?'':'open'}><summary>${esc(categories[e.category]||'Informação')} · ${e.organization?esc(e.organization)+' | ':''}${esc(e.title||e.organization||`Informação ${i+1}`)} · ${e.confirmed?'Confirmada':'Precisa de revisão'}${e.activities?.length?' | '+esc(e.activities.map(a=>a.title).join(', ')):''}</summary><p class="text-dim">Origem: ${esc(e.source||'manual')}</p><div class="assistant-grid">${factFields(e).map(f=>field(`fact-${i}`,f,e[f[0]])).join('')}</div>${(e.date_notes||[]).length?'<p class="text-dim">'+esc(e.date_notes.join(' · '))+'</p>':''}${e.category==='experience'?activityEditor(e.activities||[],i,e.organization):''}${e.proficiency_basis?'<p>Proficiência: '+esc(e.proficiency_basis)+'</p>':''}<label><input id="fact-${i}-confirmed" type="checkbox" ${e.confirmed?'checked':''}> Revisei e confirmo esta informação</label> <button class="btn btn-ghost" data-remove-fact="${i}">Excluir rascunho</button></details>`).join('') || '<p>Nenhuma informação adicionada.</p>';
+  $('assistant-facts').innerHTML = entries.map((e,i)=>`<details class="assistant-fact" ${e.confirmed||e.import_key?'':'open'}><summary>${esc(categories[e.category]||'Informação')} · ${e.organization?esc(e.organization)+' | ':''}${esc(e.title||e.organization||`Informação ${i+1}`)} · ${e.confirmed?'Confirmada':'Precisa de revisão'}${e.activities?.length?' | '+esc(e.activities.map(a=>a.title).join(', ')):''}</summary><p class="text-dim">Origem: ${esc(e.source||'manual')}</p>${e.source_excerpt?'<details><summary>Trecho de origem</summary><pre>'+esc(e.source_excerpt)+'</pre></details>':''}<div class="assistant-grid">${factFields(e).map(f=>field(`fact-${i}`,f,e[f[0]])).join('')}</div>${(e.date_notes||[]).length?'<p class="text-dim">'+esc(e.date_notes.join(' · '))+'</p>':''}${e.category==='experience'?activityEditor(e.activities||[],i,e.organization):''}${e.proficiency_basis?'<p>Proficiência: '+esc(e.proficiency_basis)+'</p>':''}<label><input id="fact-${i}-confirmed" type="checkbox" ${e.confirmed?'checked':''}> Revisei e confirmo esta informação</label> <button class="btn btn-ghost" data-remove-fact="${i}">Excluir rascunho</button></details>`).join('') || '<p>Nenhuma informação adicionada.</p>';
 }
 function showImportMetadata() {
   $('assistant-contact-notes').textContent=contactNotes.join('\n');
@@ -101,7 +102,7 @@ async function save() {
   $('ai-api_key').value='';
   config=await apiFetch('/api/assistant/config');dirty.clear();
   setAIStatus(config.llm.available);
-  $('assistant-welcome').classList.toggle('hidden',!!config.profile.first_name||!!entries.length);
+  renderInterview?.();
   $('assistant-key-status').textContent=credentialStatus(config.llm);
   $('assistant-save-status').textContent='Alterações salvas neste computador.';
   message('Perfil e preferências salvos. Apenas informações confirmadas serão usadas.');
@@ -165,19 +166,94 @@ export async function loadAssistant(page='profile') {
       $('assistant-min-score').value=config.bot.min_match_score;
       $('assistant-new-category').innerHTML=Object.entries(categories).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
       $('assistant-status-filter').insertAdjacentHTML('beforeend',Object.entries(statuses).map(([k,v])=>`<option value="${k}">${v}</option>`).join(''));
-      $('assistant-welcome').classList.toggle('hidden',!!config.profile.first_name||!!entries.length);
       showFacts(); showCities();showSources(); initEvents();
+    }
+    if (!renderInterview) {
+      renderInterview = await bindInterview({
+        beforeStart: save,
+        onImport: () => {
+          $('assistant-profile-editor').open = true;
+          $('assistant-import-block').open = true;
+          $('assistant-import').focus();
+        },
+        onReview: reviewInterview,
+        onApprove: save,
+        aiAvailable: () => config.llm.available,
+      });
     }
     await refresh();
   } catch(e) {message(e.message,true);}
 }
+function applyReviewedProfile(review) {
+  const updated=new Map((review.updates||[]).map(e=>[e.id,e]));entries=entries.map(e=>updated.get(e.id)||e);
+  const replaced=new Set(review.replace_ids||[]);entries=entries.filter(e=>!replaced.has(e.id));
+  const keys=new Set(entries.map(e=>e.import_key||e.id));
+  entries.push(...review.entries.filter(e=>!keys.has(e.import_key||e.id)));
+  for(const [key,value]of Object.entries(review.contacts)){const input=$(`contact-${key}`);if(input)input.value=value;}
+  if(review.contacts.city)$('contact-location-reference').checked=!!review.location_is_reference;
+  const ruleIds=new Set(generationConstraints.map(c=>c.id));generationConstraints.push(...review.constraints.filter(c=>!ruleIds.has(c.id)));
+  contactNotes=[...new Set([...contactNotes,...review.contact_notes])];
+  showFacts();showImportMetadata();markDirty('profile');
+}
+
+function applyInterviewPreferences(values) {
+  if (!Object.keys(values).length) return;
+  for (const [key, value] of Object.entries(values)) {
+    if (key === 'direct_locations') cities = value;
+    else if (key === 'work_modes') {
+      document.querySelectorAll('#assistant-work-modes input').forEach(input => {
+        input.checked = value.includes(input.value);
+      });
+    } else if (key === 'salary_min') $('pref-salary_min').value = value;
+    else if (key.endsWith('_countries')) $('mobility-' + key).value = value.join(', ');
+    else {
+      const spec = preferences.find(([name]) => name === key);
+      $('pref-' + key).closest('label').outerHTML = field('pref', spec, value);
+    }
+  }
+  showCities();
+  markDirty('preferences');
+}
+
+function reviewInterview(state, done) {
+  collectEntries();
+  const currentContacts = read('contact', contacts);
+  const currentPreferences = {
+    ...readMobility(cities),
+    ...read('pref', [...basicPrefs, ...extraPrefs]),
+    work_modes: dirty.has('preferences')
+      ? [...document.querySelectorAll('#assistant-work-modes input:checked')].map(input => input.value)
+      : config.search_criteria.work_modes,
+  };
+  openImportReview({
+    mode: 'interview',
+    source: 'Entrevista',
+    entries: state.facts,
+    preferences: state.preferences,
+    currentPreferences,
+    contactNotes,
+    generationConstraints,
+    ai_used: state.exchanges.some(turn => turn.used_ai),
+  }, {currentEntries: entries, currentContacts, onApply: review => {
+    applyReviewedProfile(review);
+    applyInterviewPreferences(review.preferences);
+    $('assistant-profile-editor').open = true;
+    if (state.status === 'approved') {
+      message('Revisão aplicada. Salve para registrar as alterações.');
+    }
+    done();
+  }});
+}
+
 function initEvents() {
   bindMobility(()=>{markDirty('preferences');showCities();});
   $('screen-assistant').addEventListener('input',e=>{
-    if(e.target.id==='assistant-filter'||e.target.id==='assistant-status-filter')return;
+    if(e.target.id==='assistant-filter'||e.target.id==='assistant-status-filter'||e.target.closest('#assistant-interview'))return;
     const page=e.target.closest('[data-assistant-page]')?.dataset.assistantPage;
     if(page)markDirty(page);
-    if(e.target.closest('#assistant-facts')&&e.target.matches('[data-activity-field]'))$(`fact-${e.target.dataset.index}-confirmed`).checked=false;
+    const fact = e.target.closest('#assistant-facts .assistant-fact');
+    const confirmation = fact?.querySelector('[id$="-confirmed"]');
+    if (confirmation && e.target !== confirmation) confirmation.checked = false;
   });
   $('screen-assistant').addEventListener('change',e=>{
     if(e.target.closest('#assistant-work-modes'))showCities();
@@ -186,6 +262,8 @@ function initEvents() {
   const chipAction=(id,remove)=>{
     const input=$(id),list=split(input.value),value=remove??$(`${id}-new`).value.trim();
     if(!value)return;
+    const confirmation = input.closest('.assistant-fact')?.querySelector('[id$="-confirmed"]');
+    if (confirmation) confirmation.checked = false;
     const updated=remove?list.filter(x=>x!==value):[...new Set([...list,value])];
     input.value=updated.join(', ');$(`${id}-new`).value='';
     $(`${id}-chips`).innerHTML=updated.map(x=>`<span class="assistant-chip">${esc(x)}<button type="button" data-chip-remove="${id}" data-value="${esc(x)}" aria-label="Remover ${esc(x)}">×</button></span>`).join('');
@@ -237,6 +315,7 @@ function initEvents() {
     if(dirty.has('settings'))throw new Error('Salve primeiro o destino selecionado para remover sua chave armazenada.');
     const r=await apiFetch('/api/ai/credential',{method:'DELETE'});$('ai-api_key').value='';config.llm=r.llm;
     setAIStatus(r.llm?.available);
+    renderInterview?.();
     $('assistant-key-status').textContent=credentialStatus(r.llm);$('assistant-test-status').textContent='Chave removida do cofre. Variáveis de ambiente são gerenciadas fora do aplicativo.';
   });
   ['assistant-filter','assistant-min-score','assistant-status-filter','assistant-geography-filter','assistant-sort'].forEach(id=>$(id).oninput=renderJobs);
@@ -255,15 +334,7 @@ function initEvents() {
       }
       $('assistant-import-suggestions').textContent='';
       openImportReview(result,{currentEntries:entries,currentContacts:read('contact',contacts),onApply:review=>{
-        const updated=new Map((review.updates||[]).map(e=>[e.id,e]));entries=entries.map(e=>updated.get(e.id)||e);
-        const replaced=new Set(review.replace_ids||[]);entries=entries.filter(e=>!replaced.has(e.id));
-        const keys=new Set(entries.map(e=>e.import_key||e.id));
-        entries.push(...review.entries.filter(e=>!keys.has(e.import_key||e.id)));
-        for(const [key,value]of Object.entries(review.contacts)){const input=$(`contact-${key}`);if(input)input.value=value;}
-        if(review.contacts.city)$('contact-location-reference').checked=!!review.location_is_reference;
-        const ruleIds=new Set(generationConstraints.map(c=>c.id));generationConstraints.push(...review.constraints.filter(c=>!ruleIds.has(c.id)));
-        contactNotes=[...new Set([...contactNotes,...review.contact_notes])];
-        showFacts();showImportMetadata();markDirty('profile');
+        applyReviewedProfile(review);
         message(`Importação revisada aplicada aos campos. ${review.duplicate_count} duplicatas ignoradas. Salve o perfil para persistir. Itens não confirmados permanecem rascunhos.`);
       }});
       message('Revise os contatos e as categorias na janela de importação. Nada foi aplicado ainda.');

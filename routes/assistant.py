@@ -23,6 +23,7 @@ from core.assisted_workflow import (
     search_jobs,
 )
 from core.document_parser import extract_import_text
+from core.interview import load_interview
 from core.job_discovery import verify_url
 from core.location_rules import geographic_rank
 from core.profile_import import basic_text_draft, draft_profile, intelligent_draft
@@ -179,6 +180,9 @@ def jobs():
 
 @assistant_bp.post("/api/assistant/search")
 def search():
+    interview = load_interview(get_data_dir())
+    if interview is not None and interview.status != "approved":
+        abort(409, description="Revise e aprove seu perfil em Meu perfil antes de pesquisar vagas.")
     config = current_config()
     return _task(lambda: search_jobs(app_state.db, config))
 

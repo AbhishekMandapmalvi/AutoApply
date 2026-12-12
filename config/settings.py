@@ -210,6 +210,9 @@ class MobilityPreferences(BaseModel):
     available_from: str = ""
     availability_notes: str = ""
     work_authorization_countries: list[str] = []
+    citizenship_countries: list[str] = []
+    valid_passport_countries: list[str] = []
+    sponsorship_countries: list[str] = []
     salary_min: float | None = Field(default=None, ge=0)
     salary_currency: str = ""
     salary_period: Literal["annual", "monthly", "hourly"] | None = None

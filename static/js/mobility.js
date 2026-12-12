@@ -1,6 +1,7 @@
 import { escHtml as esc } from './api.js';
 
 let destinations=[];
+const statusCountries = ['citizenship_countries', 'valid_passport_countries', 'work_authorization_countries', 'sponsorship_countries'];
 const $=id=>document.getElementById(id);
 const bool=value=>value===''?null:value==='true';
 const split=value=>value.split(',').map(x=>x.trim()).filter(Boolean);
@@ -19,7 +20,7 @@ export function loadMobility(criteria,profile){
   destinations=structuredClone(m.destinations||[]);renderDestinations();
   for(const key of ['domestic_relocation','international_relocation'])$(`mobility-${key}`).value=m[key]===null?'':String(m[key]);
   for(const key of ['relocation_conditions','available_from','availability_notes','salary_min','salary_currency','salary_period'])$(`mobility-${key}`).value=m[key]??'';
-  $('mobility-work_authorization_countries').value=(m.work_authorization_countries||[]).join(', ');
+  for (const key of statusCountries) $(`mobility-${key}`).value = (m[key] || []).join(', ');
   $('mobility-current-location').textContent=profile.location_is_reference?'A localização do perfil é apenas referência. Confirme sua residência em Meu perfil antes de avaliar trabalho remoto.':`Residência informada em Meu perfil: ${[profile.city,profile.state,profile.country].filter(Boolean).join(', ')||'não informada'}. Destinos e localidades aceitas não alteram sua residência.`;
 }
 
@@ -30,7 +31,7 @@ export function readMobility(cities){
     relocation_conditions:$('mobility-relocation_conditions').value.trim(),
     remote_enabled:$('assistant-work-modes').querySelector('[value=remote]').checked,
     available_from:$('mobility-available_from').value,availability_notes:$('mobility-availability_notes').value.trim(),
-    work_authorization_countries:split($('mobility-work_authorization_countries').value),
+    ...Object.fromEntries(statusCountries.map(key => [key, split($(`mobility-${key}`).value)])),
     salary_min:$('mobility-salary_min').value===''?null:Number($('mobility-salary_min').value),
     salary_currency:$('mobility-salary_currency').value.trim().toUpperCase(), salary_period:$('mobility-salary_period').value||null};
 }

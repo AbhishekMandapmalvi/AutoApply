@@ -276,3 +276,21 @@ dialog::backdrop { background: #0009; }
 @media (max-width: 540px) {
   .activity-editor .assistant-grid { grid-template-columns: 1fr; }
 }
+
+.interview { max-width: 56rem; }
+.interview-history {
+  list-style: none;
+  padding: 0;
+  max-height: 20rem;
+  overflow: auto;
+}
+.interview-history li {
+  border-left: 3px solid var(--border);
+  padding: .55rem .8rem;
+  margin-bottom: .5rem;
+}
+.interview-history p { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }
+.interview textarea { width: 100%; margin-block: .35rem; }
+.interview h3 { overflow-wrap: anywhere; }
+#assistant-profile-editor { margin-top: 1rem; }
+#assistant-interview-preferences label { display: block; margin-bottom: .75rem; }

@@ -76,6 +76,7 @@ def test_guided_workflow_in_chromium(tmp_path, monkeypatch):
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(f"http://127.0.0.1:{server.server_port}")
+            page.locator("#assistant-profile-editor > summary").click()
             expect(page.locator("#contact-first_name")).to_be_visible()
             assert page.locator("#navbar a[role=tab]").count() == 4
             page.locator('[data-screen="configuration"]').click()

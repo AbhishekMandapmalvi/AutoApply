@@ -49,6 +49,7 @@ def application(tmp_path, monkeypatch):
 
 def open_import(page, url):
     page.goto(url)
+    page.locator("#assistant-profile-editor > summary").click()
     expect(page.locator("#contact-first_name")).to_be_visible()
     page.get_by_text("Importar ou recuperar informações", exact=True).click()
 
@@ -176,6 +177,7 @@ def test_client_activity_crud_and_explicit_reimport_preserve_existing_history(
         )
         assert saved.activities[1].text == "Entregas e sprints revisadas"
         page.reload()
+        page.locator("#assistant-profile-editor > summary").click()
         first = page.locator("#assistant-facts .assistant-fact").first
         expect(first.locator("summary").first).to_contain_text("Grupo Horizonte")
         first.locator("summary").first.click()
@@ -208,6 +210,7 @@ def test_client_activity_crud_and_explicit_reimport_preserve_existing_history(
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         assert len(load_config().profile.career_entries[0].activities) == 3
         page.reload()
+        page.locator("#assistant-profile-editor > summary").click()
         page.get_by_text("Importar ou recuperar informações", exact=True).click()
         page.locator("#assistant-import").set_input_files(fixture)
         expect(page.locator("#assistant-import-summary")).to_contain_text("2 duplicatas")
@@ -221,4 +224,48 @@ def test_client_activity_crud_and_explicit_reimport_preserve_existing_history(
         assert before["id"] == "preserve-history-id" and before["confirmed"]
         assert len(before["activities"]) == 1
         assert not errors
+        browser.close()
+
+
+def test_interview_resume_edit_review_and_approve_in_browser(application):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 430, "height": 900})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(application)
+        expect(page.locator("#contact-first_name")).to_be_hidden()
+        page.locator("#interview-start").click()
+        expect(page.locator("#interview-question")).to_contain_text("Que cargos")
+        page.locator("#interview-answer").fill("Desenvolvimento")
+        page.locator("#interview-form button[type=submit]").click()
+        expect(page.locator("#interview-question")).to_contain_text("dia a dia")
+        page.locator("#interview-answer").fill("Prestei suporte aos clientes.")
+        page.locator("#interview-form button[type=submit]").click()
+        expect(page.locator("#interview-question")).to_contain_text("projeto")
+        page.locator("#interview-pause").click()
+        expect(page.locator("#interview-status")).to_contain_text("pausada")
+        page.reload()
+        page.locator("#interview-resume").click()
+        expect(page.locator("#interview-question")).to_contain_text("projeto")
+        expect(page.locator("#interview-history li")).to_have_count(2)
+        page.locator("#interview-review").click()
+        expect(page.locator("#assistant-import-review")).to_be_visible()
+        page.locator('[data-review-preference=job_titles] [data-review-value]').fill("Analista de Suporte")
+        page.locator("[data-import-field=text]").fill("Prestei suporte remoto aos clientes.")
+        page.locator("[data-confirm-fact]").check()
+        page.locator("#assistant-import-apply").click()
+        expect(page.locator("#interview-approve")).to_be_visible()
+        assert load_config().profile.career_entries == []
+        page.locator("#interview-approve").click()
+        expect(page.locator("#interview-status")).to_contain_text("aprovado")
+        cfg = load_config()
+        assert cfg.search_criteria.job_titles == ["Analista de Suporte"]
+        fact = cfg.profile.career_entries[0]
+        assert fact.confirmed
+        assert fact.text == "Prestei suporte remoto aos clientes."
+        assert fact.source_excerpt == "Prestei suporte aos clientes."
+        page.reload()
+        expect(page.locator("#interview-status")).to_contain_text("aprovado")
+        assert errors == []
         browser.close()

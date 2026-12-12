@@ -488,3 +488,18 @@ def test_search_ranks_before_limit_and_preference_changes_reevaluate_history(
     cfg.search_criteria.max_results = 2
     limited = search_jobs(Database(tmp_path / "limited.db"), cfg)
     assert limited["matching"] == 5 and len(limited["job_ids"]) == 2
+
+
+def test_passports_and_country_specific_sponsorship_do_not_imply_work_status(profile, criteria):
+    mobility = criteria.mobility
+    mobility.citizenship_countries = ["South Korea"]
+    mobility.valid_passport_countries = ["South Korea"]
+    mobility.sponsorship_countries = ["Germany"]
+    job = vacancy(visa_sponsorship=False)
+    assert location_eligibility(profile, criteria, job)["immigration"]["state"] == "review"
+
+    mobility.sponsorship_countries.append("South Korea")
+    assert location_eligibility(profile, criteria, job)["immigration"]["state"] == "incompatible"
+
+    mobility.work_authorization_countries = ["South Korea"]
+    assert location_eligibility(profile, criteria, job)["immigration"]["state"] == "review"

@@ -351,18 +351,28 @@ def location_eligibility(profile, criteria, job):
                 category = "review"
 
     authorizations = {country(c) for c in mobility.work_authorization_countries}
+    sponsorship_countries = {country(c) for c in mobility.sponsorship_countries}
+    needs_sponsorship = target in sponsorship_countries or (
+        not sponsorship_countries and criteria.needs_sponsorship is True
+    )
     sponsorship = job.get("visa_sponsorship", job.get("sponsorship_available"))
     description = fold(job.get("description", ""))
     if sponsorship is None and re.search(
         r"\b(?:no|not|without).{0,35}(?:visa sponsorship|sponsor.{0,15}visa)\b", description
     ):
         sponsorship = False
-    if target and target in authorizations:
+    if target and target in authorizations and target in sponsorship_countries:
+        immigration = dict(
+            state="review",
+            message="Há declarações de autorização e necessidade de patrocínio para o mesmo país. Confira os dados.",
+        )
+        note("immigration_declarations_conflict", immigration["message"], "immigration")
+    elif target and target in authorizations:
         immigration = dict(
             state="declared",
             message="Autorização de trabalho informada pelo candidato para este país; confirmar requisitos da vaga.",
         )
-    elif criteria.needs_sponsorship is True and sponsorship is False:
+    elif needs_sponsorship and sponsorship is False:
         immigration = dict(
             state="incompatible",
             message="Candidato informou necessidade de patrocínio; a vaga declara que não oferece patrocínio de visto.",
