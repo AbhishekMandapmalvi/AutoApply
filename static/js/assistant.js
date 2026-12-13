@@ -73,9 +73,14 @@ function field(prefix, item, value) {
   else if(type === 'language') control = `<select id="${id}">${Object.entries({auto:'Idioma detectado da vaga', 'pt-BR':'Português', en:'English'}).map(([k,v])=>`<option value="${k}" ${value===k?'selected':''}>${v}</option>`).join('')}</select>`;
   else if(type === 'category') control = `<select id="${id}">${Object.entries(categories).map(([k,v])=>`<option value="${k}" ${value===k?'selected':''}>${v}</option>`).join('')}</select>`;
   else if(type === 'text') control = `<textarea id="${id}">${esc(value||'')}</textarea>`;
-  else if(type === 'list') control = `<input id="${id}" type="hidden" value="${esc((value||[]).join(', '))}"><span class="assistant-chips" id="${id}-chips">${(value||[]).map(x=>`<span class="assistant-chip">${esc(x)}<button type="button" data-chip-remove="${id}" data-value="${esc(x)}" aria-label="Remover ${esc(x)}">×</button></span>`).join('')}</span><span class="assistant-toolbar"><input id="${id}-new" placeholder="Digite ou adicione um item" data-chip-input="${id}"><button type="button" class="btn btn-ghost" data-chip-add="${id}">Adicionar</button></span>`;
+  else if(type === 'list') return `<div class="assistant-list-field">
+    <label for="${id}-new">${esc(label)}</label>
+    <input id="${id}" type="hidden" value="${esc((value||[]).join(', '))}">
+    <div class="assistant-chip-entry"><input id="${id}-new" placeholder="Digite ou adicione um item" data-chip-input="${id}"><button type="button" class="btn btn-ghost" data-chip-add="${id}" aria-label="Adicionar item em ${esc(label)}">Adicionar</button></div>
+    <div class="assistant-chips" id="${id}-chips">${(value||[]).map(x=>`<span class="assistant-chip">${esc(x)}<button type="button" data-chip-remove="${id}" data-value="${esc(x)}" aria-label="Remover ${esc(x)}">×</button></span>`).join('')}</div>
+  </div>`;
   else control = `<input id="${id}" type="${type==='number'?'number':type==='month'?'month':key==='email'?'email':'text'}" value="${esc(type==='list'?(value||[]).join(', '):(value??''))}">`;
-  return `<label>${esc(label)}${control}</label>`;
+  return `<label${type === 'text' ? ' class="field-wide"' : ''}>${esc(label)}${control}</label>`;
 }
 function readChips(el) {
   return [...new Set([...split(el.value), ...split($(el.id + '-new')?.value ?? '')])];
@@ -494,7 +499,7 @@ function applyInterviewPreferences(values) {
     else if (key.endsWith('_countries')) $('mobility-' + key).value = value.join(', ');
     else {
       const spec = preferences.find(([name]) => name === key);
-      $('pref-' + key).closest('label').outerHTML = field('pref', spec, value);
+      $('pref-' + key).closest('.assistant-list-field, label').outerHTML = field('pref', spec, value);
     }
   }
   showCities();

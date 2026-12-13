@@ -12,6 +12,7 @@
 <body>
   <a href="#app-screens" class="skip-link">Ir para o conteúdo</a>
   <nav id="navbar" aria-label="Navegação do AutoApply">
+    <div class="nav-inner">
     <span class="logo">Auto<span>Apply</span></span>
     <ul class="nav-tabs" role="tablist" aria-label="Áreas do aplicativo">
       <li role="presentation">
@@ -33,10 +34,11 @@
       <li class="nav-settings" role="presentation">
         <a id="tab-settings" role="tab" data-screen="configuration" data-page="settings"
            aria-controls="panel-settings" aria-selected="false" tabindex="-1"
-           aria-label="Configurações" title="Configurações"><span aria-hidden="true">⚙</span></a>
+           aria-label="Configurações" title="Configurações"><span class="nav-settings-icon" aria-hidden="true">⚙</span><span class="nav-settings-label" aria-hidden="true">Configurações</span></a>
       </li>
     </ul>
     <span class="nav-ai" id="nav-ai-indicator" role="status"></span>
+    </div>
   </nav>
 
   <main id="app-screens" tabindex="-1">

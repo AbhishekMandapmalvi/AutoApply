@@ -40,8 +40,15 @@ export function openImportReview(result,{currentEntries,currentContacts,onApply}
     collectActivities(dialog,facts);
   }
   function render() {
-    el('assistant-import-summary').textContent=interview ? `${facts.length} informações profissionais para revisar. ${result.ai_used?'A IA ajudou em parte da conversa.':'Entrevista em modo local.'}` : `${facts.length} informações para revisão; ${Object.keys(contactValues).length} campos de contato; ${removedDuplicates} duplicatas ignoradas. ${result.ai_used?'IA utilizada.':'Extração estruturada local; nenhum envio à IA.'}`;
-    el('assistant-import-review-contacts').innerHTML=Object.keys(contactLabels).filter(key=>key in contactValues).map(key=>{const value=contactValues[key];return `<label><span><input type="checkbox" data-include-contact="${key}" ${excludedContacts.has(key)?'':'checked'}> ${esc(contactLabels[key]||key)}</span><input data-import-contact="${key}" value="${esc(value)}">${currentContacts[key]&&currentContacts[key]!==value?'<small>Já preenchido no perfil. Marque a caixa para substituir explicitamente.</small>':''}</label>`;}).join('');
+    const factCount = facts.length === 1 ? '1 informação' : `${facts.length} informações`;
+    const contactFields = Object.keys(contactLabels).filter(key => key in contactValues);
+    const contactCount = contactFields.length === 1 ? '1 campo de contato' : `${contactFields.length} campos de contato`;
+    const duplicateCount = removedDuplicates === 1 ? '1 duplicata ignorada' : `${removedDuplicates} duplicatas ignoradas`;
+    el('assistant-import-summary').textContent = interview
+      ? `${factCount} para revisar. ${result.ai_used ? 'A IA ajudou em parte da conversa.' : 'Entrevista em modo local.'}`
+      : `${factCount} para revisar. ${contactCount}. ${duplicateCount}. ${result.ai_used ? 'IA utilizada.' : 'Extração estruturada local.'}`;
+    el('assistant-import-contact-section').hidden = !contactFields.length && !result.contact_notes?.length;
+    el('assistant-import-review-contacts').innerHTML=contactFields.map(key=>{const value=contactValues[key];return `<label><span><input type="checkbox" data-include-contact="${key}" ${excludedContacts.has(key)?'':'checked'}> ${esc(contactLabels[key]||key)}</span><input data-import-contact="${key}" value="${esc(value)}">${currentContacts[key]&&currentContacts[key]!==value?'<small>Já preenchido no perfil. Marque a caixa para substituir explicitamente.</small>':''}</label>`;}).join('');
     el('assistant-import-contact-notes').textContent=(result.contact_notes||[]).join('\n');
     el('assistant-import-review-facts').innerHTML=Object.entries(categories).map(([category,label])=>{
       const group=facts.map((e,i)=>({e,i})).filter(({e})=>e.category===category);
