@@ -19,7 +19,8 @@ SOURCE_URL = "https://developers.openai.com/"
 def _upstream(body, *, status=200, sse=False):
     if sse:
         payload = b": keepalive\r\n\r\n" + b"".join(
-            b"data: " + json.dumps(event).encode() + b"\r\n\r\n" for event in body
+            b"event: " + event["type"].encode() + b"\r\ndata: " + json.dumps(event).encode() + b"\r\n\r\n"
+            for event in body
         )
     else:
         payload = json.dumps(body).encode()
@@ -34,7 +35,7 @@ def _upstream(body, *, status=200, sse=False):
     return nullcontext(response)
 
 
-def _completion(text, *, web=False):
+def _completion(text, *, web=False, output_items_only=False):
     output = [{
         "type": "message",
         "status": "completed",
@@ -46,10 +47,15 @@ def _completion(text, *, web=False):
             "status": "completed",
             "action": {"type": "search", "sources": [{"url": SOURCE_URL}]},
         })
-    return _upstream([
-        {"type": "response.output_text.delta", "delta": "partial"},
-        {"type": "response.completed", "response": {"status": "completed", "output": output}},
-    ], sse=True)
+    events = [{"type": "response.output_text.delta", "delta": "partial"}]
+    if output_items_only:
+        events.extend(
+            {"type": "response.output_item.done", "output_index": index, "item": item}
+            for index, item in enumerate(output)
+        )
+        output = []
+    events.append({"type": "response.completed", "response": {"status": "completed", "output": output}})
+    return _upstream(events, sse=True)
 
 
 @pytest.fixture
@@ -84,9 +90,10 @@ def test_streaming_schema_uses_only_official_endpoint_and_oauth(connection, monk
         resolve_draft({"provider": "chatgpt", "api_key": "fixture-key"}, LLM)
 
 
-def test_web_search_preserves_structured_output_and_sources(connection):
+@pytest.mark.parametrize("output_items_only", [False, True])
+def test_web_search_preserves_structured_output_and_sources(connection, output_items_only):
     _, http = connection
-    http.return_value = _completion("public result", web=True)
+    http.return_value = _completion("public result", web=True, output_items_only=output_items_only)
     assert invoke_web_search(LLM, "public query", response_format=SCHEMA) == (
         "public result", {SOURCE_URL},
     )
@@ -94,6 +101,14 @@ def test_web_search_preserves_structured_output_and_sources(connection):
     assert body["tools"][0]["type"] == "web_search"
     assert body["text"]["format"] == SCHEMA
     assert {"max_tool_calls", "max_output_tokens", "temperature"}.isdisjoint(body)
+
+
+def test_sse_can_complete_without_a_content_type_header(connection):
+    _, http = connection
+    with _completion("confirmed") as response:
+        response.headers.pop("Content-Type")
+    http.return_value = nullcontext(response)
+    assert invoke_llm("synthetic", LLM) == "confirmed"
 
 
 def test_model_catalog_is_account_specific_ordered_and_curated(connection):
@@ -108,6 +123,16 @@ def test_model_catalog_is_account_specific_ordered_and_curated(connection):
         {"id": "fast", "label": "Fast"}, {"id": "deep", "label": "Deep"},
     ]
     assert http.call_args.args == ("GET", "https://api.openai.com/v1/models")
+
+
+def test_model_catalog_can_exceed_generic_error_response_limit(connection):
+    _, http = connection
+    model = {
+        "slug": "fixture-model", "display_name": "Fixture", "visibility": "list",
+        "configuration": "x" * (transport.MAX_JSON_BYTES + 1),
+    }
+    http.return_value = _upstream({"models": [model]})
+    assert transport.list_models() == [{"id": "fixture-model", "label": "Fixture"}]
 
 
 def test_unauthorized_retries_once_but_limit_does_not(connection):
@@ -131,6 +156,9 @@ def test_unauthorized_retries_once_but_limit_does_not(connection):
 
 @pytest.mark.parametrize(("events", "category"), [
     ([{"type": "response.output_text.delta", "delta": "partial"}], "invalid_response"),
+    ([{"type": "response.output_item.done", "output_index": 0, "item": {
+        "type": "message", "content": [{"type": "output_text", "text": "partial"}],
+    }}], "invalid_response"),
     ([{"type": "response.incomplete"}], "output_limit"),
     ([{"type": "response.failed", "response": {
         "error": {"code": "subscription_sharing_user_not_eligible"},

@@ -15,6 +15,8 @@ from core.ai_engine import AIError
 MODELS_URL = "https://api.openai.com/v1/models"
 MAX_STREAM_BYTES = 4 * 1024 * 1024
 MAX_JSON_BYTES = 512 * 1024
+# The catalog includes model configuration and prompts alongside IDs and labels.
+MAX_MODEL_CATALOG_BYTES = 4 * 1024 * 1024
 MAX_REQUEST_BYTES = 1024 * 1024
 
 _ERRORS = {
@@ -137,13 +139,24 @@ def _events(chunks):
 
 
 def _read_completion(response, deadline):
-    if response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "text/event-stream":
+    content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+    # The OAuth route can deliver valid SSE without this header. Completion is still mandatory.
+    if content_type and content_type != "text/event-stream":
         raise AIError("invalid_response", "O ChatGPT não abriu um fluxo de resposta válido.")
     request_id = response.headers.get("x-request-id")
+    completed_items = {}
     for event in _events(_chunks(response, deadline, MAX_STREAM_BYTES)):
         kind = event.get("type")
         result = event.get("response")
+        if kind == "response.output_item.done":
+            index = event.get("output_index")
+            item = event.get("item")
+            if type(index) is int and index >= 0 and isinstance(item, dict):
+                completed_items[index] = item
         if kind == "response.completed" and isinstance(result, dict) and result.get("status") == "completed":
+            # ChatGPT can send final items separately and leave the completion's output empty.
+            if not result.get("output") and completed_items:
+                return {**result, "output": [completed_items[index] for index in sorted(completed_items)]}
             return result
         if kind == "response.incomplete":
             raise AIError("output_limit", "O ChatGPT encerrou a resposta antes de completá-la.")
@@ -212,7 +225,7 @@ def _authorized(method, url, timeout, read, *, body=None):
 
 def list_models():
     def read(response, deadline):
-        data = _decode(b"".join(_chunks(response, deadline, MAX_JSON_BYTES)))
+        data = _decode(b"".join(_chunks(response, deadline, MAX_MODEL_CATALOG_BYTES)))
         models = data.get("models")
         if not isinstance(models, list):
             raise AIError("invalid_response", "O ChatGPT não retornou o catálogo de modelos.")
