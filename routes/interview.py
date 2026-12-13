@@ -7,7 +7,14 @@ from flask import Blueprint, abort, jsonify, request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from config.settings import get_data_dir
-from core.interview import load_interview, record_answer, save_interview, start_interview
+from core.interview import (
+    CAREER_QUESTIONS,
+    include_contact_topics,
+    load_interview,
+    record_answer,
+    save_interview,
+    start_interview,
+)
 from routes.assistant import current_config
 
 interview_bp = Blueprint("interview", __name__)
@@ -61,6 +68,7 @@ def _update(command):
     elif action == "resume" and state.status in ("paused", "review", "approved") and state.topic:
         state.status = "active"
         state.prepared = False
+        include_contact_topics(state, current_config())
     elif action == "finish" and state.status in ("active", "paused"):
         if state.status == "active" and command.draft is not None:
             state.draft = command.draft
@@ -74,12 +82,16 @@ def _update(command):
     elif action in ("answer", "skip") and state.status == "active" and state.topic:
         if action == "answer" and not command.answer:
             abort(400, description="Escreva uma resposta ou pule esta pergunta.")
+        config = current_config()
+        use_ai = bool(
+            action == "answer" and command.use_ai
+            and state.topic in CAREER_QUESTIONS and not state.local_follow_up
+        )
+        if use_ai and not config.ai_consent.interview:
+            abort(403, description="Autorize o uso de IA na entrevista em Configurações.")
         try:
             record_answer(
-                state,
-                current_config(),
-                command.answer if action == "answer" else None,
-                use_ai=command.use_ai,
+                state, config, command.answer if action == "answer" else None, use_ai=use_ai,
             )
         except ValueError as error:
             abort(400, description=str(error))

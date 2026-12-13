@@ -10,7 +10,8 @@ from flask import Blueprint, abort, jsonify, request, send_file
 from pydantic import ValidationError
 
 import app_state
-from config.settings import AppConfig, get_data_dir, load_config, merge_search_criteria, save_config
+from config.ai_destination import credential_scope
+from config.settings import AIConsent, AppConfig, get_data_dir, load_config, merge_search_criteria, save_config
 from core.ai_configuration import public_llm, resolve_draft
 from core.ai_engine import AIProviderError, web_search_available
 from core.assisted_matching import evaluate
@@ -101,7 +102,7 @@ def put_configuration():
         abort(400, description="Envie uma configuração JSON")
     existing = current_config()
     merged = existing.model_dump()
-    for section in ("profile", "search_criteria", "llm", "bot"):
+    for section in ("profile", "search_criteria", "llm", "bot", "ai_consent"):
         if section in data:
             if not isinstance(data[section], dict):
                 abort(400, description="Seção inválida")
@@ -123,6 +124,8 @@ def put_configuration():
             unique_entries.append(entry)
         config.profile.career_entries = unique_entries
         config.llm = resolve_draft(data.get("llm", {}), existing.llm)
+        if credential_scope(config.llm) != credential_scope(existing.llm):
+            config.ai_consent = AIConsent()
         ids = [e.id for e in config.profile.career_entries]
         if len(set(ids)) != len(ids) or any(not i.strip() for i in ids):
             raise ValueError("Informações do perfil precisam de identificadores únicos")
@@ -208,11 +211,10 @@ def search():
 
 @assistant_bp.post("/api/assistant/search-web")
 def search_web():
-    request_data = request.get_json(silent=True)
-    if not isinstance(request_data, dict) or request_data.get("consent") is not True:
-        abort(400, description="Autorize o envio das preferências profissionais para buscar na web.")
-    _require_approved_interview()
     config = current_config()
+    if not config.ai_consent.web_search:
+        abort(403, description="Ative a autorização de busca na web em Configurações.")
+    _require_approved_interview()
     if not web_search_available(config.llm):
         abort(422, description="A busca na web requer uma chave da OpenAI e um modelo com Pesquisa na Web via Responses. Abra Configurações.")
     return _task(lambda: search_web_jobs(app_state.db, config))

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from config.settings import AppConfig
 from core.ai_engine import invoke_llm
 from core.geo_names import country, fold
+from core.pasted_assessment import professional_text_filter
 from core.profile_schema import ImportedFact, entry_fingerprint, normalized
 
 
@@ -25,6 +26,19 @@ class Prompt:
     choices: tuple[str, ...] = ()
 
 
+CONTACT_QUESTIONS = {
+    "contact_name": Prompt(
+        "Qual nome você quer usar no currículo?",
+        "Informe o nome como ele deve aparecer. Esta resposta fica neste computador.",
+        "Mariana da Silva",
+    ),
+    "contact_email": Prompt(
+        "Qual e-mail você quer usar no currículo?",
+        "Informe um endereço de e-mail para receber respostas. Esta resposta fica neste computador.",
+        "mariana@exemplo.com",
+    ),
+}
+_CONTACT_EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 CAREER_QUESTIONS = {
     "experience": Prompt(
         "No seu trabalho mais recente, que tarefa você fazia com frequência no dia a dia?",
@@ -84,6 +98,7 @@ QUESTIONS = {
         "Use o valor que faz sentido para você. Pode pular para avaliar caso a caso.",
         "R$ 3.500 ou 3,5 mil",
     ),
+    **CONTACT_QUESTIONS,
     "international": Prompt(
         "Você quer informar dados para avaliar vagas fora do Brasil?",
         "Se escolher sim, você poderá registrar países de cidadania, passaportes válidos e autorização de trabalho.",
@@ -191,6 +206,7 @@ class Interview(BaseModel):
     exchanges: list[Exchange] = Field(default_factory=list)
     facts: list[dict] = Field(default_factory=list)
     preferences: dict[str, list[str] | int] = Field(default_factory=dict)
+    contacts: dict[str, str] = Field(default_factory=dict)
 
     @property
     def topic(self) -> str:
@@ -242,6 +258,7 @@ class InterviewReply(BaseModel):
 
     facts: list[ExtractedFact]
     follow_up: str
+    next_topic: str = ""
 
 
 def start_interview(config: AppConfig) -> Interview:
@@ -251,6 +268,10 @@ def start_interview(config: AppConfig) -> Interview:
         if entry.text.strip() and (entry.confirmed or entry.source_document_id) and not entry.uncertainties
     }
     criteria = config.search_criteria
+    if config.profile.full_name.strip():
+        covered.add("contact_name")
+    if config.profile.email.strip():
+        covered.add("contact_email")
     if criteria.job_titles:
         covered.add("goals")
     if criteria.mobility.direct_locations:
@@ -264,6 +285,30 @@ def start_interview(config: AppConfig) -> Interview:
     return Interview(
         queue=[item for item in QUESTIONS if item not in covered and item not in INTERNATIONAL_TOPICS]
     )
+
+
+def include_contact_topics(state: Interview, config: AppConfig) -> None:
+    """Add unanswered contact questions when a pre-upgrade interview is resumed."""
+    asked = {exchange.topic for exchange in state.exchanges}
+    for topic, value in (
+        ("contact_name", config.profile.full_name), ("contact_email", config.profile.email),
+    ):
+        if not value.strip() and topic not in state.queue and topic not in asked:
+            state.queue.append(topic)
+
+
+def _record_contact(state: Interview, topic: str, answer: str) -> None:
+    if topic == "contact_email":
+        if len(answer) > 254 or not _CONTACT_EMAIL.fullmatch(answer):
+            raise ValueError("Informe um e-mail válido, como nome@exemplo.com, ou pule a pergunta.")
+        state.contacts["email"] = answer
+        return
+    parts = answer.split(maxsplit=1)
+    if not parts or len(answer) > 150 or "@" in answer or not any(char.isalpha() for char in answer):
+        raise ValueError("Informe o nome que deve aparecer no currículo ou pule a pergunta.")
+    state.contacts["first_name"] = parts[0]
+    if len(parts) > 1:
+        state.contacts["last_name"] = parts[1]
 
 
 def load_interview(data_dir: Path) -> Interview | None:
@@ -354,13 +399,29 @@ def _preference(topic: str, answer: str) -> list[str] | int:
     return split_values(answer, r"[;\n]" if topic == "locations" else r"[,;\n]")
 
 
-def _analyze_answer(state: Interview, answer: str, config: AppConfig) -> tuple[list[ImportedFact], str]:
-    # Only the current professional answer goes to the provider. The record and contacts stay local.
+def _analyze_answer(
+    state: Interview, answer: str, config: AppConfig,
+) -> tuple[list[ImportedFact], str, str]:
+    # The provider sees the professional answer and limited professional context.
+    profile = config.profile.model_copy(update=state.contacts)
+    clean = professional_text_filter(profile)
+    safe_answer = clean(answer)
     schema = InterviewReply.model_json_schema()
+    schema["required"] = list(schema["properties"])
+    schema["properties"]["next_topic"].pop("default", None)
+    remaining = [topic for topic in state.queue[1:] if topic in CAREER_QUESTIONS]
+    covered = [topic for topic in CAREER_QUESTIONS if topic != state.topic and topic not in remaining]
+    preceding = [
+        clean(turn.answer)[:300]
+        for turn in state.exchanges[-8:] if turn.topic == state.topic and turn.answer
+    ][-2:]
     detail = {
         "topic": state.topic,
-        "question": state.question,
-        "answer": answer,
+        "question": clean(state.question),
+        "answer": safe_answer,
+        "previous_professional_answers_for_this_topic": preceding,
+        "covered_topics": covered,
+        "remaining_topics": remaining,
         "follow_up_allowed": not state.follow_up,
     }
     prompt = (
@@ -375,7 +436,10 @@ def _analyze_answer(state: Interview, answer: str, config: AppConfig) -> tuple[l
         "o candidato inclua na resposta a referência ao cargo ou projeto. Nunca peça documento ou "
         "dado pessoal. Pergunte uma coisa de cada vez com palavras simples e mencione uma informação "
         "da resposta para contextualizar a pergunta sem introduzir novos fatos. Se follow_up_allowed "
-        "for falso, devolva follow_up vazio. Responda em JSON "
+        "for falso, devolva follow_up vazio. Não volte a perguntar algo já respondido nas respostas "
+        "anteriores ou em covered_topics. Em next_topic, indique um item de remaining_topics que "
+        "combine com a conversa, ou use uma string vazia para manter a ordem. Se a resposta documenta "
+        "explicitamente outro tema, inclua o fato naquela categoria. Responda em JSON "
         "no formato deste esquema: " + json.dumps(schema, ensure_ascii=False)
         + "\nINPUT:\n" + json.dumps(detail, ensure_ascii=False)
     )
@@ -397,7 +461,7 @@ def _analyze_answer(state: Interview, answer: str, config: AppConfig) -> tuple[l
                 item.text, item.title, item.organization, item.start_date, item.end_date,
                 item.proficiency, *item.technologies,
             )
-            if not excerpt or excerpt not in answer or not item.text or any(
+            if not excerpt or excerpt not in safe_answer or excerpt not in answer or not item.text or any(
                 value and normalized(value) not in normalized(excerpt) for value in values
             ):
                 raise ValueError
@@ -407,16 +471,34 @@ def _analyze_answer(state: Interview, answer: str, config: AppConfig) -> tuple[l
             "A IA devolveu informações sem origem verificável. Revise a resposta ou tente sem IA."
         ) from None
     question = reply.follow_up.strip()
-    if re.search(r"\b(?:cpf|rg|passaportes?|telefones?|documentos?|email|e-mail|endere[cç]o|nacionalidade|cidadania)\b", question, re.I):
+    asked = {normalized(turn.question) for turn in state.exchanges}
+    asked.add(normalized(state.question))
+    if (
+        normalized(question) in asked or clean(question) != question
+        or re.search(
+            r"\b(?:cpf|rg|passaportes?|telefones?|documentos?|email|e-mail|"
+            r"endere[cç]o|nacionalidade|cidadania|nome completo|seu nome)\b",
+            question, re.I,
+        )
+    ):
         question = ""
-    return facts, question
+    return facts, question, reply.next_topic if reply.next_topic in remaining else ""
 
 
 def _facts_for_answer(
     state: Interview, answer: str, config: AppConfig, use_ai: bool
 ) -> tuple[list[ImportedFact], str]:
     if use_ai:
-        facts, follow_up = _analyze_answer(state, answer, config)
+        facts, follow_up, next_topic = _analyze_answer(state, answer, config)
+        covered = {
+            fact.category for fact in facts
+            if fact.category != "experience"
+            or (fact.title and fact.organization and fact.start_date and fact.end_date)
+        }
+        state.queue[1:] = [topic for topic in state.queue[1:] if topic not in covered]
+        if next_topic in state.queue[1:]:
+            state.queue.remove(next_topic)
+            state.queue.insert(1, next_topic)
         if facts or follow_up:
             return facts, follow_up
     return [ImportedFact(category=state.topic, text=answer, source_excerpt=answer)], ""
@@ -607,6 +689,8 @@ def record_answer(
                 if local_follow_up:
                     follow_up = LOCAL_FOLLOW_UPS[local_follow_up].question
         _record_facts(state, facts)
+    elif answer and topic in CONTACT_QUESTIONS:
+        _record_contact(state, topic, answer)
     elif answer and topic == "international":
         value = normalized(answer)
         if value not in {"sim", "nao"}:

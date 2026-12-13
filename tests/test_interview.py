@@ -267,3 +267,64 @@ def test_old_negative_drafts_do_not_reappear_in_review(tmp_path):
     assert resumed.facts == []
     assert not resumed.local_follow_up
     assert resumed.exchanges[0].answer == "Não."
+
+
+
+def test_name_and_email_are_reviewable_locally_and_never_sent_in_ai_context(config, monkeypatch):
+    provider = Mock(return_value=json.dumps({
+        "facts": [], "follow_up": "", "next_topic": "",
+    }))
+    monkeypatch.setattr(interview, "invoke_llm", provider)
+    state = interview.Interview(queue=["contact_name", "contact_email", "project"])
+    interview.record_answer(state, config, "Ana Teste", use_ai=True)
+    with pytest.raises(ValueError, match="e-mail válido"):
+        interview.record_answer(state, config, "ana", use_ai=True)
+    interview.record_answer(state, config, "ana@example.com", use_ai=True)
+    provider.assert_not_called()
+    assert state.snapshot()["contacts"] == {
+        "first_name": "Ana", "last_name": "Teste", "email": "ana@example.com",
+    }
+    assert config.profile.email != "ana@example.com"
+
+    interview.record_answer(state, config, "Sou Ana Teste, ana@example.com, e montei uma planilha.", use_ai=True)
+    prompt = provider.call_args.args[0]
+    assert "Ana Teste" not in prompt and "ana@example.com" not in prompt
+    assert "montei uma planilha" in prompt
+    assert not state.exchanges[0].used_ai and not state.exchanges[1].used_ai
+
+
+def test_model_can_prioritize_remaining_topics_and_reuse_verified_answers(config, monkeypatch):
+    state = interview.Interview(queue=["skill", "experience", "language", "project", "contact_name"])
+    answer = "Falo espanhol avançado e uso Excel para planilhas."
+    fact = dict(category="language", text="Falo espanhol avançado", title="espanhol",
+                organization="", start_date="", end_date="", proficiency="avançado",
+                technologies=[], source_excerpt="Falo espanhol avançado")
+    provider = Mock(return_value=json.dumps({
+        "facts": [fact], "follow_up": state.question, "next_topic": "project",
+    }))
+    monkeypatch.setattr(interview, "invoke_llm", provider)
+    interview.record_answer(state, config, answer, use_ai=True)
+    assert state.queue == ["project", "experience", "contact_name"]
+    assert not state.follow_up
+    assert state.facts[0]["source_excerpt"] == "Falo espanhol avançado"
+    assert not state.facts[0]["confirmed"]
+    prompt = provider.call_args.args[0]
+    assert "remaining_topics" in prompt and "contact_name" not in prompt
+
+
+def test_ai_turn_requires_saved_interview_permission(tmp_path, monkeypatch):
+    import app_state
+    from app import app
+
+    monkeypatch.setenv("AUTOAPPLY_DATA_DIR", str(tmp_path))
+    interview.save_interview(tmp_path, interview.Interview(queue=["project"]))
+    provider = Mock(side_effect=AssertionError("A IA não pode receber uma resposta sem autorização"))
+    monkeypatch.setattr(interview, "invoke_llm", provider)
+    response = app.test_client().post(
+        "/api/assistant/interview",
+        headers={"Authorization": f"Bearer {app_state.api_token}"},
+        json={"action": "answer", "revision": 0, "answer": "Montei uma planilha.", "use_ai": True},
+    )
+    assert response.status_code == 403
+    assert interview.load_interview(tmp_path).revision == 0
+    provider.assert_not_called()

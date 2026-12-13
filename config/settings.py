@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from config.ai_destination import credential_scope, is_mask, is_official
 from core.profile_schema import Activity
@@ -346,7 +346,17 @@ class MatchingConfig(BaseModel):
     min_match_score: int = 75
 
 
+class AIConsent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    interview: StrictBool = False
+    web_search: StrictBool = False
+    assessment: StrictBool = False
+    resume: StrictBool = False
+
+
 class AppConfig(BaseModel):
+    ai_consent: AIConsent = Field(default_factory=AIConsent)
     profile: UserProfile
     search_criteria: SearchCriteria
     # Campo legado do JSON, mantido para preservar a preferência já salva.

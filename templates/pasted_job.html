@@ -12,7 +12,7 @@
     <label class="pasted-text">Descrição completa da vaga
       <textarea id="pasted-description" required rows="6" maxlength="50000" placeholder="Cole atividades, requisitos obrigatórios e diferenciais."></textarea>
     </label>
-    <label><input type="checkbox" id="pasted-analysis-consent" required> Autorizo enviar ao provedor de IA a descrição e os fatos profissionais confirmados.</label>
+    <p id="pasted-analysis-permission" class="text-dim" hidden>Ative a autorização de comparação de vagas em Configurações.</p>
     <div class="assistant-toolbar">
       <button class="btn btn-primary" type="submit" id="pasted-compare">Analisar vaga</button>
       <button class="btn btn-ghost" type="button" data-assistant-tab="settings" id="pasted-settings" hidden>Abrir configurações da IA</button>
@@ -40,7 +40,10 @@
             <p>Informe seu nome e e-mail no perfil para gerar o currículo.</p>
             <button class="btn btn-ghost" type="button" data-assistant-tab="profile" data-open-contacts>Preencher contatos</button>
           </div>
-          <label><input type="checkbox" id="pasted-draft-consent"> Autorizo o envio da descrição e dos fatos confirmados para redigir o currículo.</label>
+          <div id="pasted-resume-permission" hidden>
+            <p>Ative a autorização de redação de currículos em Configurações.</p>
+            <button class="btn btn-ghost" type="button" data-assistant-tab="settings">Abrir configurações da IA</button>
+          </div>
           <div class="assistant-toolbar"><button type="button" class="btn btn-primary" id="pasted-prepare">Preparar rascunho</button></div>
         </div>
         <div class="assistant-toolbar" id="pasted-continue-action" hidden>

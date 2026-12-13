@@ -59,7 +59,7 @@
     <div class="card"><h2>Provedor de IA</h2><p>A busca na web e a análise de vagas coladas precisam de um provedor configurado. O teste de conexão usa dados fictícios.</p><div id="assistant-ai" class="assistant-grid"></div>
       <p id="assistant-key-status"></p><p id="assistant-test-status" role="status">Conexão não testada.</p><details id="assistant-test-details" hidden><summary>Detalhes técnicos</summary><dl id="assistant-test-metadata"></dl></details>
       <div class="assistant-toolbar"><button class="btn btn-ghost" id="assistant-ai-test">Testar conexão</button><button class="btn btn-ghost" id="assistant-remove-key">Remover chave armazenada</button></div>
-      <details><summary>Seleção de fatos para currículos do Greenhouse e Lever</summary><label><input id="assistant-use-ai" type="checkbox"> Autorizo enviar fatos confirmados e a descrição ao provedor para selecionar trechos do currículo.</label><p class="text-dim">Este modo preserva o texto original dos fatos selecionados. A comparação guiada oferece redação e tradução separadamente.</p></details>
+      {% include 'ai_consent.html' %}
     </div>
   </div>
   <div id="panel-jobs" role="tabpanel" aria-labelledby="tab-jobs" data-assistant-page="jobs" hidden>
@@ -73,10 +73,7 @@
     <section class="card" data-job-views="search" aria-labelledby="web-search-title">
       <h2 id="web-search-title" tabindex="-1">Buscar vagas</h2>
       <p>A busca na web prioriza vagas no Brasil e trabalho remoto disponível para quem mora no país.</p>
-      <label><input type="checkbox" id="assistant-web-consent">
-        Autorizo enviar à OpenAI os termos de busca e as preferências de trabalho. O currículo e os campos de contato ficam no app.
-      </label>
-      <p id="assistant-web-availability" class="text-dim" hidden>Configure a OpenAI com um modelo compatível com busca na web.</p>
+      <p id="assistant-web-availability" class="text-dim" hidden>Configure a OpenAI com um modelo compatível e autorize a busca na web em Configurações.</p>
       <div class="assistant-toolbar">
         <button type="button" class="btn btn-primary" id="assistant-web-search">Buscar na web</button>
         <button type="button" class="btn btn-ghost" id="assistant-web-settings" data-assistant-tab="settings" hidden>Abrir configurações da IA</button>

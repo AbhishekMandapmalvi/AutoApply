@@ -3,7 +3,7 @@ import { apiFetch } from './api.js';
 const api = '/api/assistant/interview';
 const get = id => document.getElementById(id);
 
-export async function bindInterview({beforeStart, onImport, onReview, onApprove, aiAvailable}) {
+export async function bindInterview({beforeStart, onImport, onReview, onApprove, aiAvailable, aiAllowed = () => false}) {
   let state;
   let busy = false;
   let choiceTopic;
@@ -11,7 +11,6 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   const answer = get('interview-answer');
   const history = get('interview-history');
   const form = get('interview-form');
-  const consent = get('interview-use-ai');
   const question = get('interview-question');
   const view = id => get(`interview-${id}`);
   const buttons = [...get('assistant-interview').querySelectorAll('button')];
@@ -26,9 +25,9 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     const choices = state?.choices ?? [];
     view('choices').hidden = !choices.length;
     view('text-answer').hidden = Boolean(choices.length);
-    const aiOption = Boolean(state?.ai_allowed && aiAvailable());
-    view('ai-option').hidden = !aiOption;
-    view('ai-notice').hidden = !aiOption;
+    const canUseAI = state?.ai_allowed && aiAvailable() && aiAllowed();
+    view('ai-settings').hidden = !state?.ai_allowed || canUseAI;
+    view('ai-notice').hidden = !canUseAI;
     if (choiceTopic === state?.topic) return;
     choiceTopic = state?.topic;
     const list = view('choice-list');
@@ -53,7 +52,6 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
 
   function restoreDraft() {
     answer.value = state?.draft || '';
-    consent.checked = false;
     const selections = new Set(answer.value.split(', '));
     view('choice-list').querySelectorAll('input').forEach(input => {
       input.checked = selections.has(input.value);
@@ -134,21 +132,19 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     event.preventDefault();
     return perform(async () => {
       if (state?.status !== 'active') return;
-      const useAi = state.ai_allowed && aiAvailable() && consent.checked;
+      const useAi = state.ai_allowed && aiAvailable() && aiAllowed();
       const reply = pendingAnswer();
       if (!reply.trim()) {
         throw new Error(state.choices.length ? 'Marque uma opção ou pule a pergunta.' : 'Escreva uma resposta ou pule a pergunta.');
       }
       await update('answer', { answer: reply, use_ai: Boolean(useAi) });
       answer.value = '';
-      consent.checked = false;
-      if (state.status === 'active') question.focus();
+        if (state.status === 'active') question.focus();
     });
   };
   view('skip').onclick = () => perform(async () => {
     await update('skip');
     answer.value = '';
-    consent.checked = false;
     if (state.status === 'active') question.focus();
   });
   view('pause').onclick = () => perform(() => update('pause', { draft: pendingAnswer() }));

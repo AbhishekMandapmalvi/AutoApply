@@ -47,6 +47,7 @@ def application(tmp_path, monkeypatch):
             ),
             search_criteria=dict(job_titles=[], locations=[]),
             llm=dict(provider="openai"),
+            ai_consent=dict(assessment=True, resume=True),
         )
     )
     assessment = Mock(return_value=json.dumps({
@@ -96,7 +97,6 @@ def test_pasted_vacancy_full_workflow_in_chromium(application):
         page.locator("#pasted-company").fill("Depósito Teste")
         page.locator("#pasted-url").fill("https://example.invalid/vagas/estoque")
         page.locator("#pasted-description").fill(DESCRIPTION)
-        page.locator("#pasted-analysis-consent").check()
         page.locator("#pasted-compare").click()
         expect(page.locator("#pasted-job-form")).to_have_attribute("inert", "")
         expect(page.locator("#pasted-gaps")).to_contain_text("2 de 3 requisitos obrigatórios")
@@ -110,8 +110,9 @@ def test_pasted_vacancy_full_workflow_in_chromium(application):
         job_id = api.get(ROOT, headers=auth).json["jobs"][0]["id"]
         path = f"{ROOT}/{job_id}"
         assert api.get(f"{path}/download/pdf", headers=auth).status_code == 409
-        assert api.post(f"{path}/draft", headers=auth, json={"consent": False}).status_code == 400
-        page.locator("#pasted-draft-consent").check()
+        assert api.put("/api/assistant/config", headers=auth, json={"ai_consent": {"resume": False}}).status_code == 200
+        assert api.post(f"{path}/draft", headers=auth, json={}).status_code == 403
+        assert api.put("/api/assistant/config", headers=auth, json={"ai_consent": {"resume": True}}).status_code == 200
         page.locator("#pasted-prepare").click()
         expect(page.locator(".pasted-claim")).to_have_count(2)
         expect(page.locator("#pasted-job-title")).to_have_text("Revisar currículo")

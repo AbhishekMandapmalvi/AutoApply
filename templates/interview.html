@@ -19,11 +19,8 @@
         <legend>Sua resposta</legend>
         <div class="assistant-chips" id="interview-choice-list"></div>
       </fieldset>
-      <label id="interview-ai-option">
-        <input type="checkbox" id="interview-use-ai">
-        Usar a IA configurada nesta resposta
-      </label>
-      <p id="interview-ai-notice" class="text-dim">A IA recebe a resposta profissional desta rodada. Informe países e autorizações somente nas perguntas de mobilidade, que são processadas localmente.</p>
+      <button type="button" class="btn btn-ghost" id="interview-ai-settings" data-assistant-tab="settings" hidden>Configurações de IA da entrevista</button>
+      <p id="interview-ai-notice" class="text-dim" hidden>IA autorizada para respostas profissionais. Nome, e-mail e preferências são processados neste computador.</p>
       <div class="assistant-toolbar">
         <button class="btn btn-primary" type="submit">Responder</button>
         <button class="btn btn-ghost" type="button" id="interview-skip">Pular pergunta</button>

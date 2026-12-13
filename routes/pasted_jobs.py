@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Annotated
 
 from flask import Blueprint, abort, jsonify, request, send_file
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from requests import RequestException
 
 import app_state
@@ -35,7 +35,6 @@ class Vacancy(BaseModel):
     company: str = Field(default="", max_length=160)
     url: str = Field(default="", max_length=2048)
     description: str = Field(min_length=1, max_length=MAX_DESCRIPTION_LENGTH)
-    consent: StrictBool
 
 
 class VacancyLink(BaseModel):
@@ -141,17 +140,17 @@ def compare_pasted():
         abort(400, description="Informe o cargo e cole a descrição completa da vaga, com até 50 mil caracteres.")
     except ValueError as error:
         abort(400, description=str(error))
-    if not vacancy.consent:
-        abort(400, description="Autorize o envio ao provedor para analisar a vaga.")
     try:
         normalized_url = canonical_url(vacancy.url)
     except ValueError:
         normalized_url = ""
     if vacancy.url and not normalized_url:
         abort(400, description="Informe um link HTTPS válido ou deixe o campo em branco.")
-    job = vacancy.model_dump(exclude={"consent"})
+    job = vacancy.model_dump()
     job["description"] = description
     config = current_config()
+    if not config.ai_consent.assessment:
+        abort(403, description="Ative a autorização de comparação de vagas em Configurações.")
     _check_ai(config)
     profile_key = _profile_key(config)
     reference = normalized_url or (job["title"].casefold(), job["company"].casefold())
@@ -195,9 +194,8 @@ def compare_pasted():
 def prepare_pasted(job_id):
     row, config = _job(job_id), current_config()
     _check_current(row, config)
-    params = request.get_json(silent=True)
-    if not isinstance(params, dict) or params.get("consent") is not True:
-        abort(400, description="Autorize o envio ao provedor para redigir o currículo.")
+    if not config.ai_consent.resume:
+        abort(403, description="Ative a autorização de redação de currículos em Configurações.")
     _check_ai(config)
     if not any(entry.confirmed for entry in config.profile.career_entries):
         abort(400, description="Confirme ao menos um fato profissional em Meu perfil.")

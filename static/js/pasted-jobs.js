@@ -63,7 +63,7 @@ function renderDraft(state) {
   </section>`).join('');
 }
 
-export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiAvailable, contactsReady}) {
+export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiAvailable, aiAllowed, contactsReady}) {
   let state;
   let step = 'compare';
   let editing = true;
@@ -100,7 +100,9 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
     get('draft-action').hidden = !current || draft;
     get('continue-action').hidden = !draft || step !== 'compare';
     get('draft-review').hidden = !draft || step !== 'resume';
-    get('settings').hidden = aiAvailable();
+    get('settings').hidden = aiAvailable() && aiAllowed('assessment');
+    get('analysis-permission').hidden = !aiAvailable() || aiAllowed('assessment');
+    get('resume-permission').hidden = aiAvailable() && aiAllowed('resume');
     get('contact-setup').hidden = contactsReady();
     updateDownloads();
     onState({ hasAnalysis: current, hasDraft: draft });
@@ -144,15 +146,12 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
 
   function fill(job) {
     for (const key of fields) get(key).value = job[key] || '';
-    get('analysis-consent').checked = false;
-    get('draft-consent').checked = false;
   }
 
   function clearAnalysis() {
     state = undefined;
     editing = true;
     get('history').value = '';
-    get('draft-consent').checked = false;
     get('claims').replaceChildren();
     render();
   }
@@ -172,7 +171,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
     onNavigate('compare');
     const missing = job.description_status === 'missing';
     message(missing ? 'Abra a vaga e cole a descrição completa para analisar.' : 'Confira a descrição e clique em Analisar vaga.');
-    focusEditor(missing ? 'description' : 'analysis-consent');
+    focusEditor(missing ? 'description' : 'compare');
   }
 
   async function wait(response) {
@@ -254,9 +253,12 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
 
   get('job-form').onsubmit = event => {
     event.preventDefault();
-    const payload = { ...readFields(), consent: get('analysis-consent').checked };
+    const payload = readFields();
     return run('Analisando a descrição e comparando os fatos confirmados…', async () => {
       await save();
+      if (!aiAvailable() || !aiAllowed('assessment')) {
+        throw new Error('Configure a IA e autorize a comparação de vagas em Configurações.');
+      }
       const result = await wait(await apiFetch(endpoint, json(payload)));
       await show(result.job_id);
       await refresh();
@@ -282,14 +284,12 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
       get('contact-setup').querySelector('button').focus();
       return;
     }
-    if (!get('draft-consent').checked) {
-      message('Autorize o uso da IA para preparar o rascunho.');
-      get('draft-consent').focus();
-      return;
-    }
     return run('Redigindo e conferindo os fatos do currículo…', async () => {
       await save();
-      const result = await wait(await apiFetch(endpoint + '/' + state.job.id + '/draft', json({ consent: true })));
+      if (!aiAvailable() || !aiAllowed('resume')) {
+        throw new Error('Configure a IA e autorize a redação de currículos em Configurações.');
+      }
+      const result = await wait(await apiFetch(endpoint + '/' + state.job.id + '/draft', json({})));
       await show(result.job_id);
       onNavigate('resume');
       message('Rascunho pronto. Revise os trechos de origem e escolha os itens para exportar.');

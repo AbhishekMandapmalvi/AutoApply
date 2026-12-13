@@ -14,15 +14,26 @@ let activePage='profile', cities=[], sourceNames={}, dirty=new Set();
 let generationConstraints=[], contactNotes=[];
 const $ = id => document.getElementById(id);
 
+function readAIConsent() {
+  return Object.fromEntries([...document.querySelectorAll('[data-ai-consent]')]
+    .map(input => [input.dataset.aiConsent, input.checked]));
+}
 function describeWebSearch() {
   const configured = config.llm.web_search_available;
-  $('assistant-web-availability').hidden = configured;
-  $('assistant-web-settings').hidden = configured;
+  const ready = configured && config.ai_consent.web_search;
+  const notice = $('assistant-web-availability');
+  notice.hidden = ready;
+  notice.textContent = configured ? 'Ative a autorização de busca na web em Configurações.'
+    : 'Configure a OpenAI com um modelo compatível com busca na web.';
+  $('assistant-web-settings').hidden = ready;
 }
 function setAIStatus(available) {
   const indicator = $('nav-ai-indicator');
   indicator.textContent = available ? 'IA configurada' : 'IA não configurada';
   indicator.classList.toggle('available', Boolean(available));
+  for (const input of document.querySelectorAll('[data-ai-consent]')) {
+    input.checked = config.ai_consent[input.dataset.aiConsent];
+  }
   describeWebSearch();
 }
 const statuses = {saved:'Descoberta', skipped:'Não tenho interesse', selected:'Quero me candidatar', resume_prepared:'Currículo preparado', applied:'Candidatura realizada', response_received:'Resposta recebida', interview:'Entrevista', rejected:'Rejeitada', accepted:'Contratado'};
@@ -122,7 +133,10 @@ async function save() {
     data.search_criteria={...(data.search_criteria||{}),...read('pref',boardPrefs),source_names:sourceNames};
     data.bot={min_match_score:Number($('assistant-min-score').value)};
   }
-  if(dirty.has('settings'))data.llm=readAI('ai');
+  if (dirty.has('settings')) {
+    data.llm = readAI('ai');
+    data.ai_consent = readAIConsent();
+  }
   if(!Object.keys(data).length)return;
   await apiFetch('/api/assistant/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   $('ai-api_key').value='';
@@ -342,6 +356,7 @@ export async function loadAssistant(page='profile') {
         onBusy: working => { $('job-navigation').inert = working; },
         announce: message,
         aiAvailable: () => config.llm.available,
+        aiAllowed: operation => config.ai_consent[operation],
         contactsReady: () => Boolean(($('contact-first_name').value.trim()
           || $('contact-last_name').value.trim()) && $('contact-email').value.trim()),
       });
@@ -357,6 +372,7 @@ export async function loadAssistant(page='profile') {
         onReview: reviewInterview,
         onApprove: save,
         aiAvailable: () => config.llm.available,
+        aiAllowed: () => config.ai_consent.interview,
       });
     }
     await Promise.all([refresh(), page === 'jobs' ? pastedJobs.refresh() : null]);
@@ -405,6 +421,7 @@ function reviewInterview(state, done) {
     mode: 'interview',
     source: 'Entrevista',
     entries: state.facts,
+    contacts: state.contacts,
     preferences: state.preferences,
     currentPreferences,
     contactNotes,
@@ -512,14 +529,13 @@ function initEvents() {
     message('Histórico atualizado.');
   });
   $('assistant-web-search').onclick = () => action(async () => {
-    if (!$('assistant-web-consent').checked) {
-      $('assistant-web-consent').focus();
-      throw new Error('Autorize o envio dos termos de busca antes de continuar.');
-    }
     await save();
+    if (!config.llm.web_search_available || !config.ai_consent.web_search) {
+      $('assistant-web-settings').focus();
+      throw new Error($('assistant-web-availability').textContent);
+    }
     message('Buscando vagas na web e conferindo fontes disponíveis…');
-    const result = await task('/api/assistant/search-web', {consent: true});
-    $('assistant-web-consent').checked = false;
+    const result = await task('/api/assistant/search-web');
     await refresh();
     showSearchResults(result);
     message([`Busca concluída. ${result.job_ids.length} vagas no resultado.`, ...result.errors].join('\n'));
@@ -575,7 +591,7 @@ function initEvents() {
     if (b.dataset.analyzeFound) {
       pastedJobs.openDiscoveredJob(jobs.find(job => job.id === Number(b.dataset.analyzeFound)));
     }
-    else if(b.dataset.generate||b.dataset.regenerate){await save();message('Preparando currículo com informações confirmadas…');const r=await task(`/api/assistant/jobs/${b.dataset.generate||b.dataset.regenerate}/resume`,{use_ai:$('assistant-use-ai').checked,force:!!b.dataset.regenerate});await refresh();message(`Currículo ${r.cached?'recuperado do cache':'gerado e validado'}: ${r.validation.pages} página(s), ${r.validation.extracted_characters} caracteres extraídos.`);}
+    else if(b.dataset.generate||b.dataset.regenerate){await save();message('Preparando currículo com informações confirmadas…');const r=await task(`/api/assistant/jobs/${b.dataset.generate||b.dataset.regenerate}/resume`,{use_ai:false,force:!!b.dataset.regenerate});await refresh();message(`Currículo ${r.cached?'recuperado do cache':'gerado e validado'}: ${r.validation.pages} página(s), ${r.validation.extracted_characters} caracteres extraídos.`);}
     else if(b.dataset.verify){message('Verificando link e correspondência da vaga…');const r=await task(`/api/assistant/jobs/${b.dataset.verify}/verify`);await refresh();message(r.message);}
     else if(b.dataset.download)await download(b.dataset.download,b.dataset.format);
     else if(b.dataset.preview)await download(b.dataset.preview,'pdf',true);

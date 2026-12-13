@@ -75,9 +75,13 @@ def test_web_search_to_history_and_paste_in_chromium(config, monkeypatch, tmp_pa
             page.goto(f"http://127.0.0.1:{server.server_port}")
             page.locator('[data-screen="assistant"]').click()
             page.locator("#assistant-web-search").click()
-            expect(page.locator("#assistant-message")).to_contain_text("Autorize")
+            expect(page.locator("#assistant-message")).to_contain_text("autorização")
             provider.assert_not_called()
-            page.locator("#assistant-web-consent").check()
+            assert page.request.put(
+                f"http://127.0.0.1:{server.server_port}/api/assistant/config", data={"ai_consent": {"web_search": True}}
+            ).ok
+            page.reload()
+            page.locator('[data-screen="assistant"]').click()
             page.locator("#assistant-web-search").click()
             expect(page.locator("#assistant-message")).to_contain_text("2 vagas no resultado")
             expect(page.locator("#assistant-list-title")).to_have_text("Resultados da busca")
@@ -117,7 +121,7 @@ def test_web_search_to_history_and_paste_in_chromium(config, monkeypatch, tmp_pa
             page.locator('[data-job-view="results"]').click()
             cards.first.get_by_role("button", name="Analisar vaga e preparar currículo").click()
             expect(page.locator("#pasted-description")).to_have_value(DESCRIPTION)
-            expect(page.locator("#pasted-analysis-consent")).not_to_be_checked()
+            expect(page.locator("#pasted-settings")).to_be_visible()
             page.locator('[data-job-view="history"]').click()
             expect(page.locator("#assistant-list-title")).to_have_text("Histórico de vagas")
             expect(cards).to_have_count(3)
