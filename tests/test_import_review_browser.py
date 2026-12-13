@@ -253,8 +253,12 @@ def test_interview_resume_edit_review_and_approve_in_browser(application):
         expect(page.locator("#interview-question")).to_contain_text("Qual era o seu cargo")
         expect(page.locator("#interview-answer")).to_have_value("Assistente de suporte")
         page.locator("#interview-form button[type=submit]").click()
+        expect(page.locator("#interview-question")).to_contain_text("empresa")
+        page.locator("#interview-skip").click()
+        expect(page.locator("#interview-question")).to_contain_text("período")
+        page.locator("#interview-skip").click()
         expect(page.locator("#interview-question")).to_contain_text("projeto")
-        expect(page.locator("#interview-history li")).to_have_count(3)
+        expect(page.locator("#interview-history li")).to_have_count(5)
         page.locator("#interview-review").click()
         expect(page.locator("#assistant-import-review")).to_be_visible()
         page.locator('[data-review-preference=job_titles] [data-review-value]').fill("Analista de Suporte")
@@ -262,7 +266,7 @@ def test_interview_resume_edit_review_and_approve_in_browser(application):
         page.locator("[data-confirm-fact]").check()
         page.locator("#assistant-import-apply").click()
         expect(page.locator("#interview-approve")).to_be_visible()
-        assert load_config().profile.career_entries == []
+        assert load_config().profile.career_entries[0].confirmed
         page.locator("#interview-approve").click()
         expect(page.locator("#interview-status")).to_contain_text("aprovado")
         cfg = load_config()
@@ -294,4 +298,27 @@ def test_work_mode_choices_skip_city_when_exclusively_remote(application):
         expect(page.locator("#interview-question")).to_contain_text("salário mensal")
         expect(page.locator("#interview-history")).to_contain_text("Remoto")
         expect(page.locator("#interview-example")).to_contain_text("3,5 mil")
+        browser.close()
+
+
+def test_confirming_interview_items_saves_before_approval_and_survives_reload(application):
+    from config.settings import CareerEntry, get_data_dir
+    from core.interview import Interview, save_interview
+
+    fact = CareerEntry(id="review-item", category="skill", text="Conferi mercadorias com uma planilha.")
+    save_interview(get_data_dir(), Interview(queue=[], status="review", facts=[fact.model_dump()]))
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        page.goto(application)
+        page.locator("#interview-review").click()
+        page.locator("#assistant-import-confirm-apply").click()
+        expect(page.locator("#interview-status")).to_contain_text("Revisão salva")
+        assert load_config().profile.career_entries[0].confirmed
+        page.reload()
+        expect(page.locator("#interview-status")).to_contain_text("Revisão salva")
+        expect(page.locator("#interview-approve")).to_be_visible()
+        page.locator("#interview-approve").click()
+        expect(page.locator("#interview-status")).to_contain_text("aprovado")
+        assert len(load_config().profile.career_entries) == 1
         browser.close()

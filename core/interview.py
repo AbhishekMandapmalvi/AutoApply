@@ -118,8 +118,18 @@ LOCAL_FOLLOW_UPS = {
     ),
     "experience_role": Prompt(
         "Qual era o seu cargo quando fazia essa tarefa?",
-        "Use o nome do cargo na carteira ou o nome que sua equipe usava.",
+        "Informe só o nome do cargo, como aparece na carteira ou como sua equipe chamava.",
         "Auxiliar de estoque",
+    ),
+    "experience_company": Prompt(
+        "Em qual empresa você exercia esse trabalho?",
+        "Informe só o nome da empresa. Pode pular se preferir.",
+        "Loja Exemplo",
+    ),
+    "experience_period": Prompt(
+        "Em que período você exerceu esse trabalho?",
+        "Diga o início e o fim. Se lembrar só dos anos, informe apenas os anos.",
+        "De 2023 a 2025",
     ),
     "project_contribution": Prompt(
         "Qual parte desse projeto foi feita por você?",
@@ -140,6 +150,25 @@ INTERNATIONAL_TOPICS = (
 )
 MODES = {"remoto": "remote", "hibrido": "hybrid", "presencial": "on-site"}
 EMPTY_ANSWERS = {"nenhum", "nenhuma", "nao tenho", "a confirmar", "nao sei"}
+_NEGATIVE_ANSWER = re.compile(
+    r"(?:eu )?(?:ainda )?(?:nao|nunca)"
+    r"(?: (?:fiz|tenho|tive|possuo|usei|participei|trabalhei|estudei|conclui|lembro)"
+    r"(?: (?:de |em )?(?:nenhum|nenhuma|nada|"
+    r"(?:(?:nenhum|nenhuma|um|uma) )?(?:projetos?(?: pessoais| profissionais)?|"
+    r"experiencias?(?: profissionais)?|cursos?|formacao|certificados?|certificacoes?|"
+    r"trabalhos?|idiomas?|ferramentas?|habilidades?)))?)?"
+    r"(?: ainda)?"
+)
+_EXPERIENCE_FOLLOW_UPS = ("experience_task", "experience_role", "experience_company", "experience_period")
+_DATE = (
+    r"(?<!\d)(?:(?:jan(?:eiro)?|fev(?:ereiro)?|mar(?:ço)?|abr(?:il)?|maio?|jun(?:ho)?|"
+    r"jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)\s+(?:de\s+)?"
+    r"|(?:0?[1-9]|1[0-2])[/.-])?(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?(?!\d)"
+)
+_PERIOD_RANGE = re.compile(rf"({_DATE})\s*(?:a\s+|até\s+|[–—-]\s*)({_DATE}|hoje|atual|presente)\b", re.I)
+_PERIOD_START = re.compile(rf"\b(?:desde|comecei em|iniciei em|início em)\s+({_DATE})", re.I)
+_PERIOD_END = re.compile(rf"\b(?:até|saí em|terminei em|fim em)\s+({_DATE})", re.I)
+_ROLE_COMPANY = re.compile(r"\s+\b(?:na|no|em)\s+(?=\S)", re.I)
 PREFERENCE_KEYS = {"goals": "job_titles", "locations": "direct_locations", "salary": "salary_min"}
 
 
@@ -153,9 +182,11 @@ class Exchange(BaseModel):
 class Interview(BaseModel):
     revision: int = 0
     status: Literal["active", "paused", "review", "approved"] = "active"
+    prepared: bool = False
     queue: list[str]
     follow_up: str = ""
     local_follow_up: str = ""
+    experience_fact_id: str = ""
     draft: str = ""
     exchanges: list[Exchange] = Field(default_factory=list)
     facts: list[dict] = Field(default_factory=list)
@@ -180,7 +211,7 @@ class Interview(BaseModel):
     def snapshot(self) -> dict:
         prompt = self.prompt
         return {
-            **self.model_dump(exclude={"queue", "follow_up", "local_follow_up"}),
+            **self.model_dump(exclude={"queue", "follow_up", "local_follow_up", "experience_fact_id"}),
             "topic": self.topic,
             "question": prompt.question,
             "hint": prompt.hint,
@@ -237,9 +268,23 @@ def start_interview(config: AppConfig) -> Interview:
 
 def load_interview(data_dir: Path) -> Interview | None:
     path = data_dir / "interview.json"
-    if path.is_file():
-        return Interview.model_validate_json(path.read_text(encoding="utf-8"))
-    return None
+    if not path.is_file():
+        return None
+    state = Interview.model_validate_json(path.read_text(encoding="utf-8"))
+    obsolete = [
+        fact for fact in state.facts
+        if fact.get("source") == "Entrevista" and not fact.get("confirmed")
+        and isinstance(fact.get("text"), str) and not _has_career_answer(fact["text"])
+        and not any(fact.get(field) for field in ("title", "organization", "technologies"))
+    ]
+    if obsolete:
+        state.facts = [fact for fact in state.facts if fact not in obsolete]
+        last = state.exchanges[-1] if state.exchanges else None
+        if last and last.topic == state.topic and any(
+            item.get("source_excerpt") == last.answer for item in obsolete
+        ):
+            state.follow_up = state.local_follow_up = state.experience_fact_id = ""
+    return state
 
 
 def save_interview(data_dir: Path, state: Interview) -> None:
@@ -260,6 +305,13 @@ def split_values(text: str, separator: str = r"[,;\n]") -> list[str]:
     return list(
         dict.fromkeys(value.strip() for value in re.split(separator, text) if value.strip())
     )
+
+
+def _has_career_answer(answer: str | None) -> bool:
+    if not answer:
+        return False
+    value = normalized(answer).strip(" .,!?:;…")
+    return bool(value) and value not in EMPTY_ANSWERS and _NEGATIVE_ANSWER.fullmatch(value) is None
 
 
 def country_list(answer: str) -> list[str]:
@@ -374,10 +426,7 @@ def _local_follow_up(topic: str, answer: str) -> str:
     detail = normalized(answer)
     words = re.findall(r"\b\w+\b", detail)
     if topic == "experience":
-        if len(words) <= 3:
-            return "experience_task"
-        if not re.search(r"\b(?:cargo|como|sou|era|fui)\b", detail) and len(words) <= 12:
-            return "experience_role"
+        return "experience_task" if len(words) <= 3 else "experience_role"
     if topic == "project" and len(words) <= 5:
         return "project_contribution"
     if topic == "skill" and len(words) <= 4:
@@ -385,16 +434,19 @@ def _local_follow_up(topic: str, answer: str) -> str:
     return ""
 
 
-def _record_facts(state: Interview, facts: list[ImportedFact]) -> None:
+def _record_facts(state: Interview, facts: list[ImportedFact]) -> list[str]:
+    keys = []
     known = {entry["id"] for entry in state.facts}
     for fact in facts:
         data = fact.model_dump()
         key = entry_fingerprint(data)
+        keys.append(key)
         if key not in known:
             known.add(key)
             state.facts.append(
                 dict(**data, id=key, import_key=key, source="Entrevista", confirmed=False)
             )
+    return keys
 
 
 def _combine_local_answers(state: Interview, answer: str) -> ImportedFact:
@@ -404,13 +456,133 @@ def _combine_local_answers(state: Interview, answer: str) -> ImportedFact:
         fact for fact in state.facts
         if (fact["category"], fact["source_excerpt"]) != (state.topic, previous)
     ]
-    role_answer = state.local_follow_up == "experience_role"
-    return ImportedFact(
-        category=state.topic,
-        text=(previous or answer) if role_answer else combined,
-        title=answer if role_answer else "",
-        source_excerpt=combined,
+    return ImportedFact(category=state.topic, text=combined, source_excerpt=combined)
+
+
+def _current_experience(state: Interview) -> dict | None:
+    for fact in state.facts:
+        if fact["id"] == state.experience_fact_id:
+            return fact
+    if not state.follow_up and not state.local_follow_up:
+        return None
+
+    # Interviews paused before this field existed have the original answer in their history.
+    for exchange in reversed(state.exchanges):
+        if exchange.topic != "experience":
+            break
+        if not exchange.answer:
+            continue
+        matches = [
+            fact for fact in state.facts
+            if fact["category"] == "experience" and fact["source_excerpt"] == exchange.answer
+        ]
+        if len(matches) == 1:
+            return matches[0]
+    return None
+
+
+def _experience_details(step: str, answer: str) -> dict[str, str]:
+    if step == "experience_role":
+        # A dated phrase such as "Auxiliar na Loja, de 2023 a 2025" includes other fields.
+        # Keep its original wording in the transcript and request those fields on their own.
+        title = answer
+        if date := re.search(_DATE, answer, re.I):
+            title = re.sub(r"[,;]?\s*(?:de|desde)?\s*$", "", answer[:date.start()], flags=re.I)
+            title = _ROLE_COMPANY.split(title, maxsplit=1)[0]
+        return {"title": title.strip(" ,;.")}
+    if step == "experience_company":
+        return {"organization": answer}
+    if step == "experience_period":
+        if period := _PERIOD_RANGE.search(answer):
+            return {"start_date": period[1], "end_date": period[2]}
+        start = _PERIOD_START.search(answer)
+        end = _PERIOD_END.search(answer)
+        return {key: match[1] for key, match in (("start_date", start), ("end_date", end)) if match}
+    return {}
+
+
+def _merge_experience(state: Interview, entry: dict, *, excerpt: str, **details) -> None:
+    data = {field: entry[field] for field in ImportedFact.model_fields if field in entry}
+    data.update({key: value for key, value in details.items() if value})
+    if excerpt and excerpt != data["source_excerpt"]:
+        data["source_excerpt"] += "\n" + excerpt
+    fact = ImportedFact.model_validate(data)
+    state.facts.remove(entry)
+    state.experience_fact_id = _record_facts(state, [fact])[0]
+
+
+def _missing_experience_details(entry: dict | None, after: str = "") -> str:
+    if entry is None:
+        return ""
+    steps = (
+        ("experience_role", not entry["title"]),
+        ("experience_company", not entry["organization"]),
+        ("experience_period", not (entry["start_date"] and entry["end_date"])),
     )
+    start = _EXPERIENCE_FOLLOW_UPS.index(after) if after else 0
+    return next(
+        (name for name, missing in steps if missing and _EXPERIENCE_FOLLOW_UPS.index(name) > start),
+        "",
+    )
+
+
+def _merge_ai_experience(state: Interview, entry: dict, fact: ImportedFact) -> bool:
+    fields = ("title", "organization", "start_date", "end_date")
+    if fact.category != "experience" or any(
+        entry[key] and getattr(fact, key) and normalized(entry[key]) != normalized(getattr(fact, key))
+        for key in fields
+    ):
+        return False
+    _merge_experience(
+        state, entry, excerpt=fact.source_excerpt,
+        **{key: getattr(fact, key) for key in fields},
+        technologies=list(dict.fromkeys([*entry["technologies"], *fact.technologies])),
+    )
+    return True
+
+
+def _record_experience_turn(
+    state: Interview, answer: str | None, config: AppConfig, used_ai: bool,
+) -> tuple[str, str]:
+    entry = _current_experience(state)
+    step = state.local_follow_up
+    model_question = ""
+    if step in _EXPERIENCE_FOLLOW_UPS:
+        if entry is not None and answer is not None:
+            details = _experience_details(step, answer)
+            if step == "experience_task":
+                details["text"] = f'{entry["text"]}\n{answer}'
+            _merge_experience(state, entry, excerpt=answer, **details)
+        step = _missing_experience_details(_current_experience(state), after=step)
+    elif answer is not None:
+        if entry is not None and state.follow_up and not used_ai:
+            # A user can switch off AI while answering a follow-up. Keep the literal answer
+            # and extract a period only when the original question asked for it explicitly.
+            question = normalized(state.follow_up)
+            details = (
+                _experience_details("experience_period", answer)
+                if re.search(r"\b(?:periodo|datas?|quando|anos?|inicio|fim)\b", question)
+                else {}
+            )
+            _merge_experience(state, entry, excerpt=answer, **details)
+        else:
+            facts, model_question = _facts_for_answer(state, answer, config, used_ai)
+            if entry is not None and len(facts) == 1 and _merge_ai_experience(state, entry, facts[0]):
+                pass
+            else:
+                keys = _record_facts(state, facts)
+                experience = [key for key, fact in zip(keys, facts) if fact.category == "experience"]
+                state.experience_fact_id = experience[0] if len(experience) == 1 else ""
+        if not used_ai and not state.follow_up:
+            step = _local_follow_up("experience", answer)
+        elif not model_question or state.follow_up:
+            step = _missing_experience_details(_current_experience(state))
+    elif state.follow_up:
+        # A skipped AI question leaves the existing facts intact. Do not ask it again.
+        step = ""
+    if step:
+        return LOCAL_FOLLOW_UPS[step].question, step
+    return (model_question if not state.follow_up else ""), ""
 
 
 def record_answer(
@@ -419,9 +591,13 @@ def record_answer(
     topic, question = state.topic, state.question
     follow_up = ""
     local_follow_up = ""
-    answered = bool(answer and normalized(answer) not in EMPTY_ANSWERS)
+    answered = _has_career_answer(answer)
     used_ai = bool(answered and topic in CAREER_QUESTIONS and use_ai and not state.local_follow_up)
-    if answer and answered and topic in CAREER_QUESTIONS:
+    if topic == "experience":
+        follow_up, local_follow_up = _record_experience_turn(
+            state, answer if answered else None, config, used_ai
+        )
+    elif answer and answered and topic in CAREER_QUESTIONS:
         if state.local_follow_up:
             facts = [_combine_local_answers(state, answer)]
         else:
@@ -444,12 +620,13 @@ def record_answer(
             state.queue.remove("locations")
 
     state.exchanges.append(Exchange(topic=topic, question=question, answer=answer, used_ai=used_ai))
-    if follow_up and not state.follow_up:
+    if follow_up and (not state.follow_up or local_follow_up):
         state.follow_up = follow_up
         state.local_follow_up = local_follow_up
     else:
         state.follow_up = ""
         state.local_follow_up = ""
+        state.experience_fact_id = ""
         state.queue.pop(0)
         if not state.queue:
             state.status = "review"

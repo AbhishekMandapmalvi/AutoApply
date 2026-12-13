@@ -80,7 +80,12 @@ export function openImportReview(result,{currentEntries,currentContacts,onApply}
   el('assistant-import-confirm-apply').onclick=()=>apply(true);
   el('assistant-import-cancel').onclick=()=>dialog.close();
   el('assistant-import-legacy').innerHTML=legacy.length?`<h3>Rascunhos antigos deste documento</h3><p>Não serão removidos automaticamente. Selecione somente os rascunhos que deseja substituir pela extração nova.</p>${legacy.map(e=>`<label><input type="checkbox" data-replace-legacy="${esc(e.id)}"> Substituir ${esc(e.title||e.organization||categories[e.category]||'rascunho')}</label><details><summary>Texto anterior</summary><pre>${esc(e.text)}</pre></details>`).join('')}`:'';
-  function apply(confirmAll) {
+  let saving = false;
+  dialog.oncancel = event => {
+    if (saving) event.preventDefault();
+  };
+  async function apply(confirmAll) {
+    if (saving) return;
     collect();
     const preferenceFields = el('assistant-interview-preferences');
     const fieldsToApply = [...preferenceFields.querySelectorAll('[data-review-value]')]
@@ -89,9 +94,21 @@ export function openImportReview(result,{currentEntries,currentContacts,onApply}
     const preferences = interview ? collectInterviewPreferences(preferenceFields) : {};
     const selected=facts.filter(e=>included.has(e.id)).map(e=>({...e,confirmed:confirmAll||confirmed.has(e.id)}));
     const contacts=Object.fromEntries(Object.entries(contactValues).filter(([key])=>!excludedContacts.has(key)));
-    onApply({preferences,entries:selected.filter(e=>!updates.has(e.id)),updates:selected.filter(e=>updates.has(e.id)),contacts,constraints:result.constraints||[],contact_notes:result.contact_notes||[],location_is_reference:result.location_is_reference,
-      duplicate_count:removedDuplicates,replace_ids:[...dialog.querySelectorAll('[data-replace-legacy]:checked')].map(node=>node.dataset.replaceLegacy)});
-    dialog.close();
+    const review = {preferences,entries:selected.filter(e=>!updates.has(e.id)),updates:selected.filter(e=>updates.has(e.id)),contacts,constraints:result.constraints||[],contact_notes:result.contact_notes||[],location_is_reference:result.location_is_reference,
+      duplicate_count:removedDuplicates,replace_ids:[...dialog.querySelectorAll('[data-replace-legacy]:checked')].map(node=>node.dataset.replaceLegacy)};
+    const controls = [...dialog.querySelectorAll('button:enabled, input:enabled, select:enabled, textarea:enabled')];
+    saving = true;
+    controls.forEach(control => { control.disabled = true; });
+    if (interview) el('assistant-import-review-warnings').textContent = 'Salvando revisão…';
+    try {
+      await onApply(review);
+      dialog.close();
+    } catch (error) {
+      el('assistant-import-review-warnings').textContent = error.message;
+    } finally {
+      saving = false;
+      controls.forEach(control => { control.disabled = false; });
+    }
   }
   render();dialog.showModal();
 }

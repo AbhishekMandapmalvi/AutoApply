@@ -17,7 +17,7 @@ _turn_lock = threading.Lock()
 class InterviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    action: Literal["start", "answer", "skip", "pause", "resume", "finish", "approve"]
+    action: Literal["start", "answer", "skip", "pause", "resume", "finish", "prepare", "approve"]
     revision: int | None = Field(default=None, ge=0)
     answer: str = Field(default="", max_length=4500)
     draft: Annotated[str, StringConstraints(strip_whitespace=False, max_length=4500)] | None = None
@@ -60,11 +60,16 @@ def _update(command):
         state.status = "paused"
     elif action == "resume" and state.status in ("paused", "review", "approved") and state.topic:
         state.status = "active"
+        state.prepared = False
     elif action == "finish" and state.status in ("active", "paused"):
         if state.status == "active" and command.draft is not None:
             state.draft = command.draft
         state.status = "review"
+    elif action == "prepare" and state.status == "review":
+        state.prepared = True
     elif action == "approve" and state.status in ("review", "approved"):
+        if state.status == "review" and not state.prepared:
+            abort(409, description="Confirme e salve a revisão do perfil antes de aprovar.")
         state.status = "approved"
     elif action in ("answer", "skip") and state.status == "active" and state.topic:
         if action == "answer" and not command.answer:

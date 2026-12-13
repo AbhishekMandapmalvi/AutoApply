@@ -1,10 +1,11 @@
+import { revealBelowNavbar } from './layout.js';
 import { apiFetch, escHtml as esc } from './api.js';
 import { aiFields, readAI, bindAI, testAI, credentialStatus } from './ai-config.js';
 import { bindPastedJobs } from './pasted-jobs.js';
 import { bindInterview } from './interview.js';
 import { openImportReview } from './import-review.js';
 import { activityEditor, collectActivities, changeActivity } from './activities.js';
-import { loadMobility, readMobility, mobilitySummary, bindMobility, geographyLabels, compareGeography } from './mobility.js';
+import { loadMobility, readMobility, setWorkModes, mobilitySummary, bindMobility, geographyLabels, compareGeography } from './mobility.js';
 
 let config, entries = [], jobs = [], busy = false;
 let previewUrl, renderInterview, pastedJobs;
@@ -283,7 +284,7 @@ function showJobsView(view, {focus = true} = {}) {
     const heading = view === 'search' ? $('web-search-title')
       : view === 'compare' || view === 'resume' ? $('pasted-job-title') : $('assistant-list-title');
     heading.focus({ preventScroll: true });
-    nav.scrollIntoView({ block: 'start' });
+    revealBelowNavbar(nav);
   }
 }
 
@@ -326,7 +327,6 @@ export async function loadAssistant(page='profile') {
       cities=[...config.search_criteria.mobility.direct_locations];
       loadMobility(config.search_criteria,config.profile);
       sourceNames={...(config.search_criteria.source_names||{})};
-      document.querySelectorAll('#assistant-work-modes input').forEach(el=>el.checked=config.search_criteria.remote_only?el.value==='remote':(!config.search_criteria.work_modes.length||config.search_criteria.work_modes.includes(el.value))&&(el.value!=='remote'||config.search_criteria.mobility.remote_enabled));
       $('assistant-ai').innerHTML=aiFields(config.llm,'ai');
       setAIStatus(config.llm.available);
       $('assistant-key-status').textContent=credentialStatus(config.llm);
@@ -379,11 +379,8 @@ function applyInterviewPreferences(values) {
   if (!Object.keys(values).length) return;
   for (const [key, value] of Object.entries(values)) {
     if (key === 'direct_locations') cities = value;
-    else if (key === 'work_modes') {
-      document.querySelectorAll('#assistant-work-modes input').forEach(input => {
-        input.checked = value.includes(input.value);
-      });
-    } else if (key === 'salary_min') $('pref-salary_min').value = value;
+    else if (key === 'work_modes') setWorkModes(value);
+    else if (key === 'salary_min') $('pref-salary_min').value = value;
     else if (key.endsWith('_countries')) $('mobility-' + key).value = value.join(', ');
     else {
       const spec = preferences.find(([name]) => name === key);
@@ -413,14 +410,13 @@ function reviewInterview(state, done) {
     contactNotes,
     generationConstraints,
     ai_used: state.exchanges.some(turn => turn.used_ai),
-  }, {currentEntries: entries, currentContacts, onApply: review => {
+  }, {currentEntries: entries, currentContacts, onApply: async review => {
     applyReviewedProfile(review);
     applyInterviewPreferences(review.preferences);
+    await save();
+    await done();
     $('assistant-profile-editor').open = true;
-    if (state.status === 'approved') {
-      message('Revisão aplicada. Salve para registrar as alterações.');
-    }
-    done();
+    message('Revisão do perfil salva neste computador.');
   }});
 }
 

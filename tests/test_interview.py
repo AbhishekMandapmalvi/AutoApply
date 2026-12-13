@@ -48,7 +48,10 @@ def test_interview_api_saves_turns_and_checks_revision(tmp_path, monkeypatch):
     skipped = update("skip", resumed["revision"]).json["interview"]
     assert skipped["draft"] == ""
     finished = update("finish", skipped["revision"]).json["interview"]
-    assert update("approve", finished["revision"]).json["interview"]["status"] == "approved"
+    assert update("approve", finished["revision"]).status_code == 409
+    prepared = update("prepare", finished["revision"]).json["interview"]
+    assert prepared["prepared"]
+    assert update("approve", prepared["revision"]).json["interview"]["status"] == "approved"
 
 
 def test_interview_uses_known_imported_data_without_confirming_it(config):
@@ -91,7 +94,10 @@ def test_adaptive_follow_up_requires_evidence(config, monkeypatch):
     assert state.model_dump() == before
     interview.record_answer(state, config, new_answer)
     assert state.topic == "project"
-    assert state.facts[-1]["text"] == new_answer
+    assert state.facts[-1]["text"] == answer
+    assert state.facts[-1]["source_excerpt"] == answer + "\n" + new_answer
+    assert state.facts[-1]["start_date"] == "2020"
+    assert state.facts[-1]["end_date"] == "2023"
 
 
 def test_citizenship_passport_and_work_declarations_are_separate(config, monkeypatch):
@@ -132,6 +138,10 @@ def test_local_follow_up_preserves_exact_evidence_and_survives_legacy_state(tmp_
     interview.save_interview(tmp_path, old)
     resumed = interview.load_interview(tmp_path)
     interview.record_answer(resumed, config, "Atendente")
+    assert "empresa" in resumed.question
+    interview.record_answer(resumed, config, None)
+    assert "período" in resumed.question
+    interview.record_answer(resumed, config, None)
     assert resumed.topic == "project"
     assert len(resumed.facts) == 1
     fact = resumed.facts[0]
@@ -145,6 +155,9 @@ def test_brief_answer_prompts_for_concrete_task_and_keeps_it_if_skipped(config):
     state = interview.Interview(queue=["experience", "project"])
     interview.record_answer(state, config, "Vendas")
     assert "qual era uma tarefa" in state.question
+    for prompt in ("cargo", "empresa", "período"):
+        interview.record_answer(state, config, None)
+        assert prompt in state.question
     interview.record_answer(state, config, None)
     assert state.topic == "project"
     assert state.facts[0]["text"] == "Vendas"
@@ -163,3 +176,94 @@ def test_locations_only_skipped_when_candidate_chooses_exclusively_remote(config
     assert state.snapshot()["choices"] == ("Remoto", "Híbrido", "Presencial")
     interview.record_answer(state, config, mode)
     assert state.topic == next_topic
+
+
+@pytest.mark.parametrize("answer", ["não", "Não.", "nunca fiz nenhum projeto", "não tenho nenhum", "ainda não", "não tenho projetos."])
+@pytest.mark.parametrize("use_ai", [False, True])
+def test_negative_project_answer_creates_no_fact_or_follow_up(config, monkeypatch, answer, use_ai):
+    provider = Mock(side_effect=AssertionError("Uma negativa simples deve avançar localmente"))
+    monkeypatch.setattr(interview, "invoke_llm", provider)
+    state = interview.Interview(queue=["project", "education"])
+    interview.record_answer(state, config, answer, use_ai=use_ai)
+    assert state.facts == []
+    assert state.topic == "education"
+    assert not state.local_follow_up
+    assert not state.follow_up
+    assert state.exchanges[-1].answer == answer
+    provider.assert_not_called()
+
+
+def test_negative_clause_does_not_discard_a_positive_statement(config):
+    state = interview.Interview(queue=["skill"])
+    answer = "Não usei SAP, mas usei Excel."
+    interview.record_answer(state, config, answer)
+    assert state.facts[0]["text"] == answer
+    assert state.facts[0]["source_excerpt"] == answer
+
+
+def test_local_role_company_and_date_answers_stay_separate(config):
+    state = interview.Interview(queue=["experience", "project"])
+    task = "Conferia entregas e registrava os produtos no sistema."
+    compound = "Auxiliar de estoque na Loja Exemplo, de 2023 a 2025"
+    interview.record_answer(state, config, task)
+    assert "cargo" in state.question
+    interview.record_answer(state, config, compound)
+    assert "empresa" in state.question
+    assert state.facts[0]["title"] == "Auxiliar de estoque"
+    assert state.facts[0]["organization"] == ""
+    assert state.facts[0]["start_date"] == ""
+    interview.record_answer(state, config, "Loja Exemplo")
+    assert "período" in state.question
+    interview.record_answer(state, config, "De 2023 a 2025.")
+    assert state.topic == "project"
+    fact, = state.facts
+    assert fact["title"] == "Auxiliar de estoque"
+    assert fact["organization"] == "Loja Exemplo"
+    assert fact["start_date"] == "2023"
+    assert fact["end_date"] == "2025"
+    assert fact["text"] == task
+    assert fact["source_excerpt"] == "\n".join([task, compound, "Loja Exemplo", "De 2023 a 2025."])
+    assert not fact["confirmed"]
+
+
+def test_ai_experience_with_no_follow_up_still_asks_for_missing_fields(config, monkeypatch):
+    state = interview.Interview(queue=["experience", "project"])
+    first = "Trabalhei como repositor e organizava mercadorias."
+    payload = {
+        "category": "experience", "title": "repositor", "organization": "",
+        "start_date": "", "end_date": "", "text": first, "source_excerpt": first,
+        "proficiency": "", "technologies": [],
+    }
+    provider = Mock(return_value=json.dumps({"facts": [payload], "follow_up": ""}))
+    monkeypatch.setattr(interview, "invoke_llm", provider)
+
+    interview.record_answer(state, config, first, use_ai=True)
+    assert "empresa" in state.question
+    interview.record_answer(state, config, "Loja Exemplo")
+    assert "período" in state.question
+    interview.record_answer(state, config, "2021 a 2023")
+
+    fact, = state.facts
+    assert state.topic == "project"
+    assert fact["title"] == "repositor"
+    assert fact["organization"] == "Loja Exemplo"
+    assert fact["start_date"] == "2021"
+    assert fact["end_date"] == "2023"
+    assert fact["source_excerpt"] == "\n".join([first, "Loja Exemplo", "2021 a 2023"])
+    provider.assert_called_once()
+
+
+
+def test_old_negative_drafts_do_not_reappear_in_review(tmp_path):
+    fact = {"id": "old-negative", "source": "Entrevista", "category": "project",
+            "text": "Não.", "source_excerpt": "Não.", "confirmed": False}
+    state = interview.Interview(
+        queue=["project"], facts=[fact], local_follow_up="project_contribution",
+        follow_up="Qual parte foi feita por você?",
+        exchanges=[interview.Exchange(topic="project", question="Que projeto?", answer="Não.")],
+    )
+    interview.save_interview(tmp_path, state)
+    resumed = interview.load_interview(tmp_path)
+    assert resumed.facts == []
+    assert not resumed.local_follow_up
+    assert resumed.exchanges[0].answer == "Não."

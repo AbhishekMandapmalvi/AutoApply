@@ -1,3 +1,4 @@
+import { revealBelowNavbar } from './layout.js';
 import { apiFetch, escHtml as esc } from './api.js';
 
 const endpoint = '/api/assistant/pasted-jobs';
@@ -114,7 +115,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
   function focusEditor(key = 'title') {
     const input = get(key);
     input.focus({ preventScroll: true });
-    input.scrollIntoView({ block: 'start' });
+    revealBelowNavbar(input);
   }
 
   function render() {
@@ -232,7 +233,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
     event.preventDefault();
     const heading = get('cv-title');
     heading.focus({ preventScroll: true });
-    heading.scrollIntoView({ block: 'start' });
+    revealBelowNavbar(heading);
   };
   get('continue').onclick = () => onNavigate('resume');
   get('fetch-link').onclick = () => {

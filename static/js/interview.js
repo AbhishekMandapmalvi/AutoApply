@@ -6,7 +6,6 @@ const get = id => document.getElementById(id);
 export async function bindInterview({beforeStart, onImport, onReview, onApprove, aiAvailable}) {
   let state;
   let busy = false;
-  let prepared = false;
   let choiceTopic;
   const output = get('interview-status');
   const answer = get('interview-answer');
@@ -75,7 +74,7 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     view('resume').hidden = !state?.question || active;
     view('review').hidden = !state;
     view('review').textContent = reviewed ? 'Rever resumo' : 'Revisar resumo';
-    view('approve').hidden = status !== 'review' || !prepared;
+    view('approve').hidden = status !== 'review' || !state?.prepared;
     renderPrompt();
     history.replaceChildren();
     const exchanges = state?.exchanges ?? [];
@@ -94,8 +93,8 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     else if (status === 'paused') output.textContent = state.draft.trim()
       ? 'Entrevista pausada. Sua resposta em rascunho foi salva.'
       : 'Entrevista pausada. Você pode retomar daqui.';
-    else if (status === 'review') output.textContent = prepared
-      ? 'Revise os dados no perfil e aprove para liberar a busca.'
+    else if (status === 'review') output.textContent = state.prepared
+      ? 'Revisão salva. Aprove o perfil para liberar a busca.'
       : 'Seu resumo está pronto para revisão.';
     else output.textContent = '';
   }
@@ -154,7 +153,6 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   });
   view('pause').onclick = () => perform(() => update('pause', { draft: pendingAnswer() }));
   view('resume').onclick = () => perform(async () => {
-    prepared = false;
     await update('resume');
     restoreDraft();
     focusResponse();
@@ -162,15 +160,13 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   view('review').onclick = () => perform(async () => {
     if (state.status === 'active') await update('finish', { draft: pendingAnswer() });
     else if (state.status === 'paused') await update('finish');
-    onReview(state, () => {
-      prepared = true;
-      render();
+    onReview(state, async () => {
+      if (state.status === 'review') await update('prepare');
     });
   });
   view('approve').onclick = () => perform(async () => {
     await onApprove();
     await update('approve');
-    prepared = false;
   });
 
   state = (await apiFetch(api)).interview;

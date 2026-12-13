@@ -90,6 +90,15 @@ def test_web_search_to_history_and_paste_in_chromium(config, monkeypatch, tmp_pa
             cards = page.locator(".assistant-job")
             expect(cards).to_have_count(2)
             page.screenshot(path=str(tmp_path / "job-results-mobile.png"))
+            # The sticky bar can become taller after text wrapping or larger browser fonts.
+            taller_navbar = page.add_style_tag(content="#navbar { padding-bottom: 56px; }")
+            page.locator('[data-job-view="results"]').press("Enter")
+            expect(page.locator("#assistant-list-title")).to_be_focused()
+            assert (
+                page.locator("#job-navigation").bounding_box()["y"]
+                >= page.locator("#navbar").bounding_box()["height"]
+            )
+            taller_navbar.evaluate("style => style.remove()")
             page.set_viewport_size({"width": 1280, "height": 900})
             page.locator('[data-job-view="results"]').click()
             page.screenshot(path=str(tmp_path / "job-results-desktop.png"))

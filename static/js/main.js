@@ -1,6 +1,11 @@
 import { loadAssistant } from './assistant.js';
+import { updateScrollPadding } from './layout.js';
 
-const tabs = [...document.querySelectorAll('#navbar [role="tab"]')];
+const navbar = document.getElementById('navbar');
+const tabs = [...navbar.querySelectorAll('[role="tab"]')];
+
+updateScrollPadding();
+new ResizeObserver(updateScrollPadding).observe(navbar, { box: 'border-box' });
 
 const initialView = loadAssistant(tabs[0].dataset.page);
 

@@ -52,7 +52,7 @@ def current_config():
             country="Brasil",
             bio="",
         ),
-        search_criteria=dict(job_titles=[], locations=[]),
+        search_criteria=dict(job_titles=[], locations=[], mobility={}),
         bot=dict(min_match_score=0),
     )
 
