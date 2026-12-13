@@ -1,8 +1,4 @@
-"""Unit tests for core.ai_engine module.
-
-Tests cover: AI availability check, LLM API invocation, experience file
-reading, and document generation orchestration.
-"""
+"""AI provider availability, invocation, and retry tests."""
 
 from __future__ import annotations
 
@@ -19,9 +15,7 @@ from core.ai_engine import (
     _call_llm,
     _call_openai_compatible,
     check_ai_available,
-    generate_documents,
     invoke_llm,
-    read_all_experience_files,
     validate_api_key,
 )
 
@@ -90,7 +84,9 @@ class TestInvokeLLM:
         llm = SimpleNamespace(provider="openai", api_key="sk-test", model="")
         with patch("core.ai_engine._call_llm", return_value="ok") as mock:
             invoke_llm("test", llm)
-            mock.assert_called_once_with("openai", "sk-test", "gpt-4o", "test", 120)
+            mock.assert_called_once_with("openai", "sk-test", "gpt-6.1-sol", "test", 120,
+                endpoint="", protocol="auto", max_output_tokens=8192, test_request=False,
+                response_format=None, retries=0)
 
 
 # ===================================================================
@@ -134,7 +130,8 @@ class TestOpenAICompatibleCall:
             "choices": [{"message": {"content": "  Cover letter  "}}]
         }
         with patch("core.ai_engine.requests.post", return_value=mock_resp):
-            result = _call_openai_compatible("openai", "sk-test", "gpt-4o", "prompt", 30)
+            result = _call_openai_compatible("openai", "sk-test", "gpt-4o", "prompt", 30,
+                endpoint="https://api.openai.com/v1/chat/completions")
             assert result == "Cover letter"
 
     def test_deepseek(self):
@@ -177,234 +174,6 @@ class TestValidateAPIKey:
         """Invalid key returns False."""
         with patch("core.ai_engine._call_llm", side_effect=RuntimeError("401")):
             assert validate_api_key("anthropic", "bad-key") is False
-
-
-# ===================================================================
-# FR-033 — Read Experience Files
-# ===================================================================
-
-
-class TestReadAllExperienceFiles:
-    """FR-033: Read and concatenate experience .txt files."""
-
-    # Validates AC-033-1
-    def test_reads_and_concatenates_files(self, tmp_path):
-        """AC-033-1: Multiple files concatenated with section separators."""
-        (tmp_path / "skills.txt").write_text("Python, Flask", encoding="utf-8")
-        (tmp_path / "work_history.txt").write_text("5 years at Acme", encoding="utf-8")
-
-        result = read_all_experience_files(tmp_path)
-        assert "=== skills.txt ===" in result
-        assert "Python, Flask" in result
-        assert "=== work_history.txt ===" in result
-        assert "5 years at Acme" in result
-
-    # Validates AC-033-2
-    def test_excludes_readme(self, tmp_path):
-        """AC-033-2: README.txt is excluded."""
-        (tmp_path / "README.txt").write_text("Instructions", encoding="utf-8")
-        (tmp_path / "skills.txt").write_text("Python", encoding="utf-8")
-
-        result = read_all_experience_files(tmp_path)
-        assert "README.txt" not in result
-        assert "Instructions" not in result
-        assert "skills.txt" in result
-
-    # Validates AC-033-3
-    def test_empty_directory_returns_empty(self, tmp_path):
-        """AC-033-3: No txt files -> empty string."""
-        result = read_all_experience_files(tmp_path)
-        assert result == ""
-
-    def test_only_readme_returns_empty(self, tmp_path):
-        """AC-033-3: Only README.txt -> empty string."""
-        (tmp_path / "README.txt").write_text("Instructions", encoding="utf-8")
-        result = read_all_experience_files(tmp_path)
-        assert result == ""
-
-    # Validates AC-033-N1
-    def test_nonexistent_directory_returns_empty(self, tmp_path):
-        """AC-033-N1: Non-existent directory -> empty string."""
-        result = read_all_experience_files(tmp_path / "nonexistent")
-        assert result == ""
-
-    # Validates AC-033-N2
-    def test_skips_unreadable_files(self, tmp_path):
-        """AC-033-N2: Unreadable file skipped, others still read."""
-        (tmp_path / "good.txt").write_text("Good content", encoding="utf-8")
-        (tmp_path / "bad.txt").write_bytes(b"\x80\x81\x82")
-
-        result = read_all_experience_files(tmp_path)
-        assert "Good content" in result
-        assert "bad.txt" not in result
-
-    def test_files_sorted_alphabetically(self, tmp_path):
-        """Files are sorted alphabetically by filename."""
-        (tmp_path / "z_last.txt").write_text("Last", encoding="utf-8")
-        (tmp_path / "a_first.txt").write_text("First", encoding="utf-8")
-
-        result = read_all_experience_files(tmp_path)
-        idx_first = result.index("a_first.txt")
-        idx_last = result.index("z_last.txt")
-        assert idx_first < idx_last
-
-
-# ===================================================================
-# FR-036 — Document Generation Orchestration
-# ===================================================================
-
-
-class TestGenerateDocuments:
-    """FR-036: Full document generation flow."""
-
-    @pytest.fixture()
-    def mock_env(self, tmp_path):
-        """Set up mock environment for generate_documents tests."""
-        exp_dir = tmp_path / "experiences"
-        exp_dir.mkdir()
-        (exp_dir / "skills.txt").write_text("Python, Flask, AI", encoding="utf-8")
-
-        res_dir = tmp_path / "resumes"
-        cl_dir = tmp_path / "cover_letters"
-
-        job = SimpleNamespace(
-            id="test-uuid-123",
-            raw=SimpleNamespace(
-                company="Acme Corp",
-                description="Senior Python developer needed",
-            ),
-        )
-
-        profile = SimpleNamespace(
-            full_name="John Doe",
-            email="john@example.com",
-            phone_full="+1555-1234",
-            location="New York, NY",
-            linkedin_url="https://linkedin.com/in/johndoe",
-            portfolio_url=None,
-            bio="Experienced engineer",
-        )
-
-        llm_config = SimpleNamespace(
-            provider="anthropic", api_key="sk-test", model=""
-        )
-
-        call_count = {"n": 0}
-
-        def mock_invoke(prompt, llm_cfg, timeout_seconds=120):
-            call_count["n"] += 1
-            if call_count["n"] == 1:
-                return "# John Doe\njohn@example.com\n\n## Summary\nExperienced engineer."
-            return "I bring 5 years of Python experience to this role."
-
-        return {
-            "job": job,
-            "profile": profile,
-            "exp_dir": exp_dir,
-            "res_dir": res_dir,
-            "cl_dir": cl_dir,
-            "llm_config": llm_config,
-            "call_count": call_count,
-            "mock_invoke": mock_invoke,
-        }
-
-    # Validates AC-036-1
-    def test_returns_existing_file_paths(self, mock_env):
-        """AC-036-1: Returns tuple of paths that exist on disk."""
-        with patch("core.ai_engine.invoke_llm", mock_env["mock_invoke"]):
-            pdf_path, cl_path, _meta = generate_documents(
-                mock_env["job"], mock_env["profile"],
-                mock_env["exp_dir"], mock_env["res_dir"], mock_env["cl_dir"],
-                llm_config=mock_env["llm_config"],
-            )
-        assert pdf_path.exists()
-        assert cl_path.exists()
-
-    # Validates AC-036-2
-    def test_creates_three_files(self, mock_env):
-        """AC-036-2: Creates .md, .pdf, and .txt files."""
-        with patch("core.ai_engine.invoke_llm", mock_env["mock_invoke"]):
-            pdf_path, cl_path, _meta = generate_documents(
-                mock_env["job"], mock_env["profile"],
-                mock_env["exp_dir"], mock_env["res_dir"], mock_env["cl_dir"],
-                llm_config=mock_env["llm_config"],
-            )
-        assert pdf_path.suffix == ".pdf"
-        assert cl_path.suffix == ".txt"
-        md_path = pdf_path.with_suffix(".md")
-        assert md_path.exists()
-
-    # Validates AC-036-3
-    def test_company_name_in_filename(self, mock_env):
-        """AC-036-3: Company name has spaces replaced with hyphens, lowercased."""
-        with patch("core.ai_engine.invoke_llm", mock_env["mock_invoke"]):
-            pdf_path, _, _meta = generate_documents(
-                mock_env["job"], mock_env["profile"],
-                mock_env["exp_dir"], mock_env["res_dir"], mock_env["cl_dir"],
-                llm_config=mock_env["llm_config"],
-            )
-        assert "acme-corp" in pdf_path.name
-
-    def test_calls_llm_twice(self, mock_env):
-        """LLM is invoked exactly twice (resume + cover letter)."""
-        with patch("core.ai_engine.invoke_llm", mock_env["mock_invoke"]):
-            generate_documents(
-                mock_env["job"], mock_env["profile"],
-                mock_env["exp_dir"], mock_env["res_dir"], mock_env["cl_dir"],
-                llm_config=mock_env["llm_config"],
-            )
-        assert mock_env["call_count"]["n"] == 2
-
-    # Validates AC-036-N1
-    def test_raises_on_llm_failure(self, mock_env):
-        """AC-036-N1: LLM failure raises RuntimeError."""
-        def fail_invoke(prompt, llm_cfg, timeout_seconds=120):
-            raise RuntimeError("API error")
-
-        with patch("core.ai_engine.invoke_llm", fail_invoke):
-            with pytest.raises(RuntimeError):
-                generate_documents(
-                    mock_env["job"], mock_env["profile"],
-                    mock_env["exp_dir"], mock_env["res_dir"], mock_env["cl_dir"],
-                    llm_config=mock_env["llm_config"],
-                )
-
-    def test_creates_output_directories(self, mock_env):
-        """Output directories are created if they don't exist."""
-        assert not mock_env["res_dir"].exists()
-        assert not mock_env["cl_dir"].exists()
-
-        with patch("core.ai_engine.invoke_llm", mock_env["mock_invoke"]):
-            generate_documents(
-                mock_env["job"], mock_env["profile"],
-                mock_env["exp_dir"], mock_env["res_dir"], mock_env["cl_dir"],
-                llm_config=mock_env["llm_config"],
-            )
-        assert mock_env["res_dir"].exists()
-        assert mock_env["cl_dir"].exists()
-
-    def test_cover_letter_content_saved(self, mock_env):
-        """Cover letter text is correctly saved to .txt file."""
-        with patch("core.ai_engine.invoke_llm", mock_env["mock_invoke"]):
-            _, cl_path, _meta = generate_documents(
-                mock_env["job"], mock_env["profile"],
-                mock_env["exp_dir"], mock_env["res_dir"], mock_env["cl_dir"],
-                llm_config=mock_env["llm_config"],
-            )
-        content = cl_path.read_text(encoding="utf-8")
-        assert "5 years of Python experience" in content
-
-    def test_resume_markdown_saved(self, mock_env):
-        """Resume Markdown is saved to .md file."""
-        with patch("core.ai_engine.invoke_llm", mock_env["mock_invoke"]):
-            pdf_path, _, _meta = generate_documents(
-                mock_env["job"], mock_env["profile"],
-                mock_env["exp_dir"], mock_env["res_dir"], mock_env["cl_dir"],
-                llm_config=mock_env["llm_config"],
-            )
-        md_path = pdf_path.with_suffix(".md")
-        content = md_path.read_text(encoding="utf-8")
-        assert "# John Doe" in content
 
 
 # ===================================================================
@@ -507,7 +276,7 @@ class TestLLMRetry:
         with patch("core.ai_engine.requests.post",
                     side_effect=[req.Timeout("timed out"), mock_resp_ok]), \
              patch("core.ai_engine.time.sleep"):
-            result = _call_llm("openai", "key", "model", "test")
+            result = _call_llm("openai", "key", "model", "test", endpoint="https://api.openai.com/v1/chat/completions")
             assert result == "done"
 
     def test_exponential_backoff_delays(self):
@@ -519,7 +288,7 @@ class TestLLMRetry:
 
         with patch("core.ai_engine.requests.post", return_value=mock_resp_500), \
              patch("core.ai_engine.time.sleep") as mock_sleep:
-            with pytest.raises(RuntimeError, match="after 4 attempts"):
+            with pytest.raises(RuntimeError, match="500"):
                 _call_llm("anthropic", "key", "model", "test")
             assert mock_sleep.call_count == MAX_RETRIES
             delays = [call.args[0] for call in mock_sleep.call_args_list]

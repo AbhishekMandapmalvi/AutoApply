@@ -1,0 +1,40 @@
+<section class="card interview" id="assistant-interview" aria-labelledby="interview-title">
+  <h2 id="interview-title">Entrevista profissional</h2>
+  <p>Responda no seu ritmo. A conversa fica salva neste computador.</p>
+  <div class="assistant-toolbar">
+    <button type="button" class="btn btn-primary" id="interview-start">Começar entrevista</button>
+    <button type="button" class="btn btn-ghost" id="interview-import">Importar currículo antigo</button>
+  </div>
+  <ol class="interview-history" id="interview-history" aria-label="Histórico da conversa" hidden></ol>
+  <section id="interview-current" aria-labelledby="interview-question" hidden>
+    <h3 id="interview-question" tabindex="-1" aria-live="polite"></h3>
+    <p id="interview-hint"></p>
+    <p id="interview-example" class="text-dim" hidden><strong>Exemplo</strong> <span id="interview-example-text"></span></p>
+    <form id="interview-form">
+      <div id="interview-text-answer">
+        <label for="interview-answer">Sua resposta</label>
+        <textarea id="interview-answer" rows="3" maxlength="4500" autocomplete="off" aria-describedby="interview-hint interview-example"></textarea>
+      </div>
+      <fieldset id="interview-choices" aria-describedby="interview-hint" hidden>
+        <legend>Sua resposta</legend>
+        <div class="assistant-chips" id="interview-choice-list"></div>
+      </fieldset>
+      <label id="interview-ai-option">
+        <input type="checkbox" id="interview-use-ai">
+        Usar a IA configurada nesta resposta
+      </label>
+      <p id="interview-ai-notice" class="text-dim">A IA recebe a resposta profissional desta rodada. Informe países e autorizações somente nas perguntas de mobilidade, que são processadas localmente.</p>
+      <div class="assistant-toolbar">
+        <button class="btn btn-primary" type="submit">Responder</button>
+        <button class="btn btn-ghost" type="button" id="interview-skip">Pular pergunta</button>
+        <button class="btn btn-ghost" type="button" id="interview-pause">Pausar</button>
+      </div>
+    </form>
+  </section>
+  <div class="assistant-toolbar">
+    <button type="button" class="btn btn-ghost" id="interview-resume" hidden>Retomar entrevista</button>
+    <button type="button" class="btn btn-primary" id="interview-review" hidden>Revisar resumo</button>
+    <button type="button" class="btn btn-success" id="interview-approve" hidden>Aprovar perfil para busca</button>
+  </div>
+  <p id="interview-status" role="status"></p>
+</section>

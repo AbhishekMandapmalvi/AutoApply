@@ -1,27 +1,31 @@
-/* ═══════════════════════════════════════════════════════════════
-   API — Shared fetch wrapper and HTML utilities
-   ═══════════════════════════════════════════════════════════════ */
-import { escHtml } from './helpers.js';
+const token = document.querySelector('meta[name="autoapply-token"]')?.content ?? '';
+const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
-/**
- * Fetch wrapper that parses JSON responses and throws on non-OK status.
- * Auth headers are injected by auth.js (patches window.fetch).
- * @param {string} url
- * @param {RequestInit} [opts]
- * @returns {Promise<any>}
- */
-export async function apiFetch(url, opts = {}) {
-  const res = await fetch(url, opts);
-  if (!res.ok) {
-    const text = await res.text().catch(() => res.statusText);
-    throw new Error(`${res.status}: ${text}`);
-  }
-  const ct = res.headers.get('content-type') || '';
-  if (ct.includes('application/json')) {
-    return res.json();
-  }
-  return res;
+export function escHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => htmlEntities[character]);
 }
 
-// Re-export escHtml for modules that import both from api.js
-export { escHtml };
+export async function apiFetch(path, options = {}) {
+  const url = new URL(path, window.location.origin);
+  if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/')) {
+    throw new Error('Endereço de API local inválido.');
+  }
+
+  const headers = new Headers(options.headers);
+  headers.set('Authorization', `Bearer ${token}`);
+  const response = await fetch(url, { ...options, headers, redirect: 'error' });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const error = new Error(
+      typeof body.error === 'string'
+        ? body.error
+        : body.error?.message || `Falha na operação (HTTP ${response.status}).`,
+    );
+    error.diagnostic = body.error;
+    throw error;
+  }
+
+  const type = response.headers.get('content-type');
+  return type?.includes('application/json') ? response.json() : response;
+}

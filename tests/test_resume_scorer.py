@@ -1,11 +1,4 @@
-"""Tests for core/resume_scorer.py and core/jd_analyzer.py — TASK-030 M2.
-
-Tests TF-IDF scoring, keyword extraction, synonym normalization,
-ONNX mock support, score blending, and JD section detection.
-"""
-
-import json
-from unittest.mock import patch
+"""Vacancy analysis and local text similarity tests."""
 
 import pytest
 
@@ -16,19 +9,11 @@ from core.resume_scorer import (
     _term_frequency,
     _tokenize,
     compute_tfidf_score,
-    score_kb_entries,
 )
-from db.database import Database
 
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
-
-
-@pytest.fixture
-def db(tmp_path):
-    """Create a fresh database for each test."""
-    return Database(tmp_path / "test.db")
 
 
 @pytest.fixture
@@ -62,60 +47,6 @@ def sample_jd():
     - Write comprehensive unit and integration tests
     - Mentor junior developers
     """
-
-
-@pytest.fixture
-def sample_entries():
-    """Sample KB entries for scoring."""
-    return [
-        {
-            "id": 1,
-            "category": "experience",
-            "text": "Built scalable microservices using Python and Flask, handling 10K+ requests/second with PostgreSQL backend",
-            "subsection": "Senior Engineer — TechCorp (2021-2024)",
-            "job_types": json.dumps(["backend"]),
-        },
-        {
-            "id": 2,
-            "category": "experience",
-            "text": "Designed CI/CD pipelines with GitHub Actions and Docker, reducing deployment time by 60%",
-            "subsection": "DevOps Engineer — CloudInc (2020-2021)",
-            "job_types": json.dumps(["devops", "backend"]),
-        },
-        {
-            "id": 3,
-            "category": "skill",
-            "text": "Python, Flask, Django, PostgreSQL, Redis, Docker, Kubernetes, AWS",
-            "subsection": None,
-            "job_types": json.dumps(["backend", "devops"]),
-        },
-        {
-            "id": 4,
-            "category": "experience",
-            "text": "Created interactive data visualizations using D3.js and React for financial dashboards",
-            "subsection": "Frontend Dev — FinTech (2019-2020)",
-            "job_types": json.dumps(["frontend"]),
-        },
-        {
-            "id": 5,
-            "category": "education",
-            "text": "M.S. Computer Science, Stanford University, 2019",
-            "subsection": None,
-            "job_types": json.dumps(["general"]),
-        },
-    ]
-
-
-@pytest.fixture
-def reuse_config():
-    """Create a ResumeReuseConfig for testing."""
-    from config.settings import ResumeReuseConfig
-    return ResumeReuseConfig(min_score=0.30, scoring_method="auto")
-
-
-# ---------------------------------------------------------------------------
-# JD Analyzer Tests
-# ---------------------------------------------------------------------------
 
 
 class TestJDAnalyzer:
@@ -283,114 +214,6 @@ class TestTFIDF:
         """Empty inputs return 0."""
         assert compute_tfidf_score("", "some text") == 0.0
         assert compute_tfidf_score("some text", "") == 0.0
-
-
-# ---------------------------------------------------------------------------
-# Score KB Entries Tests
-# ---------------------------------------------------------------------------
-
-
-class TestScoreKBEntries:
-    """Tests for the main score_kb_entries() function."""
-
-    def test_score_returns_sorted(self, sample_jd, sample_entries, reuse_config):
-        """Results should be sorted by score descending."""
-        results = score_kb_entries(sample_jd, sample_entries, reuse_config)
-        scores = [r["score"] for r in results]
-        assert scores == sorted(scores, reverse=True)
-
-    def test_score_filters_below_threshold(self, sample_jd, sample_entries):
-        """Entries below min_score should be filtered out."""
-        from config.settings import ResumeReuseConfig
-        strict_config = ResumeReuseConfig(min_score=0.90, scoring_method="tfidf")
-        results = score_kb_entries(sample_jd, sample_entries, strict_config)
-        for r in results:
-            assert r["score"] >= 0.90
-
-    def test_score_relevant_entries_rank_higher(self, sample_jd, sample_entries, reuse_config):
-        """Backend entries should rank higher than frontend for a backend JD."""
-        results = score_kb_entries(sample_jd, sample_entries, reuse_config)
-        if len(results) >= 2:
-            # The Python/Flask entry (id=1) or skill entry (id=3) should
-            # rank higher than the D3.js/React entry (id=4)
-            ids_ranked = [r["id"] for r in results]
-            backend_ids = {1, 2, 3}
-            frontend_id = 4
-            if frontend_id in ids_ranked:
-                frontend_rank = ids_ranked.index(frontend_id)
-                # At least one backend entry should rank above frontend
-                assert any(
-                    ids_ranked.index(bid) < frontend_rank
-                    for bid in backend_ids
-                    if bid in ids_ranked
-                )
-
-    def test_score_includes_method(self, sample_jd, sample_entries, reuse_config):
-        """Results should include scoring_method field."""
-        results = score_kb_entries(sample_jd, sample_entries, reuse_config)
-        for r in results:
-            assert "scoring_method" in r
-            assert r["scoring_method"] in ("tfidf", "blended")
-
-    def test_score_empty_jd(self, sample_entries, reuse_config):
-        """Empty JD returns no results."""
-        assert score_kb_entries("", sample_entries, reuse_config) == []
-
-    def test_score_empty_entries(self, sample_jd, reuse_config):
-        """Empty entries list returns no results."""
-        assert score_kb_entries(sample_jd, [], reuse_config) == []
-
-    def test_score_preserves_entry_fields(self, sample_jd, sample_entries, reuse_config):
-        """Scored results should preserve original entry fields plus score."""
-        results = score_kb_entries(sample_jd, sample_entries, reuse_config)
-        for r in results:
-            assert "id" in r
-            assert "category" in r
-            assert "text" in r
-            assert "score" in r
-            assert isinstance(r["score"], float)
-
-    def test_score_none_config_uses_defaults(self, sample_jd, sample_entries):
-        """None config should use default min_score=0.60."""
-        results = score_kb_entries(sample_jd, sample_entries, config=None)
-        for r in results:
-            assert r["score"] >= 0.60
-
-
-# ---------------------------------------------------------------------------
-# ONNX Blending Tests (mocked)
-# ---------------------------------------------------------------------------
-
-
-class TestONNXBlending:
-    """Tests for ONNX score blending (mocked)."""
-
-    def test_onnx_unavailable_falls_to_tfidf(self, sample_jd, sample_entries, reuse_config):
-        """When ONNX is not installed, should use TF-IDF only."""
-        with patch("core.resume_scorer._onnx_available", return_value=False):
-            results = score_kb_entries(sample_jd, sample_entries, reuse_config)
-            for r in results:
-                assert r["scoring_method"] == "tfidf"
-
-    def test_onnx_blending_when_available(self, sample_jd, sample_entries, reuse_config):
-        """When ONNX scores are available, should blend 0.3*tfidf + 0.7*onnx."""
-        fake_onnx_scores = [0.9, 0.8, 0.95, 0.3, 0.4]
-
-        with patch("core.resume_scorer._onnx_score_entries", return_value=fake_onnx_scores):
-            results = score_kb_entries(sample_jd, sample_entries, reuse_config)
-            for r in results:
-                assert r["scoring_method"] == "blended"
-
-    def test_tfidf_method_skips_onnx(self, sample_jd, sample_entries):
-        """scoring_method='tfidf' should skip ONNX entirely."""
-        from config.settings import ResumeReuseConfig
-        config = ResumeReuseConfig(min_score=0.30, scoring_method="tfidf")
-
-        with patch("core.resume_scorer._onnx_score_entries") as mock_onnx:
-            results = score_kb_entries(sample_jd, sample_entries, config)
-            mock_onnx.assert_not_called()
-            for r in results:
-                assert r["scoring_method"] == "tfidf"
 
 
 # ---------------------------------------------------------------------------

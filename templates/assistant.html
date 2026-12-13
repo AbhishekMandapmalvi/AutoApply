@@ -1,0 +1,137 @@
+<section id="screen-assistant">
+  <h1 id="assistant-title" tabindex="-1">Meu perfil</h1><p id="assistant-intro"></p>
+  <p id="assistant-message" role="status" aria-live="polite"></p><p id="assistant-save-status" role="status">Sem alterações pendentes.</p>
+  <div id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" data-assistant-page="profile">
+    {% include 'interview.html' %}
+    <details class="card" id="assistant-profile-editor"><summary>Revisão do perfil</summary>
+    <details class="card" open><summary>Contatos</summary><div id="assistant-contact" class="assistant-grid"></div>
+      <p class="text-dim">Site pessoal ou portfólio: página que apresenta seus trabalhos. Pode deixar vazio se não tiver. GitHub é um contato separado; repositórios não são importados.</p>
+      <p id="assistant-contact-notes" class="text-dim" style="white-space:pre-wrap"></p>
+      <label><input id="contact-location-reference" type="checkbox"> Esta localização é apenas referência de teste; não usar como residência no currículo.</label>
+    </details>
+    <div class="card"><h2>Trajetória e competências</h2><p>Registre fatos da sua trajetória. Apenas informações confirmadas entram nos currículos.</p>
+      <div class="assistant-toolbar"><label>Tipo de informação<select id="assistant-new-category"></select></label><button class="btn btn-primary" id="assistant-add-fact">Adicionar informação</button></div>
+      <details id="assistant-import-block"><summary>Importar ou recuperar informações</summary><p>PDF, DOCX, TXT ou Markdown, até 5 MB. O texto é extraído localmente primeiro.</p>
+        <label>Modo de importação<select id="assistant-import-mode"><option value="structured">Extração estruturada local (títulos e campos, sem IA)</option><option value="ai">Importação inteligente com IA quando necessária</option><option value="basic">Importação básica de texto (sem extração de campos)</option></select></label>
+        <p id="assistant-import-mode-help">A extração local aproveita títulos e campos de Markdown, DOCX, PDF e TXT. Você revisa os campos antes de aplicá-los.</p>
+        <label id="assistant-import-consent" hidden><input id="assistant-import-ai" type="checkbox"> Autorizo enviar o texto necessário ao provedor configurado quando a estrutura local não for suficiente. Notas de confidencialidade são tratadas como restrições.</label>
+        <label class="btn btn-ghost">Selecionar documento <input id="assistant-import" type="file" accept=".pdf,.docx,.md,.txt"></label>
+        <button class="btn btn-ghost" id="assistant-kb">Recuperar sugestões do perfil antigo</button><div id="assistant-import-suggestions"></div>
+      </details>
+      <button class="btn btn-ghost" id="assistant-confirm-all">Confirmar todos os rascunhos revisados abaixo</button><div id="assistant-facts"></div>
+      <details id="assistant-disclosure-rules"><summary>Restrições de divulgação e precisão</summary>
+        <p>Para proteger um nome, escreva uma regra como “Não divulgar o nome &#34;Cliente Exemplo&#34; no currículo”.</p>
+        <div id="assistant-profile-constraints"></div>
+        <button class="btn btn-ghost" type="button" id="assistant-add-disclosure">Adicionar restrição</button>
+      </details>
+    </div>
+    </details>
+  </div>
+  <div id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" data-assistant-page="preferences" hidden>
+    <div class="card"><h2>Oportunidades desejadas</h2><p>Cargos e palavras incluídas orientam a busca; palavras excluídas e empresas bloqueadas são restrições.</p><div id="assistant-preferences" class="assistant-grid"></div></div>
+    <div class="card" id="assistant-mobility"><h2>Mobilidade profissional</h2><p>Configure aceitação direta, mudança e trabalho remoto separadamente. Países para realocação não exigem cidades cadastradas.</p>
+      <p id="mobility-current-location" class="assistant-summary"></p>
+      <fieldset id="assistant-work-modes"><legend>Modalidades aceitas</legend><label><input type="checkbox" value="on-site"> Presencial</label><label><input type="checkbox" value="hybrid"> Híbrido</label><label><input type="checkbox" value="remote"> Remoto</label></fieldset>
+      <h3>Localidades diretamente aceitas</h3><p>Onde aceita comparecimento presencial ou híbrido sem condições especiais de mudança. Esta lista não limita os municípios dos países selecionados para realocação.</p>
+      <div class="assistant-grid"><label>Cidade<input id="city-name" placeholder="Ex.: São Paulo"></label><label>Estado<input id="city-state" placeholder="Ex.: SP"></label><label>País<input id="city-country" value="Brasil"></label></div>
+      <button class="btn btn-ghost" id="assistant-add-city">Adicionar localidade</button><div id="assistant-cities" class="assistant-chips"></div>
+      <div class="assistant-grid"><label>Disponibilidade para mudança nacional<select id="mobility-domestic_relocation"><option value="">A confirmar</option><option value="true">Disponível para avaliar ofertas</option><option value="false">Não disponível</option></select></label><label>Disponibilidade para mudança internacional<select id="mobility-international_relocation"><option value="">A confirmar</option><option value="true">Disponível para avaliar ofertas</option><option value="false">Não disponível</option></select></label></div>
+      <h3>Países para realocação</h3><p>Escolha seus próprios destinos e prioridades. Todos os países selecionados continuam no ranking, inclusive os de menor prioridade.</p>
+      <div id="mobility-destinations"></div>
+      <div class="assistant-grid"><label>Novo país de interesse<input id="mobility-new-country" placeholder="Nome do país"></label><label>Prioridade<select id="mobility-new-priority"><option value="">Sem prioridade</option><option>S</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label></div><button type="button" class="btn btn-ghost" id="mobility-add-country">Adicionar país</button>
+      <h3>Condições de realocação e disponibilidade</h3>
+      <label>Condições para avaliar a mudança<textarea id="mobility-relocation_conditions" placeholder="Ex.: remuneração, custo de vida, contrato e apoio à mudança"></textarea></label>
+      <div class="assistant-grid"><label>Disponível a partir de (opcional)<input type="date" id="mobility-available_from"></label><label>Disponibilidade futura e condições de início<textarea id="mobility-availability_notes"></textarea></label></div>
+      <details><summary>Autorização de trabalho e parâmetro financeiro (opcionais)</summary><p>Informe apenas autorizações que você já possui. Destinos desejados e residência não comprovam autorização. Salário ausente ou incomparável gera revisão.</p>
+        <div class="assistant-grid">
+          <label>Cidadanias (países separados por vírgula)<input id="mobility-citizenship_countries"></label>
+          <label>Passaportes válidos (somente os países)<input id="mobility-valid_passport_countries"></label>
+          <label>Países onde você já tem autorização para trabalhar<input id="mobility-work_authorization_countries"></label>
+          <label>Países onde você precisaria de patrocínio de visto<input id="mobility-sponsorship_countries"></label>
+        </div>
+        <div class="assistant-grid"><label>Mínimo bruto para avaliar mudança<input type="number" min="0" id="mobility-salary_min"></label><label>Moeda do parâmetro<input id="mobility-salary_currency" placeholder="Ex.: EUR"></label><label>Período<select id="mobility-salary_period"><option value="">Não definido</option><option value="annual">Anual</option><option value="monthly">Mensal</option><option value="hourly">Por hora</option></select></label></div>
+      </details>
+      <h3>Resumo das regras</h3><p id="assistant-location-summary" class="assistant-summary" aria-live="polite"></p>
+    </div>
+    <details class="card"><summary>Outras preferências e idioma do currículo</summary><p>Salário, jornada, contratos, horas e idiomas exigem conferência manual quando não há dados comparáveis. Áreas e realocação são contexto, sem filtro automático.</p><div id="assistant-extra-preferences" class="assistant-grid"></div></details>
+  </div>
+  <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-assistant-page="settings" hidden>
+    <div class="card"><h2>Provedor de IA</h2><p>A busca na web e a análise de vagas coladas precisam de um provedor configurado. O teste de conexão usa dados fictícios.</p><div id="assistant-ai" class="assistant-grid"></div>
+      <p id="assistant-key-status"></p><p id="assistant-test-status" role="status">Conexão não testada.</p><details id="assistant-test-details" hidden><summary>Detalhes técnicos</summary><dl id="assistant-test-metadata"></dl></details>
+      <div class="assistant-toolbar"><button class="btn btn-ghost" id="assistant-ai-test">Testar conexão</button><button class="btn btn-ghost" id="assistant-remove-key">Remover chave armazenada</button></div>
+      <details><summary>Seleção de fatos para currículos do Greenhouse e Lever</summary><label><input id="assistant-use-ai" type="checkbox"> Autorizo enviar fatos confirmados e a descrição ao provedor para selecionar trechos do currículo.</label><p class="text-dim">Este modo preserva o texto original dos fatos selecionados. A comparação guiada oferece redação e tradução separadamente.</p></details>
+    </div>
+  </div>
+  <div id="panel-jobs" role="tabpanel" aria-labelledby="tab-jobs" data-assistant-page="jobs" hidden>
+    <nav class="assistant-toolbar vacancy-nav" id="job-navigation" aria-label="Etapas de vagas e candidaturas">
+      <button type="button" class="btn btn-ghost" data-job-view="search" aria-current="step">Buscar</button>
+      <button type="button" class="btn btn-ghost" data-job-view="results" hidden>Resultados</button>
+      <button type="button" class="btn btn-ghost" data-job-view="compare">Colar vaga</button>
+      <button type="button" class="btn btn-ghost" data-job-view="resume" hidden>Currículo</button>
+      <button type="button" class="btn btn-ghost" data-job-view="history">Histórico</button>
+    </nav>
+    <section class="card" data-job-views="search" aria-labelledby="web-search-title">
+      <h2 id="web-search-title" tabindex="-1">Buscar vagas</h2>
+      <p>A busca na web prioriza vagas no Brasil e trabalho remoto disponível para quem mora no país.</p>
+      <label><input type="checkbox" id="assistant-web-consent">
+        Autorizo enviar à OpenAI os termos de busca e as preferências de trabalho. O currículo e os campos de contato ficam no app.
+      </label>
+      <p id="assistant-web-availability" class="text-dim" hidden>Configure a OpenAI com um modelo compatível com busca na web.</p>
+      <div class="assistant-toolbar">
+        <button type="button" class="btn btn-primary" id="assistant-web-search">Buscar na web</button>
+        <button type="button" class="btn btn-ghost" id="assistant-web-settings" data-assistant-tab="settings" hidden>Abrir configurações da IA</button>
+      </div>
+      <details>
+        <summary>Empresas e fontes cadastradas</summary>
+        <p>Consulte páginas de carreiras no Greenhouse e no Lever.</p><div id="assistant-sources"></div>
+        <div class="assistant-grid">
+          <label>Nome da empresa<input id="source-name"></label>
+          <label>Página de carreiras<input id="source-url" type="url" placeholder="https://jobs.lever.co/empresa"></label>
+        </div>
+        <button class="btn btn-ghost" id="assistant-add-source">Adicionar página de carreiras</button>
+        <details><summary>Identificadores técnicos das fontes</summary><div id="assistant-boards" class="assistant-grid"></div></details>
+      </details>
+      <div class="assistant-toolbar"><button class="btn btn-ghost" id="assistant-search">Buscar nas empresas cadastradas</button></div>
+    </section>
+    {% include 'pasted_job.html' %}
+    <section class="card" data-job-views="results history" aria-labelledby="assistant-list-title" hidden>
+      <h2 id="assistant-list-title" tabindex="-1">Resultados</h2>
+      <div id="assistant-history-tools" hidden>
+        <label id="pasted-job-history" hidden>Vagas coladas ou já analisadas
+          <select id="pasted-history"></select>
+        </label>
+        <div class="assistant-toolbar"><button class="btn btn-ghost" id="assistant-refresh">Atualizar histórico</button></div>
+      </div>
+      <details class="vacancy-filters" id="assistant-list-filters">
+        <summary>Filtrar ou ordenar</summary>
+        <div class="assistant-grid">
+          <label>Filtrar cargo ou empresa<input id="assistant-filter" type="search"></label>
+          <label>Compatibilidade mínima das vagas com descrição<input id="assistant-min-score" type="number" min="0" max="100" value="0"></label>
+          <label>Estado da candidatura<select id="assistant-status-filter"><option value="">Todos</option></select></label>
+          <label>Preferência geográfica<select id="assistant-geography-filter">
+            <option value="">Todas</option><option value="direct">Localidade diretamente aceita</option><option value="remote">Remoto compatível</option>
+            <option value="relocation">Oportunidade com realocação</option><option value="review">Necessita revisão</option><option value="outside">Fora das preferências</option>
+          </select></label>
+          <label>Ordenar por<select id="assistant-sort"><option value="recommended">Compatibilidade e prioridade de país</option><option value="professional">Compatibilidade profissional</option><option value="country">Prioridade de país</option><option value="relocation">Necessidade de mudança</option></select></label>
+          <label id="assistant-closed-filter" hidden>Disponibilidade<select id="assistant-availability-filter"><option value="">Todas</option><option value="current">Em aberto ou a confirmar</option><option value="closed">Encerradas</option></select></label>
+        </div>
+      </details>
+      <p id="assistant-results-summary" role="status"></p>
+      <p id="assistant-result-warnings" class="text-dim" hidden></p><div id="assistant-jobs"></div>
+    </section>
+  </div>
+  <button class="btn btn-primary" id="assistant-save">Salvar alterações</button>
+  <dialog id="assistant-preview" aria-label="Visualização do currículo"><button id="assistant-close-preview" class="btn btn-ghost">Fechar visualização</button><iframe title="Currículo PDF" id="assistant-pdf-frame"></iframe></dialog>
+  <dialog id="assistant-import-review" aria-labelledby="assistant-import-review-title">
+    <h2 id="assistant-import-review-title">Revisar importação</h2><p id="assistant-import-summary" role="status"></p>
+    <p id="assistant-review-instructions">Corrija os campos, exclua itens indesejados e escolha aplicar rascunhos ou confirmar os itens revisados.</p>
+    <p id="assistant-import-review-warnings" role="status" style="white-space:pre-wrap"></p>
+    <div id="assistant-import-legacy"></div>
+    <div id="assistant-interview-saved"></div>
+    <div id="assistant-interview-preferences"></div>
+    <h3>Contatos</h3><div id="assistant-import-review-contacts" class="assistant-grid"></div><p id="assistant-import-contact-notes" style="white-space:pre-wrap"></p>
+    <div id="assistant-import-review-facts"></div>
+    <details open><summary>Restrições preservadas (fora do conteúdo do currículo)</summary><ul id="assistant-import-review-constraints"></ul></details>
+    <div class="assistant-toolbar"><button type="button" id="assistant-import-apply" class="btn btn-primary">Aplicar como rascunhos</button><button type="button" id="assistant-import-confirm-apply" class="btn btn-success">Confirmar itens revisados e aplicar</button><button type="button" id="assistant-import-cancel" class="btn btn-ghost">Cancelar</button></div>
+  </dialog>
+</section>
