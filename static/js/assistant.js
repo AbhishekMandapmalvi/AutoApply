@@ -1,0 +1,676 @@
+import { revealBelowNavbar } from './layout.js';
+import { createAutosaver } from './autosave.js';
+import { apiFetch, escHtml as esc } from './api.js';
+import { aiFields, readAI, bindAI, testAI, credentialStatus } from './ai-config.js';
+import { bindPastedJobs } from './pasted-jobs.js';
+import { bindInterview } from './interview.js';
+import { openImportReview } from './import-review.js';
+import { activityEditor, collectActivities, changeActivity } from './activities.js';
+import { loadMobility, readMobility, setWorkModes, mobilitySummary, bindMobility, geographyLabels, compareGeography } from './mobility.js';
+
+let config, entries = [], jobs = [], busy = false;
+let previewUrl, renderInterview, pastedJobs;
+let jobsView = 'search', lastSearch;
+let activePage='conversation', cities=[], sourceNames={};
+let generationConstraints=[], contactNotes=[];
+const $ = id => document.getElementById(id);
+
+function readAIConsent() {
+  return Object.fromEntries([...document.querySelectorAll('[data-ai-consent]')]
+    .map(input => [input.dataset.aiConsent, input.checked]));
+}
+function describeWebSearch() {
+  const configured = config.llm.web_search_available;
+  const ready = configured && config.ai_consent.web_search;
+  const notice = $('assistant-web-availability');
+  notice.hidden = ready;
+  notice.textContent = configured ? 'Ative a autorização de busca na web em Configurações.'
+    : 'Configure a OpenAI com um modelo compatível com busca na web.';
+  $('assistant-web-settings').hidden = ready;
+}
+function setAIStatus(available, hydrateConsent = true) {
+  const indicator = $('nav-ai-indicator');
+  indicator.textContent = available ? 'IA configurada' : 'IA não configurada';
+  indicator.classList.toggle('available', Boolean(available));
+  for (const input of document.querySelectorAll('[data-ai-consent]')) {
+    if (hydrateConsent) input.checked = config.ai_consent[input.dataset.aiConsent];
+  }
+  describeWebSearch();
+}
+const statuses = {saved:'Nova', skipped:'Não tenho interesse', selected:'Quero me candidatar', resume_prepared:'Currículo pronto', applied:'Candidatura enviada', response_received:'Resposta recebida', interview:'Entrevista', rejected:'Rejeitada', accepted:'Contratado'};
+const categories = {experience:'Experiência profissional', education:'Formação acadêmica', project:'Projeto', skill:'Competência', language:'Idioma', certification:'Certificação', research:'Pesquisa / monitoria / publicação', other:'Outras informações'};
+const contacts = [['first_name','Nome'],['last_name','Sobrenome'],['email','E-mail'],['phone_country_code','Código telefônico'],['phone','Telefone'],['city','Cidade'],['state','Estado'],['country','País'],['linkedin_url','LinkedIn'],['github_url','GitHub'],['portfolio_url','Portfólio'],['professional_links','Outros links profissionais','list']];
+const preferences = [['job_titles','Cargos desejados','list'],['areas','Áreas de atuação','list'],['keywords_include','Palavras-chave incluídas (qualquer uma)','list'],['keywords_exclude','Palavras-chave excluídas','list'],['experience_levels','Senioridade (intern, junior, senior, pleno…)','list'],['locations','Localizações','list'],['countries','Países desejados','list'],['work_modes','Modalidades (remote, hybrid, on-site)','list'],['weekly_hours','Horas semanais disponíveis','number'],['employment_types','Jornada (Full-time, Part-time)','list'],['salary_min','Salário mínimo para vagas em geral','number'],['contract_types','Contratos (CLT, PJ, estágio…)','list'],['accepted_languages','Idiomas aceitos','list'],['willing_to_relocate','Disponível para realocação','bool'],['needs_sponsorship','Precisa de patrocínio de visto','bool'],['remote_only','Apenas remoto confirmado quando publicado','check'],['resume_language','Títulos de seções do currículo','language'],['greenhouse_boards','Boards Greenhouse','list'],['lever_boards','Boards Lever','list'],['max_results','Limite de vagas por busca (1–100)','number']];
+const fields = [['category','Categoria','category'],['organization','Empresa / instituição'],['title','Cargo / curso / projeto'],['start_date','Data de início'],['end_date','Conclusão ou previsão'],['location','Localização'],['experience_type','Modalidade da experiência'],['technologies','Tecnologias confirmadas','list'],['url','Link'],['proficiency','Nível de proficiência'],['text','Responsabilidade, resultado ou informação confirmada','text']];
+const split = value => value.split(',').map(x=>x.trim()).filter(Boolean);
+const pageInfo = {conversation:['Conversa','Monte o seu perfil respondendo às perguntas no seu ritmo.'], profile:['Meu perfil','Cadastre ou importe sua trajetória e confirme o que poderá entrar nos currículos.'], preferences:['Preferências de vagas','Defina onde e como aceita trabalhar. Campos opcionais vazios não restringem a busca.'], jobs:['Vagas e candidaturas','Busque uma oportunidade ou cole um anúncio para comparar com seu perfil.'], settings:['Configurações','Configure o provedor para usar recursos de IA.']};
+const {pending: dirty, mark: markDirty, flush: save} = createAutosaver(persistChanges, showSaveStatus);
+const basicPrefs = preferences.filter(f=>['job_titles','contract_types','salary_min'].includes(f[0]));
+const extraPrefs = preferences.filter(f=>!['job_titles','contract_types','locations','work_modes','remote_only','countries','willing_to_relocate','salary_min','greenhouse_boards','lever_boards'].includes(f[0]));
+const boardPrefs = preferences.filter(f=>['greenhouse_boards','lever_boards'].includes(f[0]));
+function factFields(e) {
+  const common=fields.filter(f=>['category','text'].includes(f[0]));
+  const keys={experience:['organization','title','start_date','end_date','location','experience_type','technologies'],education:['organization','title','start_date','end_date','location'],project:['title','technologies','url','start_date','end_date'],research:['organization','title','start_date','end_date','url'],skill:['title','technologies','proficiency'],language:['title','proficiency'],certification:['organization','title','end_date','url'],other:['title','url']}[e.category]||['title'];
+  return [common[0],...keys.map(k=>fields.find(f=>f[0]===k)).map(f=>{
+    let label=f[1],type=f[2];
+    if(f[0]==='organization')label=e.category==='experience'?'Empresa do vínculo contratual':'Instituição';
+    if(f[0]==='title')label=({experience:'Cargo',education:'Curso / formação',project:'Nome do projeto',language:'Idioma',skill:'Competência'})[e.category]||'Título';
+    if(['start_date','end_date'].includes(f[0]))type=/^\d{4}-\d{2}$/.test(e[f[0]]||'')||!e[f[0]]?'month':undefined;
+    return [f[0],label,type];
+  }),common[1]];
+}
+
+function field(prefix, item, value) {
+  const [key,label,type] = item, id = `${prefix}-${key}`;
+  let control;
+  if(type === 'bool') control = `<select id="${id}"><option value="">Não informado</option><option value="true" ${value===true?'selected':''}>Sim</option><option value="false" ${value===false?'selected':''}>Não</option></select>`;
+  else if(type === 'check') control = `<input id="${id}" type="checkbox" ${value?'checked':''}>`;
+  else if(type === 'language') control = `<select id="${id}">${Object.entries({auto:'Idioma detectado da vaga', 'pt-BR':'Português', en:'English'}).map(([k,v])=>`<option value="${k}" ${value===k?'selected':''}>${v}</option>`).join('')}</select>`;
+  else if(type === 'category') control = `<select id="${id}">${Object.entries(categories).map(([k,v])=>`<option value="${k}" ${value===k?'selected':''}>${v}</option>`).join('')}</select>`;
+  else if(type === 'text') control = `<textarea id="${id}">${esc(value||'')}</textarea>`;
+  else if(type === 'list') control = `<input id="${id}" type="hidden" value="${esc((value||[]).join(', '))}"><span class="assistant-chips" id="${id}-chips">${(value||[]).map(x=>`<span class="assistant-chip">${esc(x)}<button type="button" data-chip-remove="${id}" data-value="${esc(x)}" aria-label="Remover ${esc(x)}">×</button></span>`).join('')}</span><span class="assistant-toolbar"><input id="${id}-new" placeholder="Digite ou adicione um item" data-chip-input="${id}"><button type="button" class="btn btn-ghost" data-chip-add="${id}">Adicionar</button></span>`;
+  else control = `<input id="${id}" type="${type==='number'?'number':type==='month'?'month':key==='email'?'email':'text'}" value="${esc(type==='list'?(value||[]).join(', '):(value??''))}">`;
+  return `<label>${esc(label)}${control}</label>`;
+}
+function readChips(el) {
+  return [...new Set([...split(el.value), ...split($(el.id + '-new')?.value ?? '')])];
+}
+function read(prefix, specs) {
+  const data = {};
+  for(const [key,,type] of specs) {
+    const el = $(`${prefix}-${key}`); if(!el)continue; const value = el.value.trim();
+    data[key] = type==='list'?readChips(el):type==='number'?(value===''?null:Number(value)):type==='bool'?(value===''?null:value==='true'):type==='check'?el.checked:value;
+  }
+  return data;
+}
+function collectEntries(commitChips = true) {
+  if (commitChips) commitChipInputs($('assistant-facts'));
+  collectActivities($('assistant-facts'),entries);
+  entries = entries.map((e,i)=>({...e,...read(`fact-${i}`,factFields(e)),confirmed:$(`fact-${i}-confirmed`).checked}));
+}
+function factSummary(entry) {
+  const text = entry.text.trim().replace(/\s+/g, ' ');
+  const excerpt = text.length > 66 ? text.slice(0, 65) + '…' : text;
+  const title = entry.title || excerpt || entry.organization || 'Sem descrição';
+  const descriptor = entry.organization && title !== entry.organization
+    ? title + ' · ' + entry.organization
+    : title;
+  const dateMissing = ['experience', 'education', 'project', 'research'].includes(entry.category)
+    && !entry.start_date && !entry.end_date;
+  const notes = [entry.confirmed ? 'Confirmada' : 'Precisa de revisão'];
+  if (dateMissing) notes.push('Sem datas');
+  if (entry.category === 'experience' && !entry.organization) notes.push('Sem empresa');
+  return `${esc(categories[entry.category] || 'Informação')} · ${esc(descriptor)}
+    <span class="fact-summary-note"> · ${esc(notes.join(' · '))}</span>`
+    + (entry.activities?.length ? ' | ' + esc(entry.activities.map(activity => activity.title).join(', ')) : '');
+}
+
+function refreshFactSummaries() {
+  document.querySelectorAll('[data-fact-summary]').forEach((summary, index) => {
+    if (entries[index]) summary.innerHTML = factSummary(entries[index]);
+  });
+}
+
+function showProfilePreferences() {
+  const modes = [...document.querySelectorAll('#assistant-work-modes input:checked')]
+    .map(input => ({remote: 'Remoto', hybrid: 'Híbrido', 'on-site': 'Presencial'})[input.value]);
+  const current = read('pref', basicPrefs);
+  const values = [
+    ['Cargos', current.job_titles.join(', ')],
+    ['Cidades', cities.join('; ')],
+    ['Modalidades', modes.join(', ')],
+    ['Contratos', current.contract_types.join(', ')],
+    ['Salário mínimo', current.salary_min == null ? '' : Number(current.salary_min).toLocaleString('pt-BR')],
+    ['Empresas bloqueadas', readChips($('pref-company_blacklist')).join(', ')],
+  ];
+  $('assistant-profile-preferences').innerHTML = values.map(([label, value]) =>
+    `<dt>${esc(label)}</dt><dd>${esc(value || 'A confirmar')}</dd>`).join('');
+}
+
+function showFacts() {
+  $('assistant-facts').innerHTML = entries.map((e,i)=>`<details class="assistant-fact" ${e.confirmed||e.import_key?'':'open'}><summary data-fact-summary>${factSummary(e)}</summary><p class="text-dim">Origem: ${esc(e.source||'manual')}</p>${e.source_excerpt?'<details><summary>Trecho de origem</summary><pre>'+esc(e.source_excerpt)+'</pre></details>':''}<div class="assistant-grid">${factFields(e).map(f=>field(`fact-${i}`,f,e[f[0]])).join('')}</div>${(e.date_notes||[]).length?'<p class="text-dim">'+esc(e.date_notes.join(' · '))+'</p>':''}${e.category==='experience'?activityEditor(e.activities||[],i,e.organization):''}${e.proficiency_basis?'<p>Proficiência: '+esc(e.proficiency_basis)+'</p>':''}<label><input id="fact-${i}-confirmed" type="checkbox" ${e.confirmed?'checked':''}> Revisei e confirmo esta informação</label> <button class="btn btn-ghost" data-remove-fact="${i}">Excluir rascunho</button></details>`).join('') || '<p>Nenhuma informação adicionada.</p>';
+}
+function showImportMetadata() {
+  $('assistant-contact-notes').textContent = contactNotes.join('\n');
+  $('assistant-profile-constraints').innerHTML = generationConstraints.map((rule, index) =>
+    `<div><label>${esc(rule.scope || 'Restrição')}<textarea data-profile-rule="${index}">${esc(rule.text)}</textarea></label>
+    <button class="btn btn-ghost" type="button" data-remove-profile-rule="${index}">Remover restrição</button></div>`
+  ).join('') || '<p>Nenhuma restrição registrada.</p>';
+}
+
+function collectProfileRules() {
+  document.querySelectorAll('[data-profile-rule]').forEach(input => {
+    generationConstraints[Number(input.dataset.profileRule)].text = input.value;
+  });
+}
+
+function message(text, error=false) {
+  $('assistant-message').textContent = text;
+  $('assistant-message').style.color = error?'var(--danger,#c22)':'';
+}
+async function action(fn) {
+  if(busy) return;
+  busy=true;
+  const buttons = [...document.querySelectorAll('#screen-assistant button:not(:disabled)')];
+  buttons.forEach(button => { button.disabled = true; });
+  try { await fn(); } catch(e) { message(e.message,true); }
+  finally {
+    busy = false;
+    buttons.forEach(button => { button.disabled = false; });
+    pastedJobs?.syncStep();
+  }
+}
+function showSaveStatus(state, error) {
+  const status = $('assistant-save-status');
+  $('assistant-retry-save').hidden = state !== 'error';
+  status.toggleAttribute('data-error', state === 'error');
+  status.textContent = {
+    pending: 'Alterações pendentes.',
+    saving: 'Salvando alterações…',
+    saved: 'Alterações salvas neste computador.',
+    error: 'Não foi possível salvar. ' + (error?.message || 'Tente novamente.'),
+  }[state];
+}
+
+async function persistChanges(pages) {
+  const data = {};
+  if (pages.has('profile')) {
+    collectEntries(false);
+    collectProfileRules();
+    data.profile = {...read('contact', contacts), career_entries: entries,
+      generation_constraints: generationConstraints, contact_notes: contactNotes,
+      location_is_reference: $('contact-location-reference').checked};
+  }
+  if (pages.has('preferences')) {
+    data.search_criteria = {...read('pref', [...basicPrefs, ...extraPrefs]),
+      mobility: readMobility(cities),
+      work_modes: [...document.querySelectorAll('#assistant-work-modes input:checked')].map(input => input.value),
+      remote_only: false};
+    data.company_blacklist = readChips($('pref-company_blacklist'));
+  }
+  if (pages.has('jobs')) {
+    data.search_criteria = {...(data.search_criteria || {}), ...read('pref', boardPrefs), source_names: sourceNames};
+    data.bot = {min_match_score: Number($('assistant-min-score').value)};
+  }
+  if (pages.has('settings')) {
+    data.llm = readAI('ai');
+    if (document.activeElement === $('ai-api_key')) data.llm.api_key = '';
+    data.ai_consent = readAIConsent();
+  }
+  await apiFetch('/api/assistant/config', {method: 'PUT', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(data)});
+  if (data.llm?.api_key && $('ai-api_key').value.trim() === data.llm.api_key) $('ai-api_key').value = '';
+  config = await apiFetch('/api/assistant/config');
+  const consentUnchanged = data.ai_consent &&
+    JSON.stringify(data.ai_consent) === JSON.stringify(readAIConsent());
+  setAIStatus(config.llm.available, Boolean(consentUnchanged));
+  renderInterview?.();
+  $('assistant-key-status').textContent = credentialStatus(config.llm);
+  if (pages.has('profile')) refreshFactSummaries();
+  if (pages.has('preferences')) showProfilePreferences();
+}
+async function task(url, data={}) {
+  const result = await apiFetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const deadline=Date.now()+180000;
+  while(Date.now()<deadline) {
+    await new Promise(resolve=>setTimeout(resolve,2200));
+    const state = await apiFetch(`/api/assistant/tasks/${result.task_id}`);
+    if(state.state==='failed') throw new Error(state.error);
+    if(state.state==='completed') return state.result;
+  }
+  throw new Error('A operação está demorando. Atualize o histórico antes de tentar novamente.');
+}
+function showCities() {
+  $('assistant-cities').innerHTML=cities.map((c,i)=>`<span class="assistant-chip">${esc(c)}<button type="button" data-remove-city="${i}" aria-label="Remover ${esc(c)}">×</button></span>`).join('');
+  $('assistant-location-summary').textContent=mobilitySummary(cities);
+}
+function showSources() {
+  $('assistant-sources').innerHTML=boardPrefs.flatMap(([key])=>split($(`pref-${key}`).value).map(board=>`<p>${esc(sourceNames[`${key}:${board}`]||board)} · ${key.startsWith('greenhouse')?'Greenhouse':'Lever'}</p>`)).join('')||'<p>Nenhuma empresa configurada. Adicione uma página de carreiras para buscar.</p>';
+}
+function safeUrl(url) { try {const u=new URL(url);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';} catch {return '';} }
+function jobExplanations(job) {
+  const { match } = job;
+  return `<details><summary>Mobilidade, visto e remuneração</summary>
+    <p>${esc(match.eligibility.immigration.message)}</p><p>${esc(match.eligibility.financial.message)}</p>
+    <ul>${match.eligibility.pending.map(item => `<li>${esc(item.message)}</li>`).join('')}</ul>
+    </details>
+    <details><summary>Compatibilidade e requisitos</summary><p>${esc(match.explanation)}</p>
+    <p>${esc(match.recommendation)}</p>
+    ${Object.entries({matches:'Correspondências', gaps:'Lacunas', blockers:'Possíveis eliminatórios', unknowns:'Conferência manual'})
+      .map(([key, label]) => `<strong>${label}</strong><ul>${match[key].map(item =>
+        `<li>${esc(item.replace(/^Evid[^ ]* [^:]+: /, 'Perfil confirmado: '))}</li>`)
+        .join('') || '<li>Nenhum item identificado</li>'}</ul>`).join('')}
+    <strong>Requisitos obrigatórios identificados</strong>
+    <pre>${esc(job.required.join('\n') || 'Sem seção explícita identificada; confira a descrição')}</pre>
+    <strong>Diferenciais identificados</strong><pre>${esc(job.preferred.join('\n') || 'Não identificados')}</pre>
+    </details><details><summary>Descrição completa</summary><pre>${esc(job.description)}</pre></details>`;
+}
+
+function renderExistingResumes(job) {
+  if (!job.resumes.length) return '';
+  return '<h4>Currículos por versão</h4><p class="text-dim">Revise o currículo antes de enviar.</p>' +
+    job.resumes.map(resume => `<p>Versão ${resume.id} · ${esc(resume.created_at)}
+      <button class="btn btn-ghost" data-download="${resume.id}" data-format="pdf">Baixar PDF</button>
+      <button class="btn btn-ghost" data-preview="${resume.id}">Visualizar PDF</button>
+      <button class="btn btn-ghost" data-download="${resume.id}" data-format="docx">Baixar DOCX</button>
+      <button class="btn btn-ghost" data-download="${resume.id}" data-format="provenance">Fontes das afirmações</button></p>`).join('');
+}
+
+const jobModeLabels = { remote: "Remoto", hybrid: "Híbrido", "on-site": "Presencial", onsite: "Presencial" };
+
+function jobDate(value) {
+  if (!value) return 'não informada';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split('-');
+    return [day, month, year].join('/');
+  }
+  const timestamp = new Date(value);
+  return Number.isNaN(timestamp.valueOf()) ? 'não informada' : timestamp.toLocaleDateString('pt-BR');
+}
+
+function renderJobCard(job) {
+  const { id, match } = job;
+  const web = job.origin === 'web' || Boolean(job.web_original_url);
+  const missing = job.description_status === 'missing';
+  const geography = match.eligibility;
+  const original = safeUrl(web ? job.web_original_url || job.original_url || job.apply_url : job.apply_url);
+  const closed = job.availability === 'closed';
+  const availability = closed ? 'Encerrada' : web
+    ? (job.availability === 'listed' && job.url_status === 'verified' ? 'Listada na fonte' : 'Disponibilidade não confirmada')
+    : job.url_status === 'verified' ? '✓ Link verificado' : '⚠ Link não verificado';
+  const actionButtons = `<button class="btn btn-primary" data-analyze-found="${id}">${
+    missing ? 'Colar descrição completa' : 'Abrir vaga e currículo'
+  }</button>`;
+  const source = web ? `Busca na web · ${esc(job.source_label || job.source)}` : esc(job.source);
+  const hint = [job.location_hint, jobModeLabels[job.work_mode_hint]].filter(Boolean).join(' · ');
+  return `<article class="assistant-job" data-job-id="${id}" data-geography="${geography.category}">
+    <p><strong class="geographic-badge geographic-${geography.category}">${esc(geographyLabels[geography.category])}</strong>
+      ${geography.country_tier ? 'Tier ' + esc(geography.country_tier) : ''}</p>
+    <h3>${esc(job.title)}</h3><p>${esc(geography.reasons.join(' '))}</p>
+    <p><strong>${esc(job.company)}</strong> · ${esc(job.location || 'Localização não informada')} · ${esc(jobModeLabels[job.work_mode] || job.work_mode || 'Modalidade não informada')}</p>
+    ${missing && hint ? `<p>Indicação na busca: ${esc(hint)}. Confira na fonte.</p>` : ''}
+    <p>${source} · Publicação: ${esc(jobDate(job.published_at))} · Descoberta: ${esc(jobDate(job.discovered_at))}</p>
+    ${missing ? '<p>A descrição completa não está disponível no app. Abra a página original e cole o texto para analisar a vaga.</p>'
+      : `<p>Compatibilidade profissional: <strong>${match.score}/100</strong></p><p>${esc(job.description.slice(0,300))}${job.description.length > 300 ? '…' : ''}</p>`}
+    <p>${availability} · ${esc(job.url_message)}${job.checked_at ? ' · Última consulta em ' + esc(jobDate(job.checked_at)) : ''}</p>
+    <div class="assistant-toolbar">
+      ${original ? `<a class="btn btn-ghost" target="_blank" rel="noopener noreferrer" href="${esc(original)}">Abrir vaga</a>` : ''}
+      ${!web || job.source_supports_verification ? `<button class="btn btn-ghost" data-verify="${id}">Verificar link</button>` : ''}
+      ${actionButtons}
+      <label>Estado da candidatura <select data-job-status="${id}">${Object.entries(statuses).map(([key,value]) =>
+        `<option value="${key}" ${job.status === key ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
+    </div>${missing ? '' : jobExplanations(job)}${renderExistingResumes(job)}</article>`;
+}
+
+function renderJobs() {
+  if (jobsView !== 'results' && jobsView !== 'history') return;
+  const history = jobsView === 'history';
+  const available = $('assistant-availability-filter').value;
+  const candidates = history ? jobs : jobs.filter(job => lastSearch.ids.has(job.id) && job.availability !== 'closed');
+  const query = $('assistant-filter').value.toLowerCase();
+  const min = Number($('assistant-min-score').value);
+  const status = $('assistant-status-filter').value;
+  const geography = $('assistant-geography-filter').value;
+  const sort = $('assistant-sort').value;
+  const shown = candidates.filter(job => (job.description_status === 'missing' || job.match.score >= min)
+    && (!status || job.status === status)
+    && (!geography || job.match.eligibility.category === geography)
+    && `${job.company} ${job.title}`.toLowerCase().includes(query)
+    && (!history || !available || (job.availability === 'closed') === (available === 'closed')))
+    .sort((a, b) => {
+      if (sort === 'recommended' && a.match.eligibility.category !== 'outside' && b.match.eligibility.category !== 'outside') {
+        const priority = (b.web_priority || 0) - (a.web_priority || 0);
+        if (priority) return priority;
+      }
+      return compareGeography(a, b, sort);
+    });
+  const count = shown.length === 1 ? '1 vaga exibida' : shown.length + ' vagas exibidas';
+  const scope = history ? ' no histórico' : ' na última busca';
+  $('assistant-results-summary').textContent = count + ' de ' + candidates.length + scope + '.';
+  if (candidates.length && !shown.length) $('assistant-list-filters').open = true;
+  const empty = candidates.length ? 'Ajuste os filtros para ver mais vagas.'
+    : history ? 'As vagas encontradas nas buscas ficam reunidas aqui.' : 'Tente ajustar seus cargos ou localidades antes de buscar novamente.';
+  $('assistant-jobs').innerHTML = shown.map(renderJobCard).join('') || '<p>' + empty + '</p>';
+}
+function showJobsView(view, {focus = true} = {}) {
+  const nav = $('job-navigation');
+  const button = nav.querySelector('[data-job-view="' + view + '"]');
+  if (button.hidden) return;
+  jobsView = view;
+  const history = view === 'history';
+  document.querySelectorAll('[data-job-views]').forEach(pane => {
+    pane.hidden = !pane.dataset.jobViews.split(' ').includes(view);
+  });
+  nav.querySelectorAll('[data-job-view]').forEach(item => {
+    if (item === button) item.setAttribute('aria-current', history ? 'page' : 'step');
+    else item.removeAttribute('aria-current');
+  });
+  $('assistant-list-title').textContent = history ? 'Histórico de vagas' : 'Resultados da busca';
+  $('assistant-history-tools').hidden = !history;
+  $('assistant-closed-filter').hidden = !history;
+  const warnings = $('assistant-result-warnings');
+  warnings.hidden = view !== 'results' || !lastSearch.errors.length;
+  warnings.textContent = view === 'results' ? lastSearch.errors.join('\n') : '';
+  if (view === 'compare' || view === 'resume') pastedJobs?.setStep(view);
+  renderJobs();
+
+  if (focus && activePage === 'jobs') {
+    const heading = view === 'search' ? $('web-search-title')
+      : view === 'compare' || view === 'resume' ? $('pasted-job-title') : $('assistant-list-title');
+    heading.focus({ preventScroll: true });
+    revealBelowNavbar(nav);
+  }
+}
+
+function showSearchResults(result) {
+  lastSearch = { ids: new Set(result.job_ids), errors: result.errors || [] };
+  $('job-navigation').querySelector('[data-job-view="results"]').hidden = false;
+  showJobsView('results');
+}
+
+function updateJobSteps({hasAnalysis, hasDraft}) {
+  $('job-navigation').querySelector('[data-job-view="compare"]').textContent = hasAnalysis ? 'Comparar' : 'Colar vaga';
+  $('job-navigation').querySelector('[data-job-view="resume"]').hidden = !hasDraft;
+}
+
+async function refresh() {jobs=(await apiFetch('/api/assistant/jobs')).jobs;renderJobs();}
+async function download(id,format,preview=false) {
+  const response=await apiFetch(`/api/assistant/resumes/${id}/${format}${preview?'?preview=1':''}`);
+  const url=URL.createObjectURL(await response.blob());
+  if(preview) {if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=url;$('assistant-pdf-frame').src=url;$('assistant-preview').showModal();}
+  else {const a=document.createElement('a');a.href=url;a.download=`resume-${id}.${format==='provenance'?'json':format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+}
+export async function loadAssistant(page='conversation') {
+  const navigating = activePage !== page;
+  if (navigating) {
+    message('');
+    window.scrollTo(0, 0);
+  }
+  activePage=page;
+  document.querySelectorAll('[data-assistant-page]').forEach(el=>el.hidden=el.dataset.assistantPage!==page);
+  [$('assistant-title').textContent,$('assistant-intro').textContent]=pageInfo[page]||pageInfo.profile;
+  try {
+    if (config && navigating && dirty.size) await save().catch(() => {});
+    if(!config) {
+      config=await apiFetch('/api/assistant/config'); entries=config.profile.career_entries;
+      generationConstraints=config.profile.generation_constraints||[];contactNotes=config.profile.contact_notes||[];
+      $('contact-location-reference').checked=!!config.profile.location_is_reference;
+      showImportMetadata();
+      $('assistant-contact').innerHTML=contacts.map(f=>field('contact',f,config.profile[f[0]])).join('');
+      $('assistant-preferences').innerHTML=basicPrefs.map(f=>field('pref',f,config.search_criteria[f[0]])).join('')+field('pref',['company_blacklist','Empresas bloqueadas','list'],config.company_blacklist);
+      const advanced = extraPrefs.filter(([key]) => key !== 'needs_sponsorship');
+      $('assistant-extra-preferences').innerHTML = advanced.map(spec => field('pref', spec, config.search_criteria[spec[0]])).join('');
+      const sponsorship = extraPrefs.find(([key]) => key === 'needs_sponsorship');
+      $('assistant-general-sponsorship').innerHTML = field('pref', sponsorship, config.search_criteria.needs_sponsorship);
+      $('assistant-boards').innerHTML=boardPrefs.map(f=>field('pref',f,config.search_criteria[f[0]])).join('');
+      cities=[...config.search_criteria.mobility.direct_locations];
+      loadMobility(config.search_criteria,config.profile);
+      const mobility = config.search_criteria.mobility;
+      $('assistant-international-preferences').open = Boolean(mobility.destinations.length
+        || mobility.international_relocation === true || mobility.citizenship_countries.length
+        || mobility.valid_passport_countries.length || mobility.work_authorization_countries.length
+        || mobility.sponsorship_countries.length);
+      showProfilePreferences();
+      sourceNames={...(config.search_criteria.source_names||{})};
+      $('assistant-ai').innerHTML=aiFields(config.llm,'ai');
+      setAIStatus(config.llm.available);
+      $('assistant-key-status').textContent=credentialStatus(config.llm);
+      bindAI('ai', text => {
+        $('assistant-key-status').textContent = text;
+        $('assistant-test-status').textContent = 'Configuração alterada. Teste novamente.';
+      });
+      $('assistant-min-score').value=config.bot.min_match_score;
+      $('assistant-new-category').innerHTML=Object.entries(categories).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+      $('assistant-status-filter').insertAdjacentHTML('beforeend',Object.entries(statuses).map(([k,v])=>`<option value="${k}">${v}</option>`).join(''));
+      showFacts(); showCities();showSources(); initEvents();
+      pastedJobs = bindPastedJobs({
+        save,
+        onNavigate: showJobsView,
+        onState: updateJobSteps,
+        onBusy: working => { $('job-navigation').inert = working; },
+        announce: message,
+        statusLabels: statuses,
+        onStatusChanged: refresh,
+        aiAvailable: () => config.llm.available,
+        aiAllowed: operation => config.ai_consent[operation],
+        contactsReady: () => Boolean(($('contact-first_name').value.trim()
+          || $('contact-last_name').value.trim()) && $('contact-email').value.trim()),
+      });
+    }
+    if (!renderInterview) {
+      renderInterview = await bindInterview({
+        beforeStart: save,
+        onImport: () => {
+          $('screen-assistant').dispatchEvent(new Event('assistant-open-profile-import'));
+        },
+        onReview: reviewInterview,
+        onApprove: save,
+        aiAvailable: () => config.llm.available,
+        aiAllowed: () => config.ai_consent.interview && readAIConsent().interview,
+      });
+    }
+    await Promise.all([refresh(), page === 'jobs' ? pastedJobs.refresh() : null]);
+  } catch(e) {message(e.message,true);}
+}
+function applyReviewedProfile(review) {
+  collectProfileRules();
+  const updated=new Map((review.updates||[]).map(e=>[e.id,e]));entries=entries.map(e=>updated.get(e.id)||e);
+  const replaced=new Set(review.replace_ids||[]);entries=entries.filter(e=>!replaced.has(e.id));
+  const keys=new Set(entries.map(e=>e.import_key||e.id));
+  entries.push(...review.entries.filter(e=>!keys.has(e.import_key||e.id)));
+  for(const [key,value]of Object.entries(review.contacts)){const input=$(`contact-${key}`);if(input)input.value=value;}
+  if(review.contacts.city)$('contact-location-reference').checked=!!review.location_is_reference;
+  const ruleIds=new Set(generationConstraints.map(c=>c.id));generationConstraints.push(...review.constraints.filter(c=>!ruleIds.has(c.id)));
+  contactNotes=[...new Set([...contactNotes,...review.contact_notes])];
+  showFacts();showImportMetadata();markDirty('profile');
+}
+
+function applyInterviewPreferences(values) {
+  if (!Object.keys(values).length) return;
+  for (const [key, value] of Object.entries(values)) {
+    if (key === 'direct_locations') cities = value;
+    else if (key === 'work_modes') setWorkModes(value);
+    else if (key === 'salary_min') $('pref-salary_min').value = value;
+    else if (key.endsWith('_countries')) $('mobility-' + key).value = value.join(', ');
+    else {
+      const spec = preferences.find(([name]) => name === key);
+      $('pref-' + key).closest('label').outerHTML = field('pref', spec, value);
+    }
+  }
+  showCities();
+  markDirty('preferences');
+}
+
+function reviewInterview(state, done) {
+  collectEntries();
+  const currentContacts = read('contact', contacts);
+  const currentPreferences = {
+    ...readMobility(cities),
+    ...read('pref', [...basicPrefs, ...extraPrefs]),
+    work_modes: dirty.has('preferences')
+      ? [...document.querySelectorAll('#assistant-work-modes input:checked')].map(input => input.value)
+      : config.search_criteria.work_modes,
+  };
+  openImportReview({
+    mode: 'interview',
+    source: 'Entrevista',
+    entries: state.facts,
+    contacts: state.contacts,
+    preferences: state.preferences,
+    currentPreferences,
+    contactNotes,
+    generationConstraints,
+    ai_used: state.exchanges.some(turn => turn.used_ai),
+  }, {currentEntries: entries, currentContacts, onApply: async review => {
+    applyReviewedProfile(review);
+    applyInterviewPreferences(review.preferences);
+    await save();
+    await done();
+    message('Revisão do perfil salva neste computador.');
+  }});
+}
+
+function chipAction(id, remove) {
+  const input = $(id);
+  const draft = $(id + '-new');
+  const list = split(input.value);
+  const additions = remove ? [] : split(draft.value);
+  if (!remove && !additions.length) return;
+  const confirmation = input.closest('.assistant-fact')?.querySelector('[id$="-confirmed"]');
+  if (confirmation) confirmation.checked = false;
+  const updated = remove ? list.filter(value => value !== remove) : [...new Set([...list, ...additions])];
+  input.value = updated.join(', ');
+  if (!remove) draft.value = '';
+  $(id + '-chips').innerHTML = updated.map(value => `<span class="assistant-chip">${esc(value)}<button type="button" data-chip-remove="${id}" data-value="${esc(value)}" aria-label="Remover ${esc(value)}">×</button></span>`).join('');
+  markDirty(input.closest('[data-assistant-page]')?.dataset.assistantPage || activePage);
+  if (boardPrefs.some(([key]) => id === 'pref-' + key)) showSources();
+}
+
+function commitChipInputs(area) {
+  area.querySelectorAll('[data-chip-input]').forEach(input => {
+    if (input.value.trim()) chipAction(input.dataset.chipInput);
+  });
+}
+
+function initEvents() {
+  bindMobility(()=>{markDirty('preferences');showCities();});
+  $('screen-assistant').addEventListener('input',e=>{
+    if (e.target.closest('#assistant-interview, #pasted-job, #assistant-ai')
+        || ['assistant-filter', 'assistant-status-filter', 'assistant-geography-filter',
+          'assistant-availability-filter', 'assistant-sort', 'assistant-web-consent', 'pasted-history'].includes(e.target.id)) return;
+    const page=e.target.closest('[data-assistant-page]')?.dataset.assistantPage;
+    if(page)markDirty(page);
+    const fact = e.target.closest('#assistant-facts .assistant-fact');
+    const confirmation = fact?.querySelector('[id$="-confirmed"]');
+    if (confirmation && e.target !== confirmation) confirmation.checked = false;
+  });
+  $('screen-assistant').addEventListener('change',e=>{
+    if (e.target.closest('#assistant-ai')) markDirty('settings');
+    if(e.target.closest('#assistant-work-modes'))showCities();
+    if(e.target.id.endsWith('-category')&&e.target.id.startsWith('fact-')){collectEntries();showFacts();markDirty('profile');}
+  });
+  $('screen-assistant').addEventListener('click',e=>{
+    const add=e.target.closest('[data-chip-add]'),remove=e.target.closest('[data-chip-remove]');
+    if(add)chipAction(add.dataset.chipAdd);
+    if(remove)chipAction(remove.dataset.chipRemove,remove.dataset.value);
+  });
+  $('screen-assistant').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.chipInput){e.preventDefault();chipAction(e.target.dataset.chipInput);}});
+  $('assistant-add-fact').onclick=()=>{collectEntries();entries.push({id:crypto.randomUUID(),category:$('assistant-new-category').value,text:'',source:'manual',confirmed:false});showFacts();markDirty('profile');};
+  $('assistant-add-disclosure').onclick = () => {
+    collectProfileRules();
+    generationConstraints.push({id: crypto.randomUUID(), scope: 'Divulgação', text: ''});
+    showImportMetadata();
+    markDirty('profile');
+    $('assistant-profile-constraints').querySelector('div:last-child textarea').focus();
+  };
+  $('assistant-profile-constraints').onclick = event => {
+    const button = event.target.closest('[data-remove-profile-rule]');
+    if (!button) return;
+    collectProfileRules();
+    generationConstraints.splice(Number(button.dataset.removeProfileRule), 1);
+    showImportMetadata();
+    markDirty('profile');
+    $('assistant-add-disclosure').focus();
+  };
+  $('assistant-confirm-all').onclick=()=>{collectEntries();entries.forEach(e=>e.confirmed=true);showFacts();markDirty('profile');message('Informações marcadas como confirmadas.');};
+  $('assistant-add-city').onclick=()=>{
+    const name=$('city-name').value.trim(),state=$('city-state').value.trim(),country=$('city-country').value.trim();
+    if(!name){message('Informe a cidade de comparecimento.',true);return;}
+    const city=[name,state,country].filter(Boolean).join(', ');if(!cities.includes(city))cities.push(city);
+    $('city-name').value='';$('city-state').value='';showCities();markDirty('preferences');
+  };
+  $('assistant-cities').onclick=e=>{const b=e.target.closest('[data-remove-city]');if(b){cities.splice(Number(b.dataset.removeCity),1);showCities();markDirty('preferences');}};
+  $('assistant-add-source').onclick=()=>{
+    try {
+      const url=new URL($('source-url').value),parts=url.pathname.split('/').filter(Boolean);
+      if(url.protocol!=='https:'||url.username||url.password||url.port)throw new Error();
+      let source,board;
+      if(['boards.greenhouse.io','job-boards.greenhouse.io'].includes(url.hostname)){source='greenhouse_boards';board=parts[0];}
+      if(url.hostname==='jobs.lever.co'){source='lever_boards';board=parts[0];}
+      if(!source||!board||!/^[-\w]{1,80}$/.test(board))throw new Error();
+      sourceNames[`${source}:${board}`]=$('source-name').value.trim()||board;$('source-name').value='';
+      const el=$(`pref-${source}-new`);el.value=board;chipAction(`pref-${source}`);$('source-url').value='';
+      message('Página adicionada às fontes.');
+    } catch {message('Use uma página HTTPS de empresa em jobs.lever.co, boards.greenhouse.io ou job-boards.greenhouse.io.',true);}
+  };
+  $('assistant-retry-save').onclick = () => save().catch(() => {});
+  $('job-navigation').onclick = event => {
+    const view = event.target.closest('[data-job-view]')?.dataset.jobView;
+    if (view) showJobsView(view);
+  };
+  $('assistant-refresh').onclick = () => action(async () => {
+    await Promise.all([refresh(), pastedJobs.refresh()]);
+    message('Histórico atualizado.');
+  });
+  $('assistant-web-search').onclick = () => action(async () => {
+    await save();
+    if (!config.llm.web_search_available || !config.ai_consent.web_search) {
+      $('assistant-web-settings').focus();
+      throw new Error($('assistant-web-availability').textContent);
+    }
+    message('Buscando vagas na web e conferindo fontes disponíveis…');
+    const result = await task('/api/assistant/search-web');
+    await refresh();
+    showSearchResults(result);
+    message([`Busca concluída. ${result.job_ids.length} vagas no resultado.`, ...result.errors].join('\n'));
+  });
+  $('assistant-search').onclick=()=>action(async()=>{await save();message('Pesquisando APIs públicas e verificando até cinco links…');const r=await task('/api/assistant/search');await refresh();showSearchResults(r);message(`Busca concluída: ${r.received} registros recebidos, ${r.job_ids.length} vagas neste resultado.\n${r.errors.join('\n')}`);});
+  $('assistant-ai-test').onclick=()=>action(async()=>{
+    await save();
+    const draft=readAI('ai');
+    $('assistant-test-status').textContent='Testando geração sem dados pessoais (até 60 segundos)…';
+    try {const r=await testAI(draft);if(JSON.stringify(draft)!==JSON.stringify(readAI('ai')))throw new Error('O teste terminou para a configuração anterior. Teste novamente após concluir a edição.');$('assistant-test-status').textContent=`${r.message} Modelo: ${r.model}.`;
+      $('assistant-test-details').hidden=false;$('assistant-test-metadata').textContent=`Provedor: ${r.provider}; protocolo: ${r.protocol}; destino: ${r.endpoint}`;
+    } catch(e){$('assistant-test-status').textContent=e.message;
+      if(e.diagnostic){$('assistant-test-details').hidden=false;$('assistant-test-metadata').textContent=Object.entries({...e.context,...e.diagnostic}).filter(([,v])=>v!==null&&v!==undefined&&v!=='').map(([k,v])=>`${k}: ${v}`).join(' · ');}
+      throw e;
+    }
+  });
+  $('assistant-remove-key').onclick=()=>action(async()=>{
+    await save();
+    const r=await apiFetch('/api/ai/credential',{method:'DELETE'});$('ai-api_key').value='';config.llm=r.llm;
+    setAIStatus(r.llm?.available);
+    renderInterview?.();
+    $('assistant-key-status').textContent=credentialStatus(r.llm);$('assistant-test-status').textContent='Chave removida do cofre. Variáveis de ambiente são gerenciadas fora do aplicativo.';
+  });
+  ['assistant-filter','assistant-min-score','assistant-status-filter','assistant-geography-filter','assistant-sort','assistant-availability-filter'].forEach(id=>$(id).oninput=renderJobs);
+  $('assistant-facts').onclick=e=>{if(e.target.closest('[data-add-activity], [data-remove-activity]')){collectEntries();const index=changeActivity(e.target,entries);entries[index].confirmed=false;showFacts();$('assistant-facts').children[index].open=true;markDirty('profile');return;}const b=e.target.closest('[data-remove-fact]');if(b){collectEntries();entries.splice(Number(b.dataset.removeFact),1);showFacts();markDirty('profile');}};
+  $('assistant-import').onchange=()=>action(async()=>{
+    const file=$('assistant-import').files[0];if(!file)return;
+    collectEntries();const mode=$('assistant-import-mode').value;
+    if(mode==='ai'&&!$('assistant-import-ai').checked){$('assistant-import').value='';throw new Error('Autorize o uso da IA ou selecione extração local.');}
+    const form=new FormData();form.append('file',file);form.append('mode',mode);form.append('consent_ai',$('assistant-import-ai').checked?'true':'false');
+    message(mode==='basic'?'Extraindo texto básico; nenhum campo será preenchido automaticamente…':'Extraindo campos para revisão…');
+    try {
+      const result=await apiFetch('/api/assistant/import',{method:'POST',body:form});
+      if(result.mode==='basic'){
+        $('assistant-import-suggestions').innerHTML=`<p>Importação básica de texto: sem extração estruturada. Nada foi aplicado ao perfil.</p><details open><summary>Texto extraído para consulta manual</summary><pre style="white-space:pre-wrap;max-height:300px;overflow:auto">${esc(result.text)}</pre></details>`;
+        message('Texto básico extraído. Para preencher campos, escolha extração estruturada local ou importação inteligente com IA.');return;
+      }
+      $('assistant-import-suggestions').textContent='';
+      openImportReview(result,{currentEntries:entries,currentContacts:read('contact',contacts),onApply:review=>{
+        applyReviewedProfile(review);
+        message(`Importação revisada aplicada aos campos. ${review.duplicate_count} duplicatas ignoradas. Itens não confirmados permanecem rascunhos.`);
+      }});
+      message('Revise os contatos e as categorias na janela de importação. Nada foi aplicado ainda.');
+    } finally {$('assistant-import').value='';}
+  });
+  $('assistant-import-mode').onchange=()=>{
+    const mode=$('assistant-import-mode').value;
+    $('assistant-import-consent').hidden=mode!=='ai';
+    $('assistant-import-mode-help').textContent=mode==='basic'?'Apenas mostra o texto bruto para consulta manual. Não extrai campos nem adiciona informações ao perfil.':mode==='ai'?'Usa a estrutura do documento primeiro. Quando necessário, envia texto ao provedor autorizado e valida os campos e trechos de origem. Falhas são exibidas sem fallback silencioso.':'Extrai campos a partir de títulos e rótulos reconhecidos, sem enviar dados à IA. Revise o resultado antes de aplicar.';
+  };
+  $('assistant-kb').onclick=()=>action(async()=>{collectEntries();const r=await apiFetch('/api/assistant/kb-suggestions');const ids=new Set(entries.map(e=>e.id));entries.push(...r.entries.filter(e=>!ids.has(e.id)));showFacts();markDirty('profile');message('Sugestões do perfil antigo adicionadas para revisão. Confira a origem antes de confirmar.');});
+  $('assistant-jobs').onclick=e=>action(async()=>{
+    const b=e.target.closest('button');if(!b)return;
+    if (b.dataset.analyzeFound) {
+      pastedJobs.openDiscoveredJob(jobs.find(job => job.id === Number(b.dataset.analyzeFound)));
+    }
+    else if(b.dataset.verify){message('Verificando link e correspondência da vaga…');const r=await task(`/api/assistant/jobs/${b.dataset.verify}/verify`);await refresh();message(r.message);}
+    else if(b.dataset.download)await download(b.dataset.download,b.dataset.format);
+    else if(b.dataset.preview)await download(b.dataset.preview,'pdf',true);
+  });
+  $('assistant-jobs').onchange=e=>{const s=e.target.closest('[data-job-status]');if(s)action(async()=>{await apiFetch(`/api/assistant/jobs/${s.dataset.jobStatus}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:s.value})});await refresh();message('Estado registrado no histórico.');});};
+  $('assistant-close-preview').onclick=()=>{$('assistant-preview').close();$('assistant-pdf-frame').src='about:blank';if(previewUrl)URL.revokeObjectURL(previewUrl);};
+  window.addEventListener('beforeunload',e=>{if(dirty.size){e.preventDefault();e.returnValue='';}});
+}

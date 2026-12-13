@@ -24,7 +24,7 @@ labels: bug
 - OS: <!-- Windows 10/11, macOS, Ubuntu -->
 - Python version: <!-- 3.11, 3.12 -->
 - AutoApply version: <!-- v1.9.0 -->
-- Installation method: <!-- installer / from source -->
+- Installation method: <!-- Python version and setup command -->
 
 ## Screenshots / Logs
 

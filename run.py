@@ -4,11 +4,11 @@ import argparse
 import json as _json
 import logging
 import os
-import signal
 import socket
-import sys
+import webbrowser
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from threading import Timer
 
 
 class JsonFormatter(logging.Formatter):
@@ -79,97 +79,29 @@ def _find_free_port(start: int = 5000, end: int = 5010) -> int:
     )
 
 
-def _setup_data_dirs() -> Path:
-    """Create data directories and return the data dir path."""
+def main() -> None:
+    parser = argparse.ArgumentParser(description="AutoApply — assistente local de candidaturas")
+    parser.add_argument("--no-browser", action="store_true", help="Inicia sem abrir o navegador")
+    args = parser.parse_args()
+
+    env_port = os.environ.get("AUTOAPPLY_PORT")
+    port = int(env_port) if env_port else _find_free_port()
+
     from config.settings import get_data_dir
 
     data_dir = get_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
-
-    (data_dir / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
-    (data_dir / "profile" / "jobs").mkdir(parents=True, exist_ok=True)
-    (data_dir / "profile" / "resumes").mkdir(parents=True, exist_ok=True)
-    (data_dir / "profile" / "cover_letters").mkdir(parents=True, exist_ok=True)
-    (data_dir / "profile" / "job_descriptions").mkdir(parents=True, exist_ok=True)
-    (data_dir / "browser_profile").mkdir(parents=True, exist_ok=True)
-    (data_dir / "backups").mkdir(parents=True, exist_ok=True)
-
-    readme_path = data_dir / "profile" / "experiences" / "README.txt"
-    if not readme_path.exists():
-        readme_path.write_text(
-            "HOW TO USE THIS FOLDER\n"
-            "=====================\n\n"
-            "Add .txt files describing your work experience, skills, and achievements.\n"
-            "Write in plain language — the AI will read these to generate tailored\n"
-            "resumes and cover letters for each job application.\n\n"
-            "Tips:\n"
-            "- One file per job/role works well, but any organization is fine\n"
-            "- Include specific achievements with numbers where possible\n"
-            "- Mention technologies, tools, and methodologies you've used\n"
-            "- Describe projects you've led or contributed to\n"
-            "- Include education, certifications, and relevant training\n\n"
-            "Example files:\n"
-            "  senior_engineer_acme.txt\n"
-            "  skills_and_tools.txt\n"
-            "  education.txt\n"
-            "  projects_and_achievements.txt\n",
-            encoding="utf-8",
-        )
-
-    return data_dir
-
-
-def _parse_args() -> argparse.Namespace:
-    """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description="AutoApply — Smart Job Application Bot")
-    parser.add_argument(
-        "--gui", action="store_true",
-        help="Launch with PyWebView desktop GUI",
-    )
-    parser.add_argument(
-        "--no-browser", action="store_true",
-        help="Start server without opening a browser (headless mode)",
-    )
-    return parser.parse_args()
-
-
-def main() -> None:
-    args = _parse_args()
-
-    env_port = os.environ.get("AUTOAPPLY_PORT")
-    if env_port:
-        port = int(env_port)
-    else:
-        port = _find_free_port()
-
-    data_dir = _setup_data_dirs()
     _configure_logging(data_dir)
 
-    # Default to GUI mode when running as frozen PyInstaller bundle
-    is_frozen = getattr(sys, "frozen", False)
+    from app import app
 
-    if args.gui or is_frozen:
-        # PyWebView desktop mode — Flask starts in a daemon thread
-        from shell import launch_gui
-
-        launch_gui(host="127.0.0.1", port=port)
-    else:
-        # Headless server mode
-        from app import app, graceful_shutdown, socketio
-
-        # Register signal handlers for graceful shutdown (NFR-ME8)
-        def _signal_handler(signum, frame):
-            sig_name = signal.Signals(signum).name
-            logging.getLogger(__name__).info("Received %s, shutting down...", sig_name)
-            graceful_shutdown()
-            sys.exit(0)
-
-        signal.signal(signal.SIGINT, _signal_handler)
-        if hasattr(signal, "SIGTERM"):
-            signal.signal(signal.SIGTERM, _signal_handler)
-
-        print(f"AutoApply starting at http://localhost:{port}")
-        socketio.run(app, host="127.0.0.1", port=port, debug=False)
+    url = f"http://127.0.0.1:{port}"
+    print(f"AutoApply disponível em {url}", flush=True)
+    if not args.no_browser:
+        opener = Timer(0.8, webbrowser.open, args=(url,))
+        opener.daemon = True
+        opener.start()
+    app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False)
 
 
 if __name__ == "__main__":
