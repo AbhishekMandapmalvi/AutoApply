@@ -8,9 +8,17 @@
   <ol class="interview-history" id="interview-history" aria-label="Histórico da conversa" hidden></ol>
   <section id="interview-current" aria-labelledby="interview-question" hidden>
     <h3 id="interview-question" tabindex="-1" aria-live="polite"></h3>
+    <p id="interview-hint"></p>
+    <p id="interview-example" class="text-dim" hidden><strong>Exemplo</strong> <span id="interview-example-text"></span></p>
     <form id="interview-form">
-      <label for="interview-answer">Sua resposta</label>
-      <textarea id="interview-answer" rows="3" maxlength="4500" autocomplete="off"></textarea>
+      <div id="interview-text-answer">
+        <label for="interview-answer">Sua resposta</label>
+        <textarea id="interview-answer" rows="3" maxlength="4500" autocomplete="off" aria-describedby="interview-hint interview-example"></textarea>
+      </div>
+      <fieldset id="interview-choices" aria-describedby="interview-hint" hidden>
+        <legend>Sua resposta</legend>
+        <div class="assistant-chips" id="interview-choice-list"></div>
+      </fieldset>
       <label id="interview-ai-option">
         <input type="checkbox" id="interview-use-ai">
         Usar a IA configurada nesta resposta

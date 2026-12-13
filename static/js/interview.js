@@ -7,6 +7,7 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   let state;
   let busy = false;
   let prepared = false;
+  let choiceTopic;
   const output = get('interview-status');
   const answer = get('interview-answer');
   const history = get('interview-history');
@@ -15,6 +16,40 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   const question = get('interview-question');
   const view = id => get(`interview-${id}`);
   const buttons = [...get('assistant-interview').querySelectorAll('button')];
+
+  function renderPrompt() {
+    question.textContent = state?.question ?? '';
+    view('hint').textContent = state?.hint ?? '';
+    view('hint').hidden = !state?.hint;
+    view('example').hidden = !state?.example;
+    view('example-text').textContent = state?.example ?? '';
+
+    const choices = state?.choices ?? [];
+    view('choices').hidden = !choices.length;
+    view('text-answer').hidden = Boolean(choices.length);
+    const aiOption = Boolean(state?.ai_allowed && aiAvailable());
+    view('ai-option').hidden = !aiOption;
+    view('ai-notice').hidden = !aiOption;
+    if (choiceTopic === state?.topic) return;
+    choiceTopic = state?.topic;
+    const list = view('choice-list');
+    list.replaceChildren();
+    for (const choice of choices) {
+      const label = document.createElement('label');
+      label.className = 'assistant-chip';
+      const input = document.createElement('input');
+      input.type = state.multiple_choices ? 'checkbox' : 'radio';
+      input.name = 'interview-choice';
+      input.value = choice;
+      label.append(input, choice);
+      list.append(label);
+    }
+  }
+
+  function focusResponse() {
+    if (state?.choices?.length) view('choice-list').querySelector('input')?.focus();
+    else answer.focus();
+  }
 
   function render() {
     const status = state?.status;
@@ -26,9 +61,7 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     view('review').hidden = !state;
     view('review').textContent = reviewed ? 'Rever resumo' : 'Revisar resumo';
     view('approve').hidden = status !== 'review' || !prepared;
-    question.textContent = state?.question ?? '';
-    view('ai-option').hidden = !state?.professional_question || !aiAvailable();
-    view('ai-notice').hidden = !state?.professional_question || !aiAvailable();
+    renderPrompt();
     history.replaceChildren();
     const exchanges = state?.exchanges ?? [];
     for (const exchange of exchanges) {
@@ -78,14 +111,21 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   view('start').onclick = () => perform(async () => {
     await beforeStart();
     await update('start');
-    answer.focus();
+    focusResponse();
   });
   view('import').onclick = onImport;
   form.onsubmit = event => {
     event.preventDefault();
     return perform(async () => {
-      const useAi = state.professional_question && aiAvailable() && consent.checked;
-      await update('answer', { answer: answer.value, use_ai: Boolean(useAi) });
+      if (state?.status !== 'active') return;
+      const useAi = state.ai_allowed && aiAvailable() && consent.checked;
+      const reply = state.choices.length
+        ? [...view('choice-list').querySelectorAll('input:checked')].map(input => input.value).join(', ')
+        : answer.value;
+      if (!reply.trim()) {
+        throw new Error(state.choices.length ? 'Marque uma opção ou pule a pergunta.' : 'Escreva uma resposta ou pule a pergunta.');
+      }
+      await update('answer', { answer: reply, use_ai: Boolean(useAi) });
       answer.value = '';
       consent.checked = false;
       if (state.status === 'active') question.focus();
@@ -101,7 +141,7 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   view('resume').onclick = () => perform(async () => {
     prepared = false;
     await update('resume');
-    answer.focus();
+    focusResponse();
   });
   view('review').onclick = () => perform(async () => {
     if (state.status === 'active' || state.status === 'paused') await update('finish');

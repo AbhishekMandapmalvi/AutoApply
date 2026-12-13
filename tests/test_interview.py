@@ -109,3 +109,52 @@ def test_citizenship_passport_and_work_declarations_are_separate(config, monkeyp
         "sponsorship_countries": ["Canadá"],
     }
     provider.assert_not_called()
+
+
+def test_local_follow_up_preserves_exact_evidence_and_survives_legacy_state(tmp_path, config):
+    old = interview.Interview.model_validate({
+        "queue": ["experience", "project"],
+        "revision": 12,
+        "exchanges": [{"topic": "goals", "question": "Que cargo?", "answer": "Vendedor"}],
+    })
+    prompt = old.snapshot()
+    assert prompt["example"] == "Eu separava pedidos e conferia quantidades no estoque."
+    answer = "Atendi clientes no balcão."
+    interview.record_answer(old, config, answer)
+    assert old.facts[0]["text"] == answer
+    assert old.snapshot()["ai_allowed"] is False
+    assert "Qual era o seu cargo" in old.question
+    interview.save_interview(tmp_path, old)
+    resumed = interview.load_interview(tmp_path)
+    interview.record_answer(resumed, config, "Atendente")
+    assert resumed.topic == "project"
+    assert len(resumed.facts) == 1
+    fact = resumed.facts[0]
+    assert fact["text"] == answer
+    assert fact["title"] == "Atendente"
+    assert fact["source_excerpt"] == answer + "\nAtendente"
+    assert not fact["confirmed"]
+
+
+def test_brief_answer_prompts_for_concrete_task_and_keeps_it_if_skipped(config):
+    state = interview.Interview(queue=["experience", "project"])
+    interview.record_answer(state, config, "Vendas")
+    assert "qual era uma tarefa" in state.question
+    interview.record_answer(state, config, None)
+    assert state.topic == "project"
+    assert state.facts[0]["text"] == "Vendas"
+
+
+@pytest.mark.parametrize("answer, amount", [("3500", 3500), ("R$ 3.500", 3500), ("3,5 mil", 3500)])
+def test_salary_accepts_common_brazilian_formats(config, answer, amount):
+    state = interview.Interview(queue=["salary"])
+    interview.record_answer(state, config, answer)
+    assert state.preferences["salary_min"] == amount
+
+
+@pytest.mark.parametrize("mode,next_topic", [("Remoto", "salary"), ("Remoto, Híbrido", "locations")])
+def test_locations_only_skipped_when_candidate_chooses_exclusively_remote(config, mode, next_topic):
+    state = interview.Interview(queue=["work_modes", "locations", "salary"])
+    assert state.snapshot()["choices"] == ("Remoto", "Híbrido", "Presencial")
+    interview.record_answer(state, config, mode)
+    assert state.topic == next_topic

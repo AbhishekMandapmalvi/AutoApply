@@ -237,18 +237,23 @@ def test_interview_resume_edit_review_and_approve_in_browser(application):
         expect(page.locator("#contact-first_name")).to_be_hidden()
         page.locator("#interview-start").click()
         expect(page.locator("#interview-question")).to_contain_text("Que cargos")
+        expect(page.locator("#interview-example")).to_contain_text("Auxiliar de estoque")
         page.locator("#interview-answer").fill("Desenvolvimento")
         page.locator("#interview-form button[type=submit]").click()
         expect(page.locator("#interview-question")).to_contain_text("dia a dia")
         page.locator("#interview-answer").fill("Prestei suporte aos clientes.")
         page.locator("#interview-form button[type=submit]").click()
-        expect(page.locator("#interview-question")).to_contain_text("projeto")
+        expect(page.locator("#interview-question")).to_contain_text("Qual era o seu cargo")
+        expect(page.locator("#interview-hint")).to_contain_text("nome do cargo")
         page.locator("#interview-pause").click()
         expect(page.locator("#interview-status")).to_contain_text("pausada")
         page.reload()
         page.locator("#interview-resume").click()
+        expect(page.locator("#interview-question")).to_contain_text("Qual era o seu cargo")
+        page.locator("#interview-answer").fill("Assistente de suporte")
+        page.locator("#interview-form button[type=submit]").click()
         expect(page.locator("#interview-question")).to_contain_text("projeto")
-        expect(page.locator("#interview-history li")).to_have_count(2)
+        expect(page.locator("#interview-history li")).to_have_count(3)
         page.locator("#interview-review").click()
         expect(page.locator("#assistant-import-review")).to_be_visible()
         page.locator('[data-review-preference=job_titles] [data-review-value]').fill("Analista de Suporte")
@@ -264,8 +269,28 @@ def test_interview_resume_edit_review_and_approve_in_browser(application):
         fact = cfg.profile.career_entries[0]
         assert fact.confirmed
         assert fact.text == "Prestei suporte remoto aos clientes."
-        assert fact.source_excerpt == "Prestei suporte aos clientes."
+        assert fact.title == "Assistente de suporte"
+        assert fact.source_excerpt == "Prestei suporte aos clientes.\nAssistente de suporte"
         page.reload()
         expect(page.locator("#interview-status")).to_contain_text("aprovado")
         assert errors == []
+        browser.close()
+
+
+def test_work_mode_choices_skip_city_when_exclusively_remote(application):
+    from config.settings import get_data_dir
+    from core.interview import Interview, save_interview
+
+    save_interview(get_data_dir(), Interview(queue=["work_modes", "locations", "salary"]))
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 430, "height": 900})
+        page.goto(application)
+        expect(page.locator("#interview-hint")).to_contain_text("Marque todas")
+        expect(page.locator("#interview-answer")).to_be_hidden()
+        page.get_by_role("checkbox", name="Remoto", exact=True).check()
+        page.locator("#interview-form button[type=submit]").click()
+        expect(page.locator("#interview-question")).to_contain_text("salário mensal")
+        expect(page.locator("#interview-history")).to_contain_text("Remoto")
+        expect(page.locator("#interview-example")).to_contain_text("3,5 mil")
         browser.close()

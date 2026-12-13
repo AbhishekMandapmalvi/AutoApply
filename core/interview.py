@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -15,26 +16,121 @@ from core.ai_engine import invoke_llm
 from core.geo_names import country, fold
 from core.profile_schema import ImportedFact, entry_fingerprint, normalized
 
+
+@dataclass(frozen=True)
+class Prompt:
+    question: str
+    hint: str
+    example: str = ""
+    choices: tuple[str, ...] = ()
+
+
 CAREER_QUESTIONS = {
-    "experience": "Como era o seu dia a dia no trabalho mais recente? Conte o cargo, a empresa e as atividades que você fazia.",
-    "project": "Que projeto seu vale destacar? Conte qual foi a sua contribuição.",
-    "education": "Qual formação você gostaria de incluir no seu perfil?",
-    "skill": "Que ferramentas ou habilidades você usa na prática?",
-    "language": "Quais idiomas você usa e como descreveria seu nível em cada um?",
-    "certification": "Que cursos ou certificações você concluiu e gostaria de destacar?",
+    "experience": Prompt(
+        "No seu trabalho mais recente, que tarefa você fazia com frequência no dia a dia?",
+        "Conte uma tarefa que você já fez. Vale emprego, bico, estágio ou trabalho voluntário.",
+        "Eu separava pedidos e conferia quantidades no estoque.",
+    ),
+    "project": Prompt(
+        "Que projeto você criou, organizou ou ajudou a melhorar?",
+        "Pode ser algo do trabalho, da escola ou de casa. Diga o que você fez nesse projeto.",
+        "Montei uma planilha para controlar as vendas e o estoque de uma loja.",
+    ),
+    "education": Prompt(
+        "Qual é o seu curso ou nível de ensino mais recente?",
+        "Se lembrar, diga onde estudou e se concluiu ou ainda está estudando.",
+        "Faço o técnico em Logística no SENAC. Previsão de conclusão em 2027.",
+    ),
+    "skill": Prompt(
+        "Que ferramenta você já usou para fazer uma tarefa?",
+        "Pode ser um programa, uma máquina ou uma técnica. Diga o que você conseguiu fazer com ela.",
+        "Usava Excel para conferir o saldo dos produtos no fim do dia.",
+    ),
+    "language": Prompt(
+        "Que idiomas você consegue usar no trabalho ou nos estudos?",
+        "Diga o idioma e o que você consegue fazer nele. Pode pular se não tiver um para incluir.",
+        "Em inglês, consigo entender e responder e-mails simples.",
+    ),
+    "certification": Prompt(
+        "Qual curso curto ou certificação você concluiu e quer incluir?",
+        "Se lembrar, diga o nome, quem ofereceu e o ano.",
+        "Concluí o curso de Excel básico do SENAC em 2025.",
+    ),
 }
 QUESTIONS = {
-    "goals": "Que cargos você quer buscar? Separe por vírgulas se tiver mais de um.",
+    "goals": Prompt(
+        "Que cargos você quer buscar agora?",
+        "Pense nos nomes que você pesquisaria em um site de vagas. Separe por vírgulas se escolher mais de um.",
+        "Auxiliar de estoque, assistente de logística",
+    ),
     **CAREER_QUESTIONS,
-    "locations": "Em que cidades você aceitaria trabalhar presencialmente? Separe as localidades por ponto e vírgula.",
-    "work_modes": "Quais modalidades você aceita? Escolha entre remoto, híbrido e presencial. Separe por vírgulas se aceitar mais de uma.",
-    "contract_types": "Que tipos de contrato você aceita? Ex.: CLT, PJ, estágio.",
-    "salary": "Qual seria seu salário mensal mínimo em reais? Pode responder com um valor ou pular.",
-    "international": "Você quer registrar informações para vagas internacionais? Responda sim ou não.",
-    "citizenship_countries": "Quais cidadanias você possui? Informe só os nomes dos países, separados por vírgulas.",
-    "valid_passport_countries": "De quais países você tem passaporte válido? Informe só os países, separados por vírgulas.",
-    "work_authorization_countries": "Para quais países você já tem autorização para trabalhar? Informe os países que você pode confirmar.",
-    "sponsorship_countries": "Em quais países você sabe que precisaria de patrocínio de visto para trabalhar?",
+    "work_modes": Prompt(
+        "Quais modalidades de trabalho você aceita?",
+        "Marque todas as opções que servem para você.",
+        choices=("Remoto", "Híbrido", "Presencial"),
+    ),
+    "locations": Prompt(
+        "Em que cidades você aceitaria ir ao local de trabalho?",
+        "Inclua o estado ou país se ajudar a identificar a cidade. Separe as localidades por ponto e vírgula.",
+        "Curitiba, PR; São José dos Pinhais, PR",
+    ),
+    "contract_types": Prompt(
+        "Que tipos de contrato você aceitaria?",
+        "Informe só os que você aceitaria, separados por vírgula. Se ainda estiver avaliando, pode pular.",
+        "CLT, estágio",
+    ),
+    "salary": Prompt(
+        "Qual é o menor salário mensal em reais que você aceitaria?",
+        "Use o valor que faz sentido para você. Pode pular para avaliar caso a caso.",
+        "R$ 3.500 ou 3,5 mil",
+    ),
+    "international": Prompt(
+        "Você quer informar dados para avaliar vagas fora do Brasil?",
+        "Se escolher sim, você poderá registrar países de cidadania, passaportes válidos e autorização de trabalho.",
+        choices=("Sim", "Não"),
+    ),
+    "citizenship_countries": Prompt(
+        "De quais países você tem cidadania?",
+        "Escreva somente os nomes dos países, separados por vírgula.",
+        "Brasil, Itália",
+    ),
+    "valid_passport_countries": Prompt(
+        "De quais países você tem passaporte válido?",
+        "Escreva somente os nomes dos países. Pode pular se nenhum se aplicar.",
+        "Brasil, Portugal",
+    ),
+    "work_authorization_countries": Prompt(
+        "Em quais países você já sabe que pode trabalhar legalmente?",
+        "Informe somente os nomes dos países onde você já tem autorização. Pode pular se estiver em dúvida.",
+        "Brasil, Portugal",
+    ),
+    "sponsorship_countries": Prompt(
+        "Em quais países você sabe que precisaria que a empresa patrocinasse seu visto?",
+        "Informe somente os nomes dos países. Pode pular se estiver em dúvida.",
+        "Canadá, Estados Unidos",
+    ),
+}
+LOCAL_FOLLOW_UPS = {
+    "experience_task": Prompt(
+        "Nessa experiência, qual era uma tarefa que você fazia com frequência?",
+        "Escolha uma atividade concreta, como atender clientes, organizar pedidos ou operar uma máquina.",
+        "Eu conferia os produtos que chegavam e colocava as etiquetas.",
+    ),
+    "experience_role": Prompt(
+        "Qual era o seu cargo quando fazia essa tarefa?",
+        "Use o nome do cargo na carteira ou o nome que sua equipe usava.",
+        "Auxiliar de estoque",
+    ),
+    "project_contribution": Prompt(
+        "Qual parte desse projeto foi feita por você?",
+        "Conte uma ação sua e o que ela ajudou a resolver.",
+        "Organizei os lançamentos e fiz uma fórmula que mostrava os itens quase esgotados.",
+    ),
+    "skill_example": Prompt(
+        "Em qual tarefa você usou essa ferramenta ou habilidade?",
+        "Conte uma situação que você já viveu ou uma entrega que você fez.",
+        "Usei para contar os produtos que chegaram e registrar a quantidade.",
+    ),
 }
 INTERNATIONAL_TOPICS = (
     "citizenship_countries",
@@ -59,6 +155,7 @@ class Interview(BaseModel):
     status: Literal["active", "paused", "review", "approved"] = "active"
     queue: list[str]
     follow_up: str = ""
+    local_follow_up: str = ""
     exchanges: list[Exchange] = Field(default_factory=list)
     facts: list[dict] = Field(default_factory=list)
     preferences: dict[str, list[str] | int] = Field(default_factory=dict)
@@ -68,15 +165,29 @@ class Interview(BaseModel):
         return self.queue[0] if self.queue else ""
 
     @property
+    def prompt(self) -> Prompt:
+        if self.local_follow_up:
+            return LOCAL_FOLLOW_UPS[self.local_follow_up]
+        if self.follow_up:
+            return Prompt(self.follow_up, "Responda com o detalhe pedido. Se você não lembra, pode pular.")
+        return QUESTIONS.get(self.topic, Prompt("", ""))
+
+    @property
     def question(self) -> str:
-        return self.follow_up or QUESTIONS.get(self.topic, "")
+        return self.prompt.question
 
     def snapshot(self) -> dict:
+        prompt = self.prompt
         return {
-            **self.model_dump(exclude={"queue", "follow_up"}),
+            **self.model_dump(exclude={"queue", "follow_up", "local_follow_up"}),
             "topic": self.topic,
-            "question": self.question,
+            "question": prompt.question,
+            "hint": prompt.hint,
+            "example": prompt.example,
+            "choices": prompt.choices,
+            "multiple_choices": self.topic == "work_modes",
             "professional_question": self.topic in CAREER_QUESTIONS,
+            "ai_allowed": self.topic in CAREER_QUESTIONS and not self.local_follow_up,
         }
 
 
@@ -171,10 +282,22 @@ def _preference(topic: str, answer: str) -> list[str] | int:
             raise ValueError("Informe só as modalidades que aceita, separadas por vírgulas, ou pule.")
         return [MODES[value] for value in values]
     if topic == "salary":
-        amount = re.fullmatch(r"(?:R\$\s*)?(\d+|\d{1,3}(?:\.\d{3})+)(?:,00)?", answer, re.I)
-        if not amount or not 0 < int(amount[1].replace(".", "")) <= 10000000:
-            raise ValueError("Informe um valor mensal inteiro em reais, como R$ 4.000, ou pule.")
-        return int(amount[1].replace(".", ""))
+        amount = re.fullmatch(
+            r"(?:R\$\s*)?(?:(\d{1,8}|\d{1,3}(?:\.\d{3}){1,2})(?:,00)?"
+            r"|(\d{1,4})(?:[,.](\d{1,3}))?\s+mil)(?:\s+reais)?",
+            answer,
+            re.I,
+        )
+        if not amount:
+            raise ValueError("Informe um valor mensal em reais, como R$ 4.000 ou 4 mil, ou pule.")
+        value = (
+            int(amount[1].replace(".", ""))
+            if amount[1]
+            else int(amount[2]) * 1000 + int((amount[3] or "").ljust(3, "0"))
+        )
+        if not 0 < value <= 10000000:
+            raise ValueError("Informe um salário mensal maior que zero ou pule.")
+        return value
     return split_values(answer, r"[;\n]" if topic == "locations" else r"[,;\n]")
 
 
@@ -197,7 +320,9 @@ def _analyze_answer(state: Interview, answer: str, config: AppConfig) -> tuple[l
         "ou lista vazia para valores ausentes. Se faltar um detalhe relevante, como função, período "
         "ou uso prático, ou se houver contradição, faça uma pergunta curta de seguimento. Peça que "
         "o candidato inclua na resposta a referência ao cargo ou projeto. Nunca peça documento ou "
-        "dado pessoal. Se follow_up_allowed for falso, devolva follow_up vazio. Responda em JSON "
+        "dado pessoal. Pergunte uma coisa de cada vez com palavras simples e mencione uma informação "
+        "da resposta para contextualizar a pergunta sem introduzir novos fatos. Se follow_up_allowed "
+        "for falso, devolva follow_up vazio. Responda em JSON "
         "no formato deste esquema: " + json.dumps(schema, ensure_ascii=False)
         + "\nINPUT:\n" + json.dumps(detail, ensure_ascii=False)
     )
@@ -237,8 +362,6 @@ def _analyze_answer(state: Interview, answer: str, config: AppConfig) -> tuple[l
 def _facts_for_answer(
     state: Interview, answer: str, config: AppConfig, use_ai: bool
 ) -> tuple[list[ImportedFact], str]:
-    if normalized(answer) in EMPTY_ANSWERS:
-        return [], ""
     if use_ai:
         facts, follow_up = _analyze_answer(state, answer, config)
         if facts or follow_up:
@@ -246,38 +369,86 @@ def _facts_for_answer(
     return [ImportedFact(category=state.topic, text=answer, source_excerpt=answer)], ""
 
 
+def _local_follow_up(topic: str, answer: str) -> str:
+    detail = normalized(answer)
+    words = re.findall(r"\b\w+\b", detail)
+    if topic == "experience":
+        if len(words) <= 3:
+            return "experience_task"
+        if not re.search(r"\b(?:cargo|como|sou|era|fui)\b", detail) and len(words) <= 12:
+            return "experience_role"
+    if topic == "project" and len(words) <= 5:
+        return "project_contribution"
+    if topic == "skill" and len(words) <= 4:
+        return "skill_example"
+    return ""
+
+
+def _record_facts(state: Interview, facts: list[ImportedFact]) -> None:
+    known = {entry["id"] for entry in state.facts}
+    for fact in facts:
+        data = fact.model_dump()
+        key = entry_fingerprint(data)
+        if key not in known:
+            known.add(key)
+            state.facts.append(
+                dict(**data, id=key, import_key=key, source="Entrevista", confirmed=False)
+            )
+
+
+def _combine_local_answers(state: Interview, answer: str) -> ImportedFact:
+    previous = state.exchanges[-1].answer
+    combined = f"{previous}\n{answer}" if previous else answer
+    state.facts = [
+        fact for fact in state.facts
+        if (fact["category"], fact["source_excerpt"]) != (state.topic, previous)
+    ]
+    role_answer = state.local_follow_up == "experience_role"
+    return ImportedFact(
+        category=state.topic,
+        text=(previous or answer) if role_answer else combined,
+        title=answer if role_answer else "",
+        source_excerpt=combined,
+    )
+
+
 def record_answer(
     state: Interview, config: AppConfig, answer: str | None, *, use_ai: bool = False
 ) -> None:
     topic, question = state.topic, state.question
     follow_up = ""
-    professional = topic in CAREER_QUESTIONS
-    used_ai = bool(answer and professional and use_ai and normalized(answer) not in EMPTY_ANSWERS)
-    if answer and professional:
-        facts, follow_up = _facts_for_answer(state, answer, config, used_ai)
-        known = {entry["id"] for entry in state.facts}
-        for fact in facts:
-            data = fact.model_dump()
-            key = entry_fingerprint(data)
-            if key not in known:
-                known.add(key)
-                state.facts.append(
-                    dict(**data, id=key, import_key=key, source="Entrevista", confirmed=False)
-                )
+    local_follow_up = ""
+    answered = bool(answer and normalized(answer) not in EMPTY_ANSWERS)
+    used_ai = bool(answered and topic in CAREER_QUESTIONS and use_ai and not state.local_follow_up)
+    if answer and answered and topic in CAREER_QUESTIONS:
+        if state.local_follow_up:
+            facts = [_combine_local_answers(state, answer)]
+        else:
+            facts, follow_up = _facts_for_answer(state, answer, config, used_ai)
+            if not used_ai and not state.follow_up:
+                local_follow_up = _local_follow_up(topic, answer)
+                if local_follow_up:
+                    follow_up = LOCAL_FOLLOW_UPS[local_follow_up].question
+        _record_facts(state, facts)
     elif answer and topic == "international":
         value = normalized(answer)
         if value not in {"sim", "nao"}:
-            raise ValueError("Responda sim, não ou pule a pergunta.")
+            raise ValueError("Escolha sim ou não, ou pule a pergunta.")
         if value == "sim":
             state.queue.extend(INTERNATIONAL_TOPICS)
-    elif answer:
-        state.preferences[PREFERENCE_KEYS.get(topic, topic)] = _preference(topic, answer)
+    elif answer and topic not in CAREER_QUESTIONS:
+        preference = _preference(topic, answer)
+        state.preferences[PREFERENCE_KEYS.get(topic, topic)] = preference
+        if topic == "work_modes" and preference == ["remote"] and "locations" in state.queue:
+            state.queue.remove("locations")
 
     state.exchanges.append(Exchange(topic=topic, question=question, answer=answer, used_ai=used_ai))
     if follow_up and not state.follow_up:
         state.follow_up = follow_up
+        state.local_follow_up = local_follow_up
     else:
         state.follow_up = ""
+        state.local_follow_up = ""
         state.queue.pop(0)
         if not state.queue:
             state.status = "review"
