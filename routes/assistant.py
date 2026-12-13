@@ -11,13 +11,19 @@ from pydantic import ValidationError
 
 import app_state
 from config.ai_destination import credential_scope
-from config.settings import AIConsent, AppConfig, get_data_dir, load_config, merge_search_criteria, save_config
+from config.settings import (
+    AIConsent,
+    AppConfig,
+    get_data_dir,
+    load_config,
+    merge_search_criteria,
+    save_config,
+)
 from core.ai_configuration import public_llm, resolve_draft
 from core.ai_engine import AIProviderError, web_search_available
 from core.assisted_matching import evaluate
 from core.assisted_workflow import (
     STATES,
-    generate_resume,
     get_job,
     list_jobs,
     save_payload,
@@ -270,24 +276,6 @@ def verify(job_id):
         return dict(url_status=job["url_status"], message=job["url_message"])
 
     return _task(run)
-
-
-@assistant_bp.post("/api/assistant/jobs/<int:job_id>/resume")
-def resume(job_id):
-    job, config = _job(job_id), current_config()
-    data = request.get_json(silent=True) or {}
-    if type(data.get("use_ai", False)) is not bool or type(data.get("force", False)) is not bool:
-        abort(400, description="Opções inválidas")
-    return _task(
-        lambda: generate_resume(
-            app_state.db,
-            config,
-            job,
-            get_data_dir(),
-            use_ai=data.get("use_ai", False),
-            force=data.get("force", False),
-        )
-    )
 
 
 @assistant_bp.get("/api/assistant/resumes/<int:version_id>/<format>")

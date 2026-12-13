@@ -15,20 +15,25 @@
     <span class="logo">Auto<span>Apply</span></span>
     <ul class="nav-tabs" role="tablist" aria-label="Áreas do aplicativo">
       <li role="presentation">
+        <a id="tab-conversation" role="tab" data-screen="conversation" data-page="conversation"
+           aria-controls="panel-conversation" aria-selected="true" tabindex="0">Conversa</a>
+      </li>
+      <li role="presentation">
         <a id="tab-profile" role="tab" data-screen="my-profile" data-page="profile"
-           aria-controls="panel-profile" aria-selected="true" tabindex="0">Meu perfil</a>
+           aria-controls="panel-profile" aria-selected="false" tabindex="-1">Meu perfil</a>
       </li>
       <li role="presentation">
         <a id="tab-preferences" role="tab" data-screen="preferences" data-page="preferences"
-           aria-controls="panel-preferences" aria-selected="false" tabindex="-1">Preferências de vagas</a>
+           aria-controls="panel-preferences" aria-selected="false" tabindex="-1">Preferências</a>
       </li>
       <li role="presentation">
         <a id="tab-jobs" role="tab" data-screen="assistant" data-page="jobs"
-           aria-controls="panel-jobs" aria-selected="false" tabindex="-1">Vagas e candidaturas</a>
+           aria-controls="panel-jobs" aria-selected="false" tabindex="-1">Vagas</a>
       </li>
-      <li role="presentation">
+      <li class="nav-settings" role="presentation">
         <a id="tab-settings" role="tab" data-screen="configuration" data-page="settings"
-           aria-controls="panel-settings" aria-selected="false" tabindex="-1">Configurações</a>
+           aria-controls="panel-settings" aria-selected="false" tabindex="-1"
+           aria-label="Configurações" title="Configurações"><span aria-hidden="true">⚙</span></a>
       </li>
     </ul>
     <span class="nav-ai" id="nav-ai-indicator" role="status"></span>

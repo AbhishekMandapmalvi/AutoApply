@@ -44,10 +44,15 @@ document.querySelectorAll('[data-assistant-tab]').forEach(button => {
     const tab = tabs.find(item => item.dataset.page === button.dataset.assistantTab);
     await activateTab(tab);
     if (button.hasAttribute('data-open-contacts')) {
-      const editor = document.getElementById('assistant-profile-editor');
-      editor.open = true;
-      editor.querySelector('details').open = true;
       document.getElementById('contact-first_name').focus();
     } else document.getElementById('assistant-title').focus();
   });
+});
+
+
+
+document.getElementById('screen-assistant').addEventListener('assistant-open-profile-import', async () => {
+  await activateTab(tabs.find(item => item.dataset.page === 'profile'));
+  document.getElementById('assistant-import-block').open = true;
+  document.getElementById('assistant-import').focus();
 });

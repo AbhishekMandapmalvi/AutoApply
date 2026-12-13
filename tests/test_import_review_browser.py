@@ -49,7 +49,7 @@ def application(tmp_path, monkeypatch):
 
 def open_import(page, url):
     page.goto(url)
-    page.locator("#assistant-profile-editor > summary").click()
+    page.locator('[data-screen="my-profile"]').click()
     expect(page.locator("#contact-first_name")).to_be_visible()
     page.get_by_text("Importar ou recuperar informações", exact=True).click()
 
@@ -81,12 +81,13 @@ def test_review_cancel_edit_delete_confirm_and_actual_fields(application):
         expect(page.locator('#assistant-facts input[id$="-confirmed"]:checked')).to_have_count(1)
         expect(page.locator("#fact-0-title")).to_have_value("Desenvolvimento revisado")
         expect(page.locator("#contact-location-reference")).to_be_checked()
-        page.locator("#assistant-save").click()
+
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         profile = load_config().profile
         assert profile.email == "reviewed@example.invalid" and profile.generation_constraints
         assert len(profile.career_entries[0].activities) == 2
         page.reload()
+        page.locator('[data-screen="my-profile"]').click()
         expect(page.locator("#contact-email")).to_have_value("reviewed@example.invalid")
         expect(page.locator("#assistant-facts .assistant-fact")).to_have_count(16)
         assert not errors
@@ -164,7 +165,7 @@ def test_client_activity_crud_and_explicit_reimport_preserve_existing_history(
             "Entregas e sprints revisadas"
         )
         page.locator("#assistant-import-confirm-apply").click()
-        page.locator("#assistant-save").click()
+
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         saved = load_config().profile.career_entries[0]
         assert saved.id == "preserve-history-id" and saved.confirmed
@@ -177,7 +178,7 @@ def test_client_activity_crud_and_explicit_reimport_preserve_existing_history(
         )
         assert saved.activities[1].text == "Entregas e sprints revisadas"
         page.reload()
-        page.locator("#assistant-profile-editor > summary").click()
+        page.locator('[data-screen="my-profile"]').click()
         first = page.locator("#assistant-facts .assistant-fact").first
         expect(first.locator("summary").first).to_contain_text("Grupo Horizonte")
         first.locator("summary").first.click()
@@ -197,7 +198,7 @@ def test_client_activity_crud_and_explicit_reimport_preserve_existing_history(
             "Python, FastAPI"
         )
         page.locator("#fact-0-confirmed").check()
-        page.locator("#assistant-save").click()
+
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         saved = load_config().profile.career_entries[0]
         assert saved.activities[3].technologies == ["Python", "FastAPI"]
@@ -206,11 +207,11 @@ def test_client_activity_crud_and_explicit_reimport_preserve_existing_history(
             and "aproximadamente" in saved.activities[3].start_date
         )
         first.locator('[data-remove-activity="0:3"]').click()
-        page.locator("#assistant-save").click()
+
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         assert len(load_config().profile.career_entries[0].activities) == 3
         page.reload()
-        page.locator("#assistant-profile-editor > summary").click()
+        page.locator('[data-screen="my-profile"]').click()
         page.get_by_text("Importar ou recuperar informações", exact=True).click()
         page.locator("#assistant-import").set_input_files(fixture)
         expect(page.locator("#assistant-import-summary")).to_contain_text("2 duplicatas")
@@ -258,7 +259,11 @@ def test_interview_resume_edit_review_and_approve_in_browser(application):
         expect(page.locator("#interview-question")).to_contain_text("período")
         page.locator("#interview-skip").click()
         expect(page.locator("#interview-question")).to_contain_text("projeto")
-        expect(page.locator("#interview-history li")).to_have_count(5)
+        expect(page.locator("#interview-history li")).to_have_count(3)
+        expect(page.locator("#interview-older")).to_be_hidden()
+        page.locator("#interview-archive summary").click()
+        expect(page.locator("#interview-older li")).to_have_count(2)
+        expect(page.locator("#interview-older li").first).to_contain_text("Desenvolvimento")
         page.locator("#interview-review").click()
         expect(page.locator("#assistant-import-review")).to_be_visible()
         page.locator('[data-review-preference=job_titles] [data-review-value]').fill("Analista de Suporte")

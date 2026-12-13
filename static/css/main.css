@@ -326,18 +326,23 @@ dialog::backdrop { background: #0009; }
   #pasted-job[data-step="resume"] #pasted-cv { grid-row: 1; }
 }
 
+#navbar .nav-tabs { flex: 1; align-items: center; }
+.nav-settings { margin-inline-start: auto; }
+.nav-tabs a { white-space: nowrap; }
+.nav-settings a { min-width: 2rem; text-align: center; font-size: 1.125rem; }
+.assistant-save-line { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+#assistant-save-status[data-error] { color: var(--danger); }
+#assistant-profile-preferences { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; }
+#assistant-profile-preferences dd { margin: 0; overflow-wrap: anywhere; }
+.fact-summary-note { font-size: .875rem; font-weight: 400; color: var(--text-dim); }
+#assistant-preferences-advanced, #assistant-international-preferences { margin-block-start: 1rem; }
+
 @media (max-width: 760px) {
-  .nav-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .nav-tabs a { height: 100%; overflow-wrap: anywhere; }
+  #navbar .nav-tabs { flex-basis: 100%; gap: 0; }
+  .nav-tabs a { font-size: clamp(.75rem, 2.85vw, .875rem); }
+  .nav-settings { margin-inline-start: 0; }
 }
 
 @media (max-width: 500px) {
   .vacancy-nav [data-job-view="history"] { margin-inline-start: 0; }
-}
-
-@media (max-width: 360px) {
-  .nav-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

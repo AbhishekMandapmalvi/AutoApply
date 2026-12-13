@@ -1,5 +1,6 @@
 """Actual Chromium/Flask smoke test with private temporary data and fake AI/ATS."""
 
+import json
 import threading
 from unittest.mock import Mock
 
@@ -66,6 +67,21 @@ def test_guided_workflow_in_chromium(tmp_path, monkeypatch):
             url_status="verified", url_message="Fixture de teste", availability="listed"
         ),
     )
+    monkeypatch.setattr(
+        "core.pasted_assessment.invoke_llm",
+        Mock(return_value=json.dumps({
+            "language": "en",
+            "requirements": [{"text": "Python Flask SQLite", "priority": "required", "evidence": []}],
+        })),
+    )
+
+    def draft_response(*_args, **_kwargs):
+        entry = load_config().profile.career_entries[0]
+        return json.dumps({"claims": [
+            {"fact_id": entry.id, "text": entry.text, "excerpt": entry.text},
+        ]})
+
+    monkeypatch.setattr("core.pasted_resume.invoke_llm", draft_response)
     server = make_server("127.0.0.1", 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -76,9 +92,9 @@ def test_guided_workflow_in_chromium(tmp_path, monkeypatch):
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(f"http://127.0.0.1:{server.server_port}")
-            page.locator("#assistant-profile-editor > summary").click()
+            page.locator('[data-screen="my-profile"]').click()
             expect(page.locator("#contact-first_name")).to_be_visible()
-            assert page.locator("#navbar a[role=tab]").count() == 4
+            assert page.locator("#navbar a[role=tab]").count() == 5
             page.locator('[data-screen="configuration"]').click()
             page.locator("#ai-provider").select_option("openai")
             page.locator("#ai-model").fill("gpt-6.1-sol")
@@ -87,9 +103,9 @@ def test_guided_workflow_in_chromium(tmp_path, monkeypatch):
             expect(page.locator("#assistant-test-status")).to_contain_text(
                 "O provedor gerou", timeout=10000
             )
-            assert load_config().llm.provider == ""  # Test drafts don't require or save a profile.
+
             assert post.call_args.kwargs["json"]["model"] == "gpt-6.1-sol"
-            page.locator("#assistant-save").click()
+
             expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
             assert "fixture-only-secret" not in (tmp_path / "config.json").read_text()
             page.locator('[data-screen="my-profile"]').click()
@@ -112,6 +128,8 @@ def test_guided_workflow_in_chromium(tmp_path, monkeypatch):
             expect(page.locator("#assistant-facts textarea")).to_contain_text(
                 "Desenvolvi API Python"
             )
+            expect(page.locator("[data-fact-summary]").first).to_contain_text("Desenvolvi API Python")
+            expect(page.locator("[data-fact-summary]").first).to_contain_text("Sem datas")
             page.locator("#assistant-confirm-all").click()
             page.locator('[data-screen="preferences"]').click()
             page.locator('#assistant-work-modes input[value="remote"]').check()
@@ -126,7 +144,7 @@ def test_guided_workflow_in_chromium(tmp_path, monkeypatch):
             page.locator("#assistant-add-disclosure").click()
             rule = 'Não divulgar o nome "Cliente Exemplo" no currículo.'
             page.locator("[data-profile-rule]").fill(rule)
-            page.locator("#assistant-save").click()
+
             expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
             profile = load_config().profile
             assert profile.career_entries[0].confirmed
@@ -134,20 +152,27 @@ def test_guided_workflow_in_chromium(tmp_path, monkeypatch):
             page.locator('[data-screen="assistant"]').click()
             page.locator("#assistant-search").click()
             expect(page.locator(".assistant-job")).to_have_count(1, timeout=15000)
-            page.locator("[data-generate]").click()
-            expect(page.locator("[data-preview]")).to_have_count(1, timeout=15000)
-            page.locator("[data-preview]").click()
-            expect(page.locator("#assistant-preview")).to_be_visible()
-            page.locator("#assistant-close-preview").click()
+            expect(page.locator("[data-generate]")).to_have_count(0)
+            page.locator('[data-screen="configuration"]').click()
+            page.locator('[data-ai-consent="assessment"]').check()
+            page.locator('[data-ai-consent="resume"]').check()
+            expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
+            page.locator('[data-screen="assistant"]').click()
+            page.locator('[data-job-view="results"]').click()
+            page.locator("[data-analyze-found]").click()
+            expect(page.locator("#pasted-url")).to_have_value(fixture_job["original_url"])
+            page.locator("#pasted-compare").click()
+            expect(page.locator("#pasted-gaps")).to_contain_text("Sem evidência")
+            page.locator("#pasted-prepare").click()
+            expect(page.locator("#pasted-approve")).to_be_enabled()
+            page.locator("#pasted-approve").click()
+            expect(page.locator("#pasted-downloads")).to_be_visible()
             with page.expect_download() as info:
-                page.locator('[data-download][data-format="pdf"]').click()
+                page.locator('[data-pasted-download="pdf"]').click()
             assert info.value.suggested_filename.endswith(".pdf")
-            # Inspect the specific opportunity link without submitting an application.
-            assert (
-                page.get_by_role("link", name="Abrir vaga", exact=True)
-                .get_attribute("href")
-                .endswith("/123")
-            )
+            assert page.locator("#pasted-open").get_attribute("href").endswith("/123")
+            page.locator('[data-job-view="history"]').click()
+            expect(page.locator("[data-job-status]")).to_have_value("resume_prepared")
             page.locator('[data-screen="configuration"]').click()
             expect(page.locator('[data-screen="configuration"]')).to_have_attribute(
                 "aria-selected", "true"

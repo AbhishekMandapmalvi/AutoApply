@@ -63,8 +63,10 @@ function renderDraft(state) {
   </section>`).join('');
 }
 
-export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiAvailable, aiAllowed, contactsReady}) {
+export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, statusLabels, onStatusChanged, aiAvailable, aiAllowed, contactsReady}) {
   let state;
+  let sourceJob;
+  let savedJobs = [];
   let step = 'compare';
   let editing = true;
   let busy = false;
@@ -104,6 +106,8 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
     get('analysis-permission').hidden = !aiAvailable() || aiAllowed('assessment');
     get('resume-permission').hidden = aiAvailable() && aiAllowed('resume');
     get('contact-setup').hidden = contactsReady();
+    get('status-panel').hidden = !state || !matchesEditor() || editing && !state.stale;
+    get('versions-panel').hidden = !state?.versions?.length || !matchesEditor();
     updateDownloads();
     onState({ hasAnalysis: current, hasDraft: draft });
   }
@@ -130,17 +134,27 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
       renderRequirements(state.assessment);
       renderDraft(state);
     }
+    if (state) {
+      get('status').replaceChildren(...Object.entries(statusLabels).map(([key, label]) => new Option(label, key)));
+      get('status').value = state.job.status;
+    }
+    get('versions').innerHTML = (state?.versions ?? []).map((version, index) => {
+      const downloads = ['pdf', 'docx'].map(format => `<button class="btn btn-ghost" type="button"
+        data-version-token="${esc(version.token)}" data-version-format="${format}">${format.toUpperCase()}</button>`).join('');
+      return `<li>Versão ${state.versions.length - index} · ${esc(new Date(version.created_at).toLocaleDateString('pt-BR'))}
+        ${version.available ? downloads : '<small>Atualize o currículo para aplicar as restrições de divulgação atuais.</small>'}</li>`;
+    }).join('');
     syncStep();
   }
 
   async function refresh() {
-    const history = get('history');
     const result = await apiFetch(endpoint);
-    const empty = new Option('Selecione uma vaga', '');
-    history.replaceChildren(empty, ...result.jobs.map(job =>
-      new Option([job.title, job.company].filter(Boolean).join(' · '), job.id)));
-    history.value = state?.job.id || '';
-    get('job-history').hidden = !result.jobs.length;
+    savedJobs = result.jobs;
+    const standalone = savedJobs.filter(job => !job.application_id);
+    get('history').innerHTML = standalone.map(job => `<li><button class="btn btn-ghost" type="button"
+      data-pasted-open="${job.id}">${esc([job.title, job.company].filter(Boolean).join(' · '))}</button>
+      <span>${esc(statusLabels[job.status] || job.status)}</span></li>`).join('');
+    get('job-history').hidden = !standalone.length;
     syncStep();
   }
 
@@ -151,23 +165,26 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
   function clearAnalysis() {
     state = undefined;
     editing = true;
-    get('history').value = '';
     get('claims').replaceChildren();
     render();
   }
 
   async function show(jobId) {
     state = await apiFetch(endpoint + '/' + jobId);
+    sourceJob = state.job.application_id ? { id: state.job.application_id, url: state.job.url } : undefined;
     fill(state.job);
     editing = !state.assessment;
-    get('history').value = state.job.id;
     render();
   }
 
   function openDiscoveredJob(job) {
     if (busy || !job) return;
+    const existing = savedJobs.find(saved => saved.application_id === job.id);
+    if (existing) return openSavedJob(existing.id);
     clearAnalysis();
-    fill({ ...job, url: job.web_original_url || job.original_url || job.apply_url });
+    const url = job.web_original_url || job.original_url || job.apply_url;
+    sourceJob = { id: job.id, url };
+    fill({ ...job, url });
     onNavigate('compare');
     const missing = job.description_status === 'missing';
     message(missing ? 'Abra a vaga e cole a descrição completa para analisar.' : 'Confira a descrição e clique em Analisar vaga.');
@@ -195,7 +212,9 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
     buttons.forEach(button => { button.disabled = true; });
     get('job-form').inert = true;
     get('result').inert = true;
-    get('history').disabled = true;
+    get('history').inert = true;
+    get('versions-panel').inert = true;
+    get('status').disabled = true;
     try {
       await operation();
     } catch (error) {
@@ -205,7 +224,9 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
       buttons.forEach(button => { button.disabled = false; });
       get('job-form').inert = false;
       get('result').inert = false;
-      get('history').disabled = false;
+      get('history').inert = false;
+      get('versions-panel').inert = false;
+      get('status').disabled = false;
       onBusy(false);
       updateDownloads();
     }
@@ -219,6 +240,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
     focusEditor('description');
   };
   get('new').onclick = () => {
+    sourceJob = undefined;
     clearAnalysis();
     fill({});
     onNavigate('compare', { focus: false });
@@ -245,6 +267,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
     if (!input.reportValidity()) return;
     return run('Buscando a descrição na fonte da vaga…', async () => {
       const result = await wait(await apiFetch(endpoint + '/from-link', json({ url: input.value })));
+      if (sourceJob?.url !== result.url) sourceJob = undefined;
       clearAnalysis();
       fill(result);
       message('Descrição carregada. Confira o texto antes de analisar.');
@@ -254,6 +277,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
   get('job-form').onsubmit = event => {
     event.preventDefault();
     const payload = readFields();
+    if (sourceJob && sourceJob.url === payload.url) payload.application_id = sourceJob.id;
     return run('Analisando a descrição e comparando os fatos confirmados…', async () => {
       await save();
       if (!aiAvailable() || !aiAllowed('assessment')) {
@@ -266,18 +290,34 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
       message('Análise concluída. Confira os requisitos e as lacunas.');
     });
   };
-  get('history').onchange = event => {
-    const id = event.target.value;
-    if (!id) return;
+  function openSavedJob(id) {
     return run('Abrindo vaga…', async () => {
       await save();
       await show(id);
       onNavigate(hasDraft() ? 'resume' : 'compare');
       announce('');
-      message(state.stale ? 'O perfil mudou. Analise a descrição com os fatos atuais.' : '');
+      message(state.stale ? 'A análise precisa ser atualizada. Confira a descrição e analise a vaga.' : '');
     }, { inHistory: true });
+  }
+  get('history').onclick = event => {
+    const button = event.target.closest('[data-pasted-open]');
+    if (button) openSavedJob(button.dataset.pastedOpen);
   };
-  get('prepare').onclick = () => {
+  get('status').onchange = event => {
+    const status = event.target.value;
+    const previous = state.job.status;
+    return run('Atualizando candidatura…', async () => {
+      try {
+        const response = await apiFetch(endpoint + '/' + state.job.id, { ...json({ status }), method: 'PATCH' });
+        state.job.status = response.status;
+        await Promise.all([refresh(), onStatusChanged()]);
+        message('Estado da candidatura atualizado.');
+      } finally {
+        get('status').value = state.job.status || previous;
+      }
+    });
+  };
+  function prepareDraft(force = false) {
     if (!analyzed()) return;
     if (!contactsReady()) {
       message('Preencha seu nome e e-mail para preparar o currículo.');
@@ -289,12 +329,14 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
       if (!aiAvailable() || !aiAllowed('resume')) {
         throw new Error('Configure a IA e autorize a redação de currículos em Configurações.');
       }
-      const result = await wait(await apiFetch(endpoint + '/' + state.job.id + '/draft', json({})));
+      const result = await wait(await apiFetch(endpoint + '/' + state.job.id + '/draft', json({ force })));
       await show(result.job_id);
       onNavigate('resume');
       message('Rascunho pronto. Revise os trechos de origem e escolha os itens para exportar.');
     });
-  };
+  }
+  get('prepare').onclick = () => prepareDraft();
+  get('regenerate').onclick = () => prepareDraft(true);
   get('claims').onchange = updateDownloads;
   get('approve').onclick = () => {
     if (!hasDraft()) return;
@@ -303,15 +345,14 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
       await save();
       const result = await wait(await apiFetch(endpoint + '/' + state.job.id + '/approve', json({ claims })));
       await show(result.job_id);
+      await Promise.all([refresh(), onStatusChanged()]);
       message('Currículo aprovado. Os arquivos estão prontos para baixar.');
     });
   };
-  get('downloads').onclick = event => {
-    const format = event.target.dataset.pastedDownload;
-    if (!format || !hasDraft() || get('downloads').hidden) return;
+  function download(path, format) {
     return run('Preparando download…', async () => {
       await save();
-      const response = await apiFetch(endpoint + '/' + state.job.id + '/download/' + format);
+      const response = await apiFetch(endpoint + '/' + state.job.id + path);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
@@ -320,6 +361,16 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, aiA
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       message('Download enviado ao navegador.');
     });
+  }
+  get('downloads').onclick = event => {
+    const format = event.target.dataset.pastedDownload;
+    if (format && hasDraft() && !get('downloads').hidden) return download('/download/' + format, format);
+  };
+  get('versions').onclick = event => {
+    const button = event.target.closest('[data-version-token]');
+    if (!button || !state) return;
+    const { versionToken, versionFormat } = button.dataset;
+    return download('/versions/' + encodeURIComponent(versionToken) + '/' + versionFormat, versionFormat);
   };
 
   return { refresh, openDiscoveredJob, setStep, syncStep };

@@ -18,6 +18,9 @@
       <button class="btn btn-ghost" type="button" data-assistant-tab="settings" id="pasted-settings" hidden>Abrir configurações da IA</button>
     </div>
   </form>
+  <div id="pasted-status-panel" hidden>
+    <label>Estado da candidatura<select id="pasted-status"></select></label>
+  </div>
   <section id="pasted-result" aria-labelledby="pasted-result-heading" hidden>
     <h3 id="pasted-result-heading"></h3>
     <div class="assistant-toolbar">
@@ -55,6 +58,7 @@
           <div class="pasted-draft-paper"><header id="pasted-draft-header"></header><div id="pasted-claims"></div></div>
           <div class="assistant-toolbar">
             <button type="button" class="btn btn-success" id="pasted-approve">Aprovar itens selecionados</button>
+            <button type="button" class="btn btn-ghost" id="pasted-regenerate">Preparar outro rascunho</button>
             <div id="pasted-downloads" class="assistant-toolbar" hidden>
               <button type="button" class="btn btn-ghost" data-pasted-download="pdf">Baixar PDF</button>
               <button type="button" class="btn btn-ghost" data-pasted-download="docx">Baixar DOCX</button>
@@ -64,4 +68,8 @@
       </section>
     </div>
   </section>
+  <details id="pasted-versions-panel" hidden>
+    <summary>Currículos aprovados anteriormente</summary>
+    <ul id="pasted-versions"></ul>
+  </details>
 </section>

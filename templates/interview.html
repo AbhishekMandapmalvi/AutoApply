@@ -5,7 +5,6 @@
     <button type="button" class="btn btn-primary" id="interview-start">Começar entrevista</button>
     <button type="button" class="btn btn-ghost" id="interview-import">Importar currículo antigo</button>
   </div>
-  <ol class="interview-history" id="interview-history" aria-label="Histórico da conversa" hidden></ol>
   <section id="interview-current" aria-labelledby="interview-question" hidden>
     <h3 id="interview-question" tabindex="-1" aria-live="polite"></h3>
     <p id="interview-hint"></p>
@@ -28,6 +27,14 @@
       </div>
     </form>
   </section>
+  <section id="interview-recent" aria-labelledby="interview-recent-title" hidden>
+    <h3 id="interview-recent-title">Últimas respostas</h3>
+    <ol class="interview-history" id="interview-history"></ol>
+  </section>
+  <details id="interview-archive" hidden>
+    <summary>Histórico anterior (<span id="interview-archive-count">0</span>)</summary>
+    <ol class="interview-history" id="interview-older"></ol>
+  </details>
   <div class="assistant-toolbar">
     <button type="button" class="btn btn-ghost" id="interview-resume" hidden>Retomar entrevista</button>
     <button type="button" class="btn btn-primary" id="interview-review" hidden>Revisar resumo</button>

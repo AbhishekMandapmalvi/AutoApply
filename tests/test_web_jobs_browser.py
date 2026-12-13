@@ -119,7 +119,7 @@ def test_web_search_to_history_and_paste_in_chromium(config, monkeypatch, tmp_pa
             expect(page.locator("#pasted-description")).to_have_value("")
             expect(page.locator("#pasted-description")).to_be_focused()
             page.locator('[data-job-view="results"]').click()
-            cards.first.get_by_role("button", name="Analisar vaga e preparar currículo").click()
+            cards.first.get_by_role("button", name="Abrir vaga e currículo").click()
             expect(page.locator("#pasted-description")).to_have_value(DESCRIPTION)
             expect(page.locator("#pasted-settings")).to_be_visible()
             page.locator('[data-job-view="history"]').click()

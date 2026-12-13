@@ -9,7 +9,6 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   let choiceTopic;
   const output = get('interview-status');
   const answer = get('interview-answer');
-  const history = get('interview-history');
   const form = get('interview-form');
   const question = get('interview-question');
   const view = id => get(`interview-${id}`);
@@ -17,6 +16,7 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
 
   function renderPrompt() {
     question.textContent = state?.question ?? '';
+    answer.inputMode = state?.topic === 'contact_email' ? 'email' : 'text';
     view('hint').textContent = state?.hint ?? '';
     view('hint').hidden = !state?.hint;
     view('example').hidden = !state?.example;
@@ -74,19 +74,7 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     view('review').textContent = reviewed ? 'Rever resumo' : 'Revisar resumo';
     view('approve').hidden = status !== 'review' || !state?.prepared;
     renderPrompt();
-    history.replaceChildren();
-    const exchanges = state?.exchanges ?? [];
-    for (const exchange of exchanges) {
-      const item = document.createElement('li');
-      const prompt = document.createElement('strong');
-      const reply = document.createElement('p');
-      prompt.textContent = exchange.question;
-      reply.textContent = exchange.answer ?? 'Pergunta pulada.';
-      item.append(prompt, reply);
-      history.append(item);
-    }
-    history.hidden = !exchanges.length;
-    if (exchanges.length) history.scrollTop = history.scrollHeight;
+    renderHistory(state?.exchanges ?? []);
     if (reviewed) output.textContent = 'Perfil aprovado para a busca.';
     else if (status === 'paused') output.textContent = state.draft.trim()
       ? 'Entrevista pausada. Sua resposta em rascunho foi salva.'
@@ -95,6 +83,27 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
       ? 'Revisão salva. Aprove o perfil para liberar a busca.'
       : 'Seu resumo está pronto para revisão.';
     else output.textContent = '';
+  }
+
+  function renderHistory(exchanges) {
+    function exchangeItem(exchange) {
+      const item = document.createElement('li');
+      const prompt = document.createElement('strong');
+      const reply = document.createElement('p');
+      prompt.textContent = exchange.question;
+      reply.textContent = exchange.answer ?? 'Pergunta pulada.';
+      item.append(prompt, reply);
+      return item;
+    }
+
+    const recent = exchanges.slice(-3);
+    const older = exchanges.slice(0, -3);
+    const recentList = view('history');
+    recentList.replaceChildren(...recent.map(exchangeItem));
+    view('recent').hidden = !recent.length;
+    view('older').replaceChildren(...older.map(exchangeItem));
+    view('archive').hidden = !older.length;
+    view('archive-count').textContent = older.length;
   }
 
   async function update(action, extra = {}) {

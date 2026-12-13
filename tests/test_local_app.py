@@ -27,9 +27,10 @@ def test_server_exposes_only_assisted_workflow():
         "/api/health",
         "/api/assistant/import",
         "/api/assistant/search",
-        "/api/assistant/jobs/<int:job_id>/resume",
+        "/api/assistant/pasted-jobs/<int:job_id>/draft",
         "/api/ai/validate",
     } <= rules
+    assert "/api/assistant/jobs/<int:job_id>/resume" not in rules
     assert not any(
         rule.startswith(("/api/bot/", "/api/login/", "/api/analytics/", "/api/shutdown", "/socket.io"))
         for rule in rules

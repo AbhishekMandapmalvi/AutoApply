@@ -30,7 +30,16 @@ CREATE TABLE IF NOT EXISTS pasted_jobs (
     draft TEXT,
     updated_at TEXT NOT NULL,
     export_token TEXT,
-    selected_claims TEXT
+    selected_claims TEXT,
+    application_id INTEGER REFERENCES applications(id),
+    status TEXT NOT NULL DEFAULT 'saved'
+);
+CREATE TABLE IF NOT EXISTS pasted_resume_exports (
+    job_id INTEGER NOT NULL REFERENCES pasted_jobs(id),
+    token TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    disclosure_revision TEXT,
+    PRIMARY KEY (job_id, token)
 );
 CREATE TABLE IF NOT EXISTS assisted_resumes (
     version_id INTEGER PRIMARY KEY REFERENCES resume_versions(id),
@@ -207,6 +216,17 @@ class Database:
         }
         if "description_path" not in columns:
             conn.execute("ALTER TABLE applications ADD COLUMN description_path TEXT")
+
+        pasted_columns = {row[1] for row in conn.execute("PRAGMA table_info(pasted_jobs)")}
+        if "application_id" not in pasted_columns:
+            conn.execute("ALTER TABLE pasted_jobs ADD COLUMN application_id INTEGER REFERENCES applications(id)")
+        if "status" not in pasted_columns:
+            conn.execute("ALTER TABLE pasted_jobs ADD COLUMN status TEXT NOT NULL DEFAULT 'saved'")
+            conn.execute("UPDATE pasted_jobs SET status='resume_prepared' WHERE export_token IS NOT NULL")
+        conn.execute(
+            """INSERT OR IGNORE INTO pasted_resume_exports (job_id, token, created_at)
+               SELECT id, export_token, updated_at FROM pasted_jobs WHERE export_token IS NOT NULL"""
+        )
 
         # M1: Add reuse columns to resume_versions for existing DBs
         rv_columns = {

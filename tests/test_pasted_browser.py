@@ -149,14 +149,23 @@ def test_pasted_vacancy_full_workflow_in_chromium(application):
         page.reload()
         page.locator('[data-screen="assistant"]').click()
         page.locator('[data-job-view="history"]').click()
-        page.locator("#pasted-history").select_option(str(job_id))
+        expect(page.locator("#pasted-history")).to_contain_text("Currículo pronto")
+        page.locator(f"[data-pasted-open='{job_id}']").click()
         expect(page.locator("#pasted-downloads")).to_be_visible()
         expect(page.get_by_role("checkbox", name="Incluir item 2")).not_to_be_checked()
         assert assessment.call_count == drafting.call_count == 1
         for provider in (assessment, drafting):
             assert "lia@example.invalid" not in provider.call_args.args[0]
             assert "Domínio de SAP" not in provider.call_args.args[0]
-        assert api.get(path, headers=auth).json["selected_claims"] == [0]
+        approved = api.get(path, headers=auth).json
+        assert approved["selected_claims"] == [0]
+        old_version = approved["versions"][0]["token"]
+        page.locator("#pasted-regenerate").click()
+        expect(page.locator("#pasted-draft-message")).to_contain_text("Rascunho pronto")
+        expect(page.locator("#pasted-downloads")).to_be_hidden()
+        assert drafting.call_count == 2
+        assert api.get(f"{path}/versions/{old_version}/pdf", headers=auth).status_code == 200
+        assert api.get(path, headers=auth).json["job"]["status"] == "resume_prepared"
         assert not errors
         browser.close()
 

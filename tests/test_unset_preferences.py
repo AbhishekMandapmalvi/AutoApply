@@ -68,7 +68,7 @@ def test_skipped_preferences_survive_saving_an_unrelated_field_in_chromium(appli
         expect(page.locator("#assistant-location-summary")).to_contain_text("Remoto: a confirmar")
 
         page.locator("#pref-job_titles-new").fill("Analista")
-        page.locator("#assistant-save").click()
+
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         config = load_config()
         assert config.search_criteria.work_modes == []
@@ -76,14 +76,14 @@ def test_skipped_preferences_survive_saving_an_unrelated_field_in_chromium(appli
         assert config.search_criteria.mobility.remote_enabled
 
         page.locator('#assistant-work-modes input[value="hybrid"]').check()
-        page.locator("#assistant-save").click()
+
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         config = load_config()
         assert config.search_criteria.work_modes == ["hybrid"]
         assert not config.search_criteria.mobility.remote_enabled
 
         page.locator('#assistant-work-modes input[value="hybrid"]').uncheck()
-        page.locator("#assistant-save").click()
+
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         page.reload()
         page.locator('[data-screen="preferences"]').click()
@@ -108,10 +108,67 @@ def test_explicit_legacy_remote_exclusion_survives_unrelated_save_in_chromium(ap
         expect(page.locator("#assistant-work-modes input:checked")).to_have_count(0)
         expect(page.locator("#assistant-location-summary")).to_contain_text("Remoto: não aceito")
         page.locator("#pref-job_titles-new").fill("Desenvolvedor")
-        page.locator("#assistant-save").click()
+
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
 
         updated = load_config()
         assert updated.search_criteria.work_modes == []
         assert not updated.search_criteria.mobility.remote_enabled
+        browser.close()
+
+
+
+def test_autosave_reports_failure_and_retry_writes_latest_input(application):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 320, "height": 740})
+
+        def fail_once(route):
+            if route.request.method == "PUT":
+                route.fulfill(status=500, content_type="application/json",
+                              body='{"error":"Disco de teste indisponível"}')
+            else:
+                route.continue_()
+
+        page.route("**/api/assistant/config", fail_once)
+        page.goto(application)
+        page.locator('[data-screen="my-profile"]').click()
+        expect(page.locator("#contact-first_name")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.locator("#assistant-save").count() == 0
+
+        page.locator("#contact-first_name").fill("Júlia")
+        expect(page.locator("#assistant-save-status")).to_contain_text("Disco de teste indisponível")
+        expect(page.locator("#assistant-retry-save")).to_be_visible()
+        assert load_config() is None
+
+        page.unroute("**/api/assistant/config", fail_once)
+        page.locator("#assistant-retry-save").click()
+        expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
+        assert load_config().profile.first_name == "Júlia"
+        browser.close()
+
+
+
+def test_autosave_keeps_edits_made_during_an_inflight_write(application):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        blocked = []
+
+        def pause_first_write(route):
+            if route.request.method == "PUT" and not blocked:
+                blocked.append(route)
+            else:
+                route.continue_()
+
+        page.route("**/api/assistant/config", pause_first_write)
+        page.goto(application)
+        page.locator('[data-screen="my-profile"]').click()
+        page.locator("#contact-first_name").fill("Júlia")
+        expect(page.locator("#assistant-save-status")).to_contain_text("Salvando")
+        page.locator("#contact-last_name").fill("Silva")
+        blocked[0].continue_()
+        expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
+        assert load_config().profile.full_name == "Júlia Silva"
         browser.close()

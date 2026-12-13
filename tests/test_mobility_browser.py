@@ -91,6 +91,8 @@ def test_mobility_configuration_persistence_badges_filtering_and_sorting(applica
         expect(page.locator("#assistant-mobility")).to_be_visible()
         expect(page.locator("#assistant-cities")).to_contain_text("Guarapuava")
         expect(page.locator("[data-destination-country]")).to_have_count(0)
+        page.locator("#assistant-preferences-advanced > summary").click()
+        page.locator("#assistant-international-preferences > summary").click()
         page.locator("#mobility-international_relocation").select_option("true")
         page.locator("#mobility-domestic_relocation").select_option("")
         for d in DESTINATIONS:
@@ -115,7 +117,7 @@ def test_mobility_configuration_persistence_badges_filtering_and_sorting(applica
         expect(page.locator("#assistant-location-summary")).to_contain_text("qualquer cidade")
         expect(page.locator("#assistant-location-summary")).not_to_contain_text("França")
         page.locator("#pref-job_titles-new").fill("Engenheira de software")
-        page.locator("#assistant-save").click()
+
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         cfg = load_config()
         assert len(cfg.search_criteria.mobility.destinations) == 21
@@ -151,7 +153,7 @@ def test_mobility_configuration_persistence_badges_filtering_and_sorting(applica
         )
         page.locator('[data-screen="preferences"]').click()
         page.locator('[data-destination-priority="20"]').select_option("S")
-        page.locator("#assistant-save").click()
+
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         page.locator('[data-screen="assistant"]').click()
         assert (
