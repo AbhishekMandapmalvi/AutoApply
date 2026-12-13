@@ -14,20 +14,26 @@ python -m venv .venv
 .venv\Scripts\python.exe run.py
 ```
 
-Abra no navegador o endereço local que aparece no terminal, normalmente **http://127.0.0.1:5000**. Encerre com **Ctrl+C**.
+Abra o endereço exibido no terminal, normalmente <http://127.0.0.1:5000>. Use **Ctrl+C** para encerrar.
 
-O perfil, o histórico e os currículos ficam em `%USERPROFILE%\.autoapply`. Para fazer um teste com dados separados, execute `set "AUTOAPPLY_DATA_DIR=%CD%\.validation\teste"` antes de iniciar.
+O perfil, o histórico e os currículos ficam em `%USERPROFILE%\.autoapply`. Para testar com dados separados, execute `set "AUTOAPPLY_DATA_DIR=%CD%\.validation\teste"` antes de iniciar.
 
 ## Como usar
 
-1. Em **Meu perfil**, comece a entrevista ou importe um currículo em PDF, DOCX, TXT ou Markdown. Responda uma pergunta por vez, pause quando quiser e retome do rascunho preservado. Confira os fatos e aprove o perfil para liberar a busca.
-2. Em **Preferências de vagas**, ajuste cargos, localidades e modalidades. Para trabalhar em outros países, informe separadamente cidadanias, países de passaportes válidos, autorizações e necessidade de patrocínio.
-3. Em **Vagas e candidaturas**, busque na web ou nas empresas cadastradas. **Resultados** mostra a última busca. **Histórico** reúne vagas salvas, candidaturas e análises anteriores. Você também pode começar por **Colar vaga** ou preencher a descrição com um link do Greenhouse ou do Lever.
-4. Confira a descrição e os requisitos da vaga. Quando a descrição completa estiver indisponível, abra a fonte e cole o texto. Prepare o rascunho, revise o currículo ao lado da vaga e aprove os itens para baixar em PDF ou DOCX. A candidatura é feita no site da empresa.
+1. Abra **Conversa** para responder à entrevista. Você pode pausar e retomar. Em **Meu perfil**, importe um PDF, DOCX, TXT ou Markdown, confira os contatos e fatos e confirme o que quiser usar no currículo. Ao revisar a entrevista, salve a revisão e aprove o perfil para buscar vagas.
+2. Em **Preferências**, informe cargos, cidades, modalidade, contrato, salário e empresas bloqueadas. Abra as opções avançadas para outros filtros. Para vagas internacionais, indique destinos, autorizações de trabalho e necessidade de patrocínio. O salário desejado orienta a busca e o mínimo para mudança serve de referência para avaliar a realocação.
+3. Em **Vagas**, busque na web, consulte empresas cadastradas ou use **Colar vaga**. O preenchimento por link funciona para Greenhouse e Lever. Quando a descrição estiver indisponível, abra a fonte e cole o texto completo.
+4. Abra uma vaga e compare os requisitos com os fatos que você confirmou. Revise as lacunas e o currículo ao lado da vaga antes de aprovar itens e baixar o PDF ou DOCX. Para gerar outra versão, volte à comparação. O **Histórico** guarda as vagas e mantém disponíveis os currículos já salvos.
 
-A entrevista e a importação local funcionam sem chave. A busca na web usa um modelo compatível com a [API Responses da OpenAI](https://developers.openai.com/api/docs/guides/tools-web-search). A comparação e a redação sob medida usam o provedor configurado. O app informa quais dados serão enviados e guarda a chave no cofre do sistema.
+O perfil e as preferências são salvos automaticamente. Confira a indicação de salvamento antes de fechar o navegador.
 
-Para omitir um nome do currículo, registre uma regra em **Meu perfil → Revisão do perfil → Restrições de divulgação e precisão**, por exemplo, ‘Não divulgar o nome “Cliente Exemplo” no currículo’. Abra e analise novamente uma vaga salva se o app pedir a atualização da análise antes de gerar ou baixar.
+## IA e dados locais
+
+A entrevista e a importação local funcionam sem chave. A busca web usa um modelo compatível com a [API Responses da OpenAI](https://developers.openai.com/api/docs/guides/tools-web-search).
+
+No ícone de **Configurações**, escolha o provedor e conceda ou revogue cada autorização separadamente. A entrevista pode usar respostas profissionais para fazer perguntas de acompanhamento. A busca web usa termos relacionados ao seu perfil. A comparação e o currículo usam a descrição da vaga e fatos confirmados. Os campos de contato da entrevista ficam no computador. A chave é guardada no cofre do sistema quando configurada pelo app.
+
+Para omitir um nome do currículo, registre em **Meu perfil**, na seção de restrições de divulgação, uma regra como “Não divulgar o nome ‘Cliente Exemplo’ no currículo”.
 
 ## Testes
 
