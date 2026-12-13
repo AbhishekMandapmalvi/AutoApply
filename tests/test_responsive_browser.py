@@ -93,6 +93,19 @@ def test_assisted_pages_keep_fields_inside_the_viewport(tmp_path, monkeypatch, v
                     if area == "settings" and width in (390, 1280):
                         page.screenshot(path=tmp_path / f"settings-{width}.png")
 
+            for width in (1024, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                check_layout(page, "#navbar", "barra no desktop")
+                logo = page.locator("#navbar .logo").bounding_box()
+                settings = page.locator("#tab-settings").bounding_box()
+                status = page.locator("#nav-ai-indicator").bounding_box()
+                content = page.locator("#app-screens").bounding_box()
+                assert 0 <= logo["x"] <= 32
+                assert 0 <= width - (status["x"] + status["width"]) <= 48
+                assert 0 <= status["x"] - (settings["x"] + settings["width"]) <= 32
+                assert content["width"] <= 1160
+            page.locator("#navbar").screenshot(path=tmp_path / "navbar-1920.png")
+
             page.set_viewport_size({"width": 320, "height": 640})
             page.locator("#tab-profile").click()
             page.locator("#assistant-import-block > summary").click()
