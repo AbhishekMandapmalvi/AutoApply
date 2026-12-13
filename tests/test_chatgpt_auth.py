@@ -116,6 +116,25 @@ def test_loopback_pkce_and_protected_storage(vault, provider, capfd):
     assert "valid-code" not in capfd.readouterr().err
 
 
+def test_cancelling_a_retry_preserves_the_active_account(vault, provider):
+    first, _ = _connect(provider)
+    assert auth.start_sign_in(first["account_id"])["status"] == "pending"
+    cancelled = _query(provider)
+    status = auth.cancel_sign_in()
+    assert status["status"] == "connected"
+    assert status["account_id"] == first["account_id"]
+    assert auth.access_token() == "test-access"
+    auth.start_sign_in(first["account_id"])
+    retry = _query(provider)
+    assert retry["state"] != cancelled["state"]
+    _callback(cancelled, code="stale-code", state=cancelled["state"])
+    assert provider.grants[0]["code"] == "fake-code"
+    assert auth.status()["status"] == "pending"
+    _callback(retry, code="fresh-code", state=retry["state"])
+    assert _await_result()["status"] == "connected"
+    assert [form["code"] for form in provider.grants] == ["fake-code", "fresh-code"]
+
+
 def test_sign_out_retains_registration_and_requests_consent_if_needed(vault, provider):
     provider.granted_scope[0] = "openid profile"
     first, query = _connect(provider)

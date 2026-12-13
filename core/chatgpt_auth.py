@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import logging
 import secrets
 import threading
 import webbrowser
@@ -20,6 +21,8 @@ import jwt
 import requests
 
 from core.chatgpt_vault import VaultError, locked_vault
+
+_logger = logging.getLogger(__name__)
 
 ISSUER = "https://auth.openai.com"
 RESOURCE = "https://api.openai.com/v1"
@@ -130,7 +133,7 @@ def _public_status(state: dict) -> dict:
     if state.get("attempt"):
         if state["attempt"]["expires_at"] > time():
             return {
-                "status": "pending", "message": "Conclua a autorização na janela do ChatGPT.",
+                "status": "pending", "message": "Selecione sua conta e autorize o AutoApply na aba do ChatGPT. Se fechou a aba, cancele para tentar de novo.",
                 "accounts": accounts, "account_id": active_id, "available": available,
             }
         return {
@@ -331,6 +334,7 @@ def _exchange(form: dict) -> dict:
     if isinstance(error, dict):
         error = error.get("code")
     oauth_code = error if isinstance(error, str) else ""
+    _logger.warning("ChatGPT token request rejected (HTTP %s)", response.status_code)
     if oauth_code in _REFRESH_ERRORS:
         raise _TokenError(oauth_code, _expired())
     if oauth_code == "access_denied":
@@ -362,7 +366,8 @@ def _identity(token: str, client_id: str, nonce: str) -> dict:
             token, key.key, algorithms=["RS256"], audience=client_id, issuer=ISSUER,
             options={"require": ["iss", "aud", "exp", "sub", "nonce"]},
         )
-    except (jwt.PyJWTError, requests.RequestException, TypeError, ValueError, AttributeError):
+    except (jwt.PyJWTError, requests.RequestException, TypeError, ValueError, AttributeError) as exc:
+        _logger.warning("ChatGPT identity verification failed (%s)", type(exc).__name__)
         raise _verification_failed() from None
     returned_nonce = identity.get("nonce")
     if (
@@ -443,6 +448,7 @@ def _fail_sign_in(attempt: _Attempt, error: ChatGPTAuthError, retry_client_id: s
 def _finish_sign_in(attempt: _Attempt, values: dict) -> None:
     client_id = None
     issued_refresh = None
+    step = "callback"
     try:
         if "error" in values:
             if values["error"] == "access_denied":
@@ -458,6 +464,7 @@ def _finish_sign_in(attempt: _Attempt, values: dict) -> None:
         with _vault() as vault:
             if vault.load().get("attempt", {}).get("id") != attempt.identifier:
                 return
+        step = "token exchange"
         body = _exchange({
             "grant_type": "authorization_code",
             "client_id": client_id,
@@ -468,8 +475,11 @@ def _finish_sign_in(attempt: _Attempt, values: dict) -> None:
         })
         issued_refresh = body.get("refresh_token")
         id_token = body.get("id_token")
+        step = "identity verification"
         identity = _identity(id_token, client_id, attempt.nonce)
+        step = "token response validation"
         tokens = _tokens(body)
+        step = "session storage"
         with _vault() as vault:
             state = vault.load()
             current_attempt = state.get("attempt", {})
@@ -496,9 +506,11 @@ def _finish_sign_in(attempt: _Attempt, values: dict) -> None:
             vault.save(state)
         issued_refresh = None
     except _TokenError as exc:
+        _logger.warning("ChatGPT sign-in ended at %s (%s)", step, exc.code)
         retry_id = client_id if exc.oauth_code == "invalid_grant" and attempt.account_id is None else None
         _fail_sign_in(attempt, exc, retry_client_id=retry_id)
     except ChatGPTAuthError as exc:
+        _logger.warning("ChatGPT sign-in ended at %s (%s)", step, exc.code)
         _fail_sign_in(attempt, exc)
     finally:
         if client_id and isinstance(issued_refresh, str) and issued_refresh:
@@ -509,6 +521,16 @@ def _clear_expired(vault, state: dict, record: dict) -> None:
     record.pop("tokens", None)
     _set_event(state, _expired())
     vault.save(state)
+
+
+def cancel_sign_in() -> dict:
+    """Discard the pending attempt without disconnecting the active account."""
+    with _vault() as vault:
+        state = vault.load()
+        if state.pop("attempt", None):
+            vault.save(state)
+            return {**_public_status(state), "message": "Tentativa cancelada. Você pode entrar novamente."}
+        return _public_status(state)
 
 
 def access_token(force_refresh_for: str | None = None) -> str:

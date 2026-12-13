@@ -41,6 +41,14 @@ def sign_out():
         return jsonify(error=error.message, code=error.code), error.status_code or 400
 
 
+@chatgpt_bp.post("/cancel-sign-in")
+def cancel_sign_in():
+    try:
+        return jsonify(chatgpt_auth.cancel_sign_in())
+    except chatgpt_auth.ChatGPTAuthError as error:
+        return jsonify(error=error.message, code=error.code), error.status_code or 400
+
+
 @chatgpt_bp.get("/models")
 def models():
     try:

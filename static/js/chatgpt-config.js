@@ -10,6 +10,7 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
   const modelPicker = $('chatgpt-model');
   const accounts = $('chatgpt-account');
   const signIn = $('chatgpt-sign-in');
+  const cancelSignIn = $('chatgpt-cancel-sign-in');
   const signOut = $('chatgpt-sign-out');
   const reloadModels = $('chatgpt-reload-models');
   const test = $('assistant-ai-test');
@@ -37,6 +38,8 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
     reloadModels.hidden = !connected;
     signOut.hidden = !state?.account_id;
     signIn.disabled = updating || pending;
+    cancelSignIn.hidden = !pending;
+    cancelSignIn.disabled = updating;
     signOut.disabled = updating || pending;
     reloadModels.disabled = updating || pending;
     accounts.disabled = updating || pending;
@@ -108,7 +111,7 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
         catalogAccount = undefined;
       }
       renderStatus(next);
-      if (next.status === 'pending') {
+      if (next.status === 'pending' && selected()) {
         timer = setTimeout(() => refresh({sessionChanged: true}), 1500);
         return;
       }
@@ -129,7 +132,8 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
   }
 
   async function changeSession(endpoint, data) {
-    if (updating || state?.status === 'pending') return;
+    const cancelling = endpoint === '/cancel-sign-in';
+    if (updating || (state?.status === 'pending' && !cancelling)) return;
     updating = true;
     updateVisibility();
     try {
@@ -141,7 +145,7 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
       });
       renderStatus(result);
       await refresh({forceModels: true, sessionChanged: true});
-      if (endpoint === '/sign-out' && result.message) statusText.textContent = result.message;
+      if ((cancelling || endpoint === '/sign-out') && result.message) statusText.textContent = result.message;
     } catch (error) {
       statusText.textContent = error.message;
     } finally {
@@ -160,6 +164,7 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
   });
   modelPicker.addEventListener('change', () => selectModel(modelPicker.value));
   signIn.onclick = () => changeSession('/sign-in', accounts.value ? {account_id: accounts.value} : {});
+  cancelSignIn.onclick = () => changeSession('/cancel-sign-in', {});
   signOut.onclick = () => changeSession('/sign-out', {});
   reloadModels.onclick = () => refresh({forceModels: true});
   updateVisibility();
