@@ -71,7 +71,24 @@
   </div>
   <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-assistant-page="settings" hidden>
     <div class="card"><h2>Provedor de IA</h2><p>A busca na web e a análise de vagas coladas precisam de um provedor configurado. O teste de conexão usa dados fictícios.</p><div id="assistant-ai" class="assistant-grid"></div>
-      <p id="assistant-key-status"></p><p id="assistant-test-status" role="status">Conexão não testada.</p><details id="assistant-test-details" hidden><summary>Detalhes técnicos</summary><dl id="assistant-test-metadata"></dl></details>
+      <section id="assistant-chatgpt" aria-label="Plano do ChatGPT" hidden>
+        <p>Use seu plano do ChatGPT para solicitações de IA elegíveis no AutoApply.</p>
+        <div id="chatgpt-options" class="assistant-grid" hidden>
+          <label id="chatgpt-account-field" hidden>Conta do ChatGPT<select id="chatgpt-account"></select></label>
+          <label id="chatgpt-model-field" hidden>Modelo do ChatGPT<select id="chatgpt-model"></select></label>
+        </div>
+        <p id="chatgpt-status" role="status"></p>
+        <p id="chatgpt-model-status" role="status" hidden></p>
+        <div class="assistant-toolbar">
+          <button type="button" class="btn btn-primary" id="chatgpt-sign-in" data-oai-siwc-button>Entrar com ChatGPT</button>
+          <button type="button" class="btn btn-ghost" id="chatgpt-sign-out" hidden>Sair do ChatGPT</button>
+          <button type="button" class="btn btn-ghost" id="chatgpt-reload-models" hidden>Atualizar modelos</button>
+          <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Gerenciar uso no ChatGPT</a>
+        </div>
+      </section>
+      <p id="assistant-key-status"></p><p id="assistant-test-status" role="status">Conexão não testada.</p>
+      <ul id="chatgpt-capabilities" aria-label="Recursos testados" hidden></ul>
+      <details id="assistant-test-details" hidden><summary>Detalhes técnicos</summary><dl id="assistant-test-metadata"></dl></details>
       <div class="assistant-toolbar"><button class="btn btn-ghost" id="assistant-ai-test">Testar conexão</button><button class="btn btn-ghost" id="assistant-remove-key">Remover chave armazenada</button></div>
       {% include 'ai_consent.html' %}
     </div>
@@ -133,6 +150,12 @@
     </section>
   </div>
   <dialog id="assistant-preview" aria-label="Visualização do currículo"><button id="assistant-close-preview" class="btn btn-ghost">Fechar visualização</button><iframe title="Currículo PDF" id="assistant-pdf-frame"></iframe></dialog>
+  <dialog id="chatgpt-welcome" aria-labelledby="chatgpt-welcome-title">
+    <h2 id="chatgpt-welcome-title">Seu plano do ChatGPT está conectado</h2>
+    <p>As solicitações elegíveis do AutoApply passam a usar seu plano do ChatGPT quando este provedor estiver selecionado.</p>
+    <p><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Gerenciar uso no ChatGPT</a></p>
+    <form method="dialog"><button class="btn btn-primary">Entendi</button></form>
+  </dialog>
   <dialog id="assistant-import-review" aria-labelledby="assistant-import-review-title">
     <h2 id="assistant-import-review-title">Revisar importação</h2><p id="assistant-import-summary" role="status"></p>
     <p id="assistant-review-instructions">Corrija os campos, exclua itens indesejados e escolha aplicar rascunhos ou confirmar os itens revisados.</p>

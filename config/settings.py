@@ -36,6 +36,8 @@ def _credential_name(llm) -> str:
 
 def environment_credential(llm) -> tuple[str, str]:
     """Environment secrets are bound to a provider and destination, never global."""
+    if llm.provider == "chatgpt":
+        return "", ""
     names = {
         "openai": "OPENAI_API_KEY",
         "anthropic": "ANTHROPIC_API_KEY",
@@ -58,7 +60,7 @@ def environment_credential(llm) -> tuple[str, str]:
 
 
 def stored_credential(llm) -> str:
-    if not llm.provider or not _check_keyring():
+    if llm.provider in ("", "chatgpt") or not _check_keyring():
         return ""
     import keyring
 
@@ -332,7 +334,7 @@ def merge_search_criteria(existing, patch):
 
 
 class LLMConfig(BaseModel):
-    provider: str = ""  # "anthropic" | "openai" | "google" | "deepseek"
+    provider: str = ""
     api_key: str = ""
     model: str = ""  # Empty = use default for provider
     endpoint: str = ""
@@ -380,7 +382,9 @@ def load_config() -> AppConfig | None:
     config = AppConfig(**data)
 
     # Retrieve API key from keyring if available
-    if config.llm.provider and _check_keyring():
+    if config.llm.provider == "chatgpt":
+        config.llm.api_key = ""
+    elif config.llm.provider and _check_keyring():
         import keyring
 
         credential_name = _credential_name(config.llm)
@@ -419,6 +423,8 @@ def load_config() -> AppConfig | None:
 
 
 def save_config(config: AppConfig) -> None:
+    if config.llm.provider == "chatgpt" and config.llm.api_key:
+        raise ValueError("Use o botão Entrar com ChatGPT para conectar este provedor.")
     if is_mask(config.llm.api_key):
         raise ValueError(
             "Uma máscara não é uma credencial. Deixe o campo vazio para manter a chave."

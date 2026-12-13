@@ -138,6 +138,7 @@ def put_configuration():
         if config.llm.provider not in (
             "",
             "openai",
+            "chatgpt",
             "anthropic",
             "google",
             "deepseek",
@@ -222,6 +223,8 @@ def search_web():
         abort(403, description="Ative a autorização de busca na web em Configurações.")
     _require_approved_interview()
     if not web_search_available(config.llm):
+        if config.llm.provider == "chatgpt":
+            abort(422, description="Conecte sua conta do ChatGPT e selecione um modelo em Configurações.")
         abort(422, description="A busca na web requer uma chave da OpenAI e um modelo com Pesquisa na Web via Responses. Abra Configurações.")
     return _task(lambda: search_web_jobs(app_state.db, config))
 

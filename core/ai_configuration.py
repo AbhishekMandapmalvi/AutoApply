@@ -17,6 +17,10 @@ def resolve_draft(data, existing=None):
     baseline["api_key"] = data.get("api_key") or ""
     draft = LLMConfig(**baseline)
     destination(draft.provider, draft.endpoint, draft.protocol)
+    if draft.provider == "chatgpt":
+        if draft.api_key:
+            raise ValueError("Use o botão Entrar com ChatGPT para conectar este provedor.")
+        return draft
     if is_mask(draft.api_key):
         raise ValueError(
             "Não informe uma máscara. Deixe a chave vazia para usar a credencial existente."

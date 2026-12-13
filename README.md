@@ -35,10 +35,23 @@ No ícone de **Configurações**, escolha o provedor e conceda ou revogue cada a
 
 Para omitir um nome do currículo, registre em **Meu perfil**, na seção de restrições de divulgação, uma regra como “Não divulgar o nome ‘Cliente Exemplo’ no currículo”.
 
+### Usar seu plano do ChatGPT
+
+No Windows, o AutoApply pode usar uma conta ChatGPT Plus ou Pro elegível por meio da integração oficial em prévia. Solicitações elegíveis consomem o uso incluído no plano. A alternativa **OpenAI** em **Provedor** continua usando sua chave de API. [Documentação da OpenAI](https://developers.openai.com/siwc/token-sharing-open-source)
+
+1. Em **Configurações**, selecione **ChatGPT (usar meu plano)** e clique em **Entrar com ChatGPT**.
+2. Entre no ChatGPT no navegador padrão, autorize o AutoApply e volte ao app. Escolha um dos modelos exibidos para sua conta.
+3. Clique em **Testar conexão**. O teste envia solicitações reais de exemplo sem usar seu perfil e pode consumir parte do limite do plano. O resultado informa se a busca na web e a saída com JSON Schema funcionaram com o modelo selecionado.
+4. Ative as autorizações individuais para os recursos que pretende usar. O login habilita a conexão e cada autorização determina quais operações podem enviar seus dados profissionais.
+
+O AutoApply protege as credenciais da sessão com o cofre do Windows e tenta renovar a sessão automaticamente. Se ela expirar ou for revogada, volte a **Configurações** para entrar de novo. Use **Sair do ChatGPT** para encerrar a sessão no AutoApply. Pelo link **Gerenciar uso no ChatGPT**, você pode ver os limites e gerenciar o acesso autorizado ao app. [Configurações de uso do ChatGPT](https://chatgpt.com/settings/usage)
+
 ## Testes
 
 ```cmd
 .venv\Scripts\python.exe -m pip install -e ".[dev]"
 .venv\Scripts\python.exe -m playwright install chromium
-.venv\Scripts\python.exe -m pytest
+.venv\Scripts\python.exe scripts\run_test_modules.py
 ```
+
+Os testes automatizados do login simulam a autorização e as respostas do provedor. Use **Testar conexão** para verificar os recursos com sua conta.

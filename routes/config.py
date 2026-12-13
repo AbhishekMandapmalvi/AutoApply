@@ -30,6 +30,8 @@ def delete_ai_credential():
     config = load_config()
     if config is None:
         return jsonify(success=True, llm=public_llm(LLMConfig()))
+    if config.llm.provider == "chatgpt":
+        return jsonify(error="Use Sair do ChatGPT para desconectar esta conta."), 400
     try:
         remove_credential(config.llm)
         save_config(config)

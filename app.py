@@ -15,6 +15,7 @@ import app_state
 from config.settings import get_data_dir
 from db.database import Database
 from routes.assistant import assistant_bp
+from routes.chatgpt_auth import chatgpt_bp
 from routes.config import config_bp
 from routes.interview import interview_bp
 from routes.lifecycle import lifecycle_bp
@@ -156,6 +157,7 @@ def create_app() -> Flask:
     app.register_blueprint(interview_bp)
     app.register_blueprint(pasted_jobs_bp)
     app.register_blueprint(config_bp)
+    app.register_blueprint(chatgpt_bp)
     app.before_request(_check_auth)
     app.before_request(_check_rate_limit)
     app.after_request(_add_security_headers)

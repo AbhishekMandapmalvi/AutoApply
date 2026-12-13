@@ -2,6 +2,7 @@ import { revealBelowNavbar } from './layout.js';
 import { createAutosaver } from './autosave.js';
 import { apiFetch, escHtml as esc } from './api.js';
 import { aiFields, readAI, bindAI, testAI, credentialStatus } from './ai-config.js';
+import { bindChatGPT } from './chatgpt-config.js';
 import { bindPastedJobs } from './pasted-jobs.js';
 import { bindInterview } from './interview.js';
 import { openImportReview } from './import-review.js';
@@ -9,7 +10,7 @@ import { activityEditor, collectActivities, changeActivity } from './activities.
 import { loadMobility, readMobility, setWorkModes, mobilitySummary, bindMobility, geographyLabels, compareGeography } from './mobility.js';
 
 let config, entries = [], jobs = [], busy = false;
-let previewUrl, renderInterview, pastedJobs;
+let previewUrl, renderInterview, pastedJobs, chatgptSettings;
 let jobsView = 'search', lastSearch;
 let activePage='conversation', cities=[], sourceNames={};
 let generationConstraints=[], contactNotes=[];
@@ -25,12 +26,16 @@ function describeWebSearch() {
   const notice = $('assistant-web-availability');
   notice.hidden = ready;
   notice.textContent = configured ? 'Ative a autorização de busca na web em Configurações.'
-    : 'Configure a OpenAI com um modelo compatível com busca na web.';
+    : config.llm.provider === 'chatgpt'
+      ? 'Conecte o ChatGPT e selecione um modelo com busca na web em Configurações.'
+      : 'Configure a OpenAI com um modelo compatível com busca na web.';
   $('assistant-web-settings').hidden = ready;
 }
 function setAIStatus(available, hydrateConsent = true) {
   const indicator = $('nav-ai-indicator');
-  indicator.textContent = available ? 'IA configurada' : 'IA não configurada';
+  indicator.textContent = available
+    ? (config.llm.provider === 'chatgpt' ? 'IA usa o plano do ChatGPT' : 'IA configurada')
+    : 'IA não configurada';
   indicator.classList.toggle('available', Boolean(available));
   for (const input of document.querySelectorAll('[data-ai-consent]')) {
     if (hydrateConsent) input.checked = config.ai_consent[input.dataset.aiConsent];
@@ -418,6 +423,20 @@ export async function loadAssistant(page='conversation') {
       bindAI('ai', text => {
         $('assistant-key-status').textContent = text;
         $('assistant-test-status').textContent = 'Configuração alterada. Teste novamente.';
+        $('assistant-test-details').hidden = true;
+        $('chatgpt-capabilities').hidden = true;
+      });
+      chatgptSettings = bindChatGPT({
+        beforeChange: save,
+        onSessionChange: async () => {
+          await save();
+          config = await apiFetch('/api/assistant/config');
+          setAIStatus(config.llm.available, false);
+          renderInterview?.();
+          $('assistant-test-status').textContent = 'Conexão não testada.';
+          $('assistant-test-details').hidden = true;
+          $('chatgpt-capabilities').hidden = true;
+        },
       });
       $('assistant-min-score').value=config.bot.min_match_score;
       $('assistant-new-category').innerHTML=Object.entries(categories).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
@@ -449,7 +468,8 @@ export async function loadAssistant(page='conversation') {
         aiAllowed: () => config.ai_consent.interview && readAIConsent().interview,
       });
     }
-    await Promise.all([refresh(), page === 'jobs' ? pastedJobs.refresh() : null]);
+    await Promise.all([refresh(), page === 'jobs' ? pastedJobs.refresh() : null,
+      page === 'settings' ? chatgptSettings.open() : null]);
   } catch(e) {message(e.message,true);}
 }
 function applyReviewedProfile(review) {
@@ -535,7 +555,7 @@ function commitChipInputs(area) {
 function initEvents() {
   bindMobility(()=>{markDirty('preferences');showCities();});
   $('screen-assistant').addEventListener('input',e=>{
-    if (e.target.closest('#assistant-interview, #pasted-job, #assistant-ai')
+    if (e.target.closest('#assistant-interview, #pasted-job, #assistant-ai, #assistant-chatgpt')
         || ['assistant-filter', 'assistant-status-filter', 'assistant-geography-filter',
           'assistant-availability-filter', 'assistant-sort', 'assistant-web-consent', 'pasted-history'].includes(e.target.id)) return;
     const page=e.target.closest('[data-assistant-page]')?.dataset.assistantPage;
@@ -618,9 +638,33 @@ function initEvents() {
   $('assistant-ai-test').onclick=()=>action(async()=>{
     await save();
     const draft=readAI('ai');
-    $('assistant-test-status').textContent='Testando geração sem dados pessoais (até 60 segundos)…';
-    try {const r=await testAI(draft);if(JSON.stringify(draft)!==JSON.stringify(readAI('ai')))throw new Error('O teste terminou para a configuração anterior. Teste novamente após concluir a edição.');$('assistant-test-status').textContent=`${r.message} Modelo: ${r.model}.`;
-      $('assistant-test-details').hidden=false;$('assistant-test-metadata').textContent=`Provedor: ${r.provider}; protocolo: ${r.protocol}; destino: ${r.endpoint}`;
+    const capabilities = $('chatgpt-capabilities');
+    capabilities.hidden = true;
+    $('assistant-test-details').hidden = true;
+    $('assistant-test-status').textContent = draft.provider === 'chatgpt'
+      ? 'Testando a conexão, a busca na web e a geração estruturada sem dados pessoais…'
+      : 'Testando geração sem dados pessoais (até 60 segundos)…';
+    try {
+      const r = await testAI(draft);
+      if (JSON.stringify(draft) !== JSON.stringify(readAI('ai'))) {
+        throw new Error('O teste terminou para a configuração anterior. Teste novamente após concluir a edição.');
+      }
+      $('assistant-test-status').textContent = `${r.message} Modelo ${r.model}.`;
+      $('assistant-test-details').hidden = false;
+      $('assistant-test-metadata').textContent = `${r.provider} · ${r.protocol} · ${r.endpoint}`;
+      if (r.capabilities) {
+        capabilities.replaceChildren(...Object.entries({
+          web_search: 'Busca na web', structured_output: 'Saída com JSON Schema',
+        }).map(([key, label]) => {
+          const available = r.capabilities[key];
+          const result = available === true ? 'disponível' : available === false ? 'indisponível' : 'inconclusiva';
+          const description = r.capability_details?.[key];
+          const item = document.createElement('li');
+          item.textContent = `${label} · ${result}.${description ? ' ' + description : ''}`;
+          return item;
+        }));
+        capabilities.hidden = false;
+      }
     } catch(e){$('assistant-test-status').textContent=e.message;
       if(e.diagnostic){$('assistant-test-details').hidden=false;$('assistant-test-metadata').textContent=Object.entries({...e.context,...e.diagnostic}).filter(([,v])=>v!==null&&v!==undefined&&v!=='').map(([k,v])=>`${k}: ${v}`).join(' · ');}
       throw e;

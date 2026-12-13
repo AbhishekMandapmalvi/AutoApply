@@ -10,6 +10,7 @@ DEFAULT_MODELS = {
 }
 API_ENDPOINTS = {
     "openai": "https://api.openai.com/v1/responses",
+    "chatgpt": "https://api.openai.com/v1/responses",
     "anthropic": "https://api.anthropic.com/v1/messages",
     "google": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
     "deepseek": "https://api.deepseek.com/v1/chat/completions",
@@ -22,6 +23,10 @@ def destination(provider, endpoint="", protocol="auto"):
     if protocol not in ("auto", "responses", "chat_completions"):
         raise ValueError("Protocolo não suportado")
     endpoint = (endpoint or "").strip().rstrip("/")
+    if provider == "chatgpt":
+        if endpoint or protocol not in ("auto", "responses"):
+            raise ValueError("O login com ChatGPT usa apenas o endpoint oficial Responses.")
+        return API_ENDPOINTS[provider], "responses"
     if not endpoint:
         if provider == "compatible":
             raise ValueError("Informe a URL-base do servidor compatível")

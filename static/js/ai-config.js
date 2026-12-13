@@ -3,7 +3,7 @@ import { apiFetch, escHtml as esc } from './api.js';
 const defaults = {openai:'gpt-6.1-sol',anthropic:'claude-sonnet-4-20250514',google:'gemini-2.0-flash',deepseek:'deepseek-chat'};
 
 export function aiFields(config, prefix) {
-  return `<label>Provedor<select id="${prefix}-provider">${Object.entries({'':'Sem IA',openai:'OpenAI',compatible:'Servidor compatível com OpenAI',anthropic:'Anthropic',google:'Google',deepseek:'DeepSeek'}).map(([k,v])=>`<option value="${k}" ${k===config.provider?'selected':''}>${v}</option>`).join('')}</select></label>
+  return `<label>Provedor<select id="${prefix}-provider">${Object.entries({'':'Sem IA',chatgpt:'ChatGPT (usar meu plano)',openai:'OpenAI',compatible:'Servidor compatível com OpenAI',anthropic:'Anthropic',google:'Google',deepseek:'DeepSeek'}).map(([k,v])=>`<option value="${k}" ${k===config.provider?'selected':''}>${v}</option>`).join('')}</select></label>
   <label>Modelo<input id="${prefix}-model" value="${esc(config.model||'')}" placeholder="${defaults[config.provider]||'ID do modelo'}" list="${prefix}-models"><datalist id="${prefix}-models"><option value="gpt-6.1-sol"></option></datalist><small>Você pode informar qualquer ID disponibilizado pelo provedor.</small></label>
   <label>Chave de API<input id="${prefix}-api_key" type="password" autocomplete="new-password" placeholder="Vazio mantém a chave deste destino"><small>Guardada no cofre do sistema.</small></label>
   <details id="${prefix}-advanced" class="ai-advanced" ${config.endpoint||config.provider==='compatible'?'open':''}><summary>Opções avançadas de conexão</summary>
@@ -15,6 +15,7 @@ export function aiFields(config, prefix) {
 
 export function readAI(prefix) {
   const value = name => document.getElementById(`${prefix}-${name}`).value.trim();
+  if (value('provider') === 'chatgpt') return {provider:'chatgpt',model:value('model')};
   return {provider:value('provider'),model:value('model'),api_key:value('api_key'),endpoint:value('endpoint'),protocol:value('protocol')};
 }
 
@@ -45,6 +46,7 @@ export async function testAI(data) {
 }
 
 export function credentialStatus(llm) {
+  if(llm.provider==='chatgpt') return '';
   if(llm.credential_source==='environment') return `Credencial disponível pela variável ${llm.environment_variable}, restrita a este destino.`;
   return llm.has_api_key?'Chave disponível no cofre para este destino.':'Nenhuma chave disponível para este destino. Servidores locais podem funcionar sem chave.';
 }

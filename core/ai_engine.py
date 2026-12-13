@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import queue
 import re
 import threading
@@ -41,6 +42,10 @@ def check_ai_available(llm_config) -> bool:
             getattr(llm_config, "endpoint", ""),
             getattr(llm_config, "protocol", "auto"),
         )
+        if llm_config.provider == "chatgpt":
+            from core.chatgpt_auth import is_available
+
+            return bool(llm_config.model and is_available())
         key, _ = environment_credential(llm_config)
         return bool(
             llm_config.api_key
@@ -64,6 +69,8 @@ def test_configuration(llm_config):
     try:
         url, protocol = destination(llm_config.provider, llm_config.endpoint, llm_config.protocol)
         context.update(endpoint=url, protocol=protocol)
+        if llm_config.provider == "chatgpt":
+            return _test_chatgpt(llm_config, context)
         invoke_llm(
             "Reply with OK. No explanation.",
             llm_config,
@@ -187,6 +194,21 @@ def _text(value):
     return value.strip()
 
 
+def _responses_text(data):
+    parts = [
+        part
+        for item in _response_objects(data.get("output"))
+        if item.get("type") == "message"
+        for part in _response_objects(item.get("content"))
+    ]
+    if any(part.get("type") == "refusal" for part in parts):
+        raise AIError("refusal", "O modelo recusou este pedido.")
+    return _text("".join(
+        part["text"] for part in parts
+        if part.get("type") == "output_text" and isinstance(part.get("text"), str)
+    ))
+
+
 def _call_anthropic(api_key, model, prompt, timeout):
     resp = _post(
         API_ENDPOINTS["anthropic"],
@@ -267,15 +289,7 @@ def _call_openai_compatible(
             )
         if data.get("status") in ("failed", "cancelled"):
             raise AIError("provider", "O provedor encerrou a geração sem uma resposta.")
-        parts = [
-            p
-            for item in data.get("output", [])
-            if item.get("type") == "message"
-            for p in item.get("content", [])
-        ]
-        if any(p.get("type") == "refusal" for p in parts):
-            raise AIError("refusal", "O modelo recusou este pedido.")
-        return _text("".join(p.get("text", "") for p in parts if p.get("type") == "output_text"))
+        return _responses_text(data)
     try:
         choice = data["choices"][0]
         if choice.get("finish_reason") == "length":
@@ -412,6 +426,18 @@ def invoke_llm(
     endpoint = getattr(llm_config, "endpoint", "")
     protocol = getattr(llm_config, "protocol", "auto")
     url, _ = destination(llm_config.provider, endpoint, protocol)
+    if llm_config.provider == "chatgpt":
+        from core.chatgpt_transport import response as stream_response
+
+        if not llm_config.model:
+            raise AIError("configuration", "Escolha um modelo da sua conta do ChatGPT.")
+        body = {
+            "model": llm_config.model,
+            "input": [{"role": "user", "content": prompt}],
+        }
+        if response_format:
+            body["text"] = {"format": response_format}
+        return _responses_text(stream_response(body, timeout_seconds))
     env_key, _ = environment_credential(llm_config)
     api_key = llm_config.api_key or env_key
     local = urlsplit(url).hostname in ("localhost", "127.0.0.1", "::1")
@@ -460,6 +486,8 @@ def _web_search_key(llm_config) -> str:
 
 def web_search_available(llm_config) -> bool:
     """Whether the selected configuration can attempt an official web search."""
+    if llm_config and llm_config.provider == "chatgpt":
+        return check_ai_available(llm_config)
     return bool(_web_search_key(llm_config))
 
 
@@ -533,14 +561,18 @@ def invoke_web_search(
     llm_config, prompt, *, response_format, timeout_seconds=75, max_output_tokens=3500
 ) -> tuple[str, set[str]]:
     """Run the OpenAI web search tool and return the text and provider-reported URLs."""
-    api_key = _web_search_key(llm_config)
-    if not api_key:
+    chatgpt = llm_config and llm_config.provider == "chatgpt"
+    api_key = "" if chatgpt else _web_search_key(llm_config)
+    if chatgpt:
+        destination(llm_config.provider, llm_config.endpoint, llm_config.protocol)
+        if not llm_config.model:
+            raise AIError("configuration", "Escolha um modelo da sua conta do ChatGPT.")
+    elif not api_key:
         raise AIError("configuration", _WEB_SEARCH_CONFIGURATION)
     model = llm_config.model or DEFAULT_MODELS["openai"]
     body = {
         "model": model,
         "input": [{"role": "user", "content": prompt}],
-        "max_output_tokens": max_output_tokens,
         "store": False,
         "tools": [
             {
@@ -550,10 +582,15 @@ def invoke_web_search(
             }
         ],
         "tool_choice": "required",
-        "max_tool_calls": 6,
         "include": ["web_search_call.action.sources"],
-        "text": {"format": response_format},
     }
+    if response_format or not chatgpt:
+        body["text"] = {"format": response_format}
+    if chatgpt:
+        from core.chatgpt_transport import response as stream_response
+
+        return _web_search_output(stream_response(body, timeout_seconds))
+    body.update(max_tool_calls=6, max_output_tokens=max_output_tokens)
     if model == "gpt-6.1-sol" or model.startswith("gpt-6.1-sol-"):
         body["reasoning"] = {"effort": "low"}
     response = _post(
@@ -565,6 +602,59 @@ def invoke_web_search(
     if response.status_code != 200:
         _raise_api_error("OpenAI", response)
     return _web_search_output(_json(response))
+
+
+def _test_chatgpt(llm_config, context):
+    """Use synthetic prompts to test Responses, JSON Schema and the web tool."""
+    schema = {
+        "type": "json_schema",
+        "name": "autoapply_connection_test",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {"ok": {"type": "boolean"}},
+            "required": ["ok"],
+            "additionalProperties": False,
+        },
+    }
+    capabilities = {"structured_output": None, "web_search": None}
+    details = {}
+    context.update(capabilities=capabilities, capability_details=details)
+    text_prompt = 'Return only {"ok": true}.'
+    try:
+        text = invoke_llm(text_prompt, llm_config, 18, response_format=schema)
+    except AIError as error:
+        if error.details["category"] not in {"capability", "request"}:
+            raise
+        capabilities["structured_output"] = False
+        details["structured_output"] = str(error)
+        invoke_llm("Reply with OK.", llm_config, 18)
+    else:
+        try:
+            parsed = json.loads(text)
+            capabilities["structured_output"] = (
+                isinstance(parsed, dict) and parsed.keys() == {"ok"} and parsed["ok"] is True
+            )
+        except (ValueError, RecursionError):
+            capabilities["structured_output"] = False
+        if not capabilities["structured_output"]:
+            details["structured_output"] = "A resposta não correspondeu ao JSON Schema do teste."
+
+    try:
+        _, sources = invoke_web_search(
+            llm_config,
+            "Search for the OpenAI developer documentation. Reply briefly and cite a source.",
+            response_format=None,
+            timeout_seconds=24,
+        )
+        capabilities["web_search"] = bool(sources)
+        if not sources:
+            details["web_search"] = "A busca foi concluída sem fontes verificáveis."
+    except AIError as error:
+        if error.details["category"] in {"capability", "request", "search_not_run", "refusal"}:
+            capabilities["web_search"] = False
+        details["web_search"] = str(error)
+    return dict(valid=True, message="O ChatGPT gerou uma resposta com o modelo selecionado.", **context)
 
 
 # Names retained for consumers of the guided configuration API.

@@ -41,6 +41,9 @@ tmp/
 *.db-shm
 config.json
 .api_token
+.chatgpt-session.enc
+.chatgpt-session.lock
+.chatgpt-session-*
 .flask_secret
 profile/experiences/
 uploads/
