@@ -59,14 +59,23 @@
     </div>
   </div>
   <div id="panel-jobs" role="tabpanel" aria-labelledby="tab-jobs" data-assistant-page="jobs" hidden>
+    <section class="card" aria-labelledby="web-search-title">
+      <h2 id="web-search-title">Buscar vagas na web</h2>
+      <p>Prioriza vagas no Brasil e trabalho remoto disponível para quem mora no país.</p>
+      <label><input type="checkbox" id="assistant-web-consent">
+        Autorizo enviar à OpenAI os termos de busca e as preferências de trabalho. O currículo e os campos de contato ficam no app.
+      </label>
+      <p id="assistant-web-availability" class="text-dim"></p>
+      <div class="assistant-toolbar"><button type="button" class="btn btn-primary" id="assistant-web-search">Buscar na web</button></div>
+    </section>
     {% include 'pasted_job.html' %}
     <details class="card"><summary>Empresas e fontes consultadas</summary><p>Consultamos as páginas configuradas no Greenhouse e Lever. Esta busca não cobre toda a internet.</p><div id="assistant-sources"></div>
       <div class="assistant-grid"><label>Nome da empresa<input id="source-name"></label><label>Página de carreiras suportada<input id="source-url" type="url" placeholder="https://jobs.lever.co/empresa"></label></div><button class="btn btn-ghost" id="assistant-add-source">Adicionar página de carreiras</button>
       <details><summary>Identificadores técnicos das fontes</summary><div id="assistant-boards" class="assistant-grid"></div></details>
     </details>
-    <div class="assistant-toolbar"><button class="btn btn-success" id="assistant-search">Salvar e pesquisar vagas reais</button><button class="btn btn-ghost" id="assistant-refresh">Atualizar histórico</button></div>
+    <div class="assistant-toolbar"><button class="btn btn-success" id="assistant-search">Buscar nas empresas cadastradas</button><button class="btn btn-ghost" id="assistant-refresh">Atualizar histórico</button></div>
     <div class="card"><h2>Vagas e candidaturas</h2><p>Compatibilidade mede aderência ao perfil. Não representa chance de contratação ou aprovação em sistemas de seleção.</p>
-      <div class="assistant-grid"><label>Filtrar cargo ou empresa<input id="assistant-filter" type="search"></label><label>Compatibilidade profissional mínima<input id="assistant-min-score" type="number" min="0" max="100" value="0"></label><label>Estado da candidatura<select id="assistant-status-filter"><option value="">Todos</option></select></label><label>Preferência geográfica<select id="assistant-geography-filter"><option value="">Todas, incluindo histórico fora das preferências</option><option value="direct">Localidade diretamente aceita</option><option value="remote">Remoto compatível</option><option value="relocation">Oportunidade com realocação</option><option value="review">Necessita revisão</option><option value="outside">Fora das preferências</option></select></label><label>Ordenar resultados<select id="assistant-sort"><option value="recommended">Compatibilidade e prioridade de país</option><option value="professional">Compatibilidade profissional</option><option value="country">Prioridade de país</option><option value="relocation">Necessidade de mudança</option></select></label></div><p id="assistant-results-summary" role="status"></p><div id="assistant-jobs"></div>
+      <div class="assistant-grid"><label>Filtrar cargo ou empresa<input id="assistant-filter" type="search"></label><label>Compatibilidade mínima das vagas com descrição<input id="assistant-min-score" type="number" min="0" max="100" value="0"></label><label>Estado da candidatura<select id="assistant-status-filter"><option value="">Todos</option></select></label><label>Preferência geográfica<select id="assistant-geography-filter"><option value="">Todas, incluindo histórico fora das preferências</option><option value="direct">Localidade diretamente aceita</option><option value="remote">Remoto compatível</option><option value="relocation">Oportunidade com realocação</option><option value="review">Necessita revisão</option><option value="outside">Fora das preferências</option></select></label><label>Ordenar resultados<select id="assistant-sort"><option value="recommended">Compatibilidade e prioridade de país</option><option value="professional">Compatibilidade profissional</option><option value="country">Prioridade de país</option><option value="relocation">Necessidade de mudança</option></select></label></div><p id="assistant-results-summary" role="status"></p><div id="assistant-jobs"></div>
     </div>
   </div>
   <button class="btn btn-primary" id="assistant-save">Salvar alterações</button>

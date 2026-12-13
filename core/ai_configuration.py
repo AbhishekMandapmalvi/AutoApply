@@ -41,7 +41,7 @@ def resolve_draft(data, existing=None):
 
 
 def public_llm(llm):
-    from core.ai_engine import check_ai_available
+    from core.ai_engine import check_ai_available, web_search_available
 
     data = llm.model_dump()
     key, env = environment_credential(llm)
@@ -52,5 +52,6 @@ def public_llm(llm):
         environment_variable=env,
         default_model=DEFAULT_MODELS.get(llm.provider, ""),
         available=check_ai_available(llm),
+        web_search_available=web_search_available(llm),
     )
     return data

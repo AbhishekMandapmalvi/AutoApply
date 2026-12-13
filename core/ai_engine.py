@@ -439,6 +439,134 @@ def invoke_llm(
     )
 
 
+WEB_SEARCH_BLOCKED_DOMAINS = ("linkedin.com", "jooble.org", "jooble.com")
+_WEB_SEARCH_CONFIGURATION = (
+    "Configure OpenAI com uma chave de API e o protocolo Responses para usar a busca na web."
+)
+
+
+def _web_search_key(llm_config) -> str:
+    if not llm_config or llm_config.provider != "openai":
+        return ""
+    try:
+        url, protocol = destination(llm_config.provider, llm_config.endpoint, llm_config.protocol)
+        if url != API_ENDPOINTS["openai"] or protocol != "responses":
+            return ""
+        env_key, _ = environment_credential(llm_config)
+        return llm_config.api_key or env_key
+    except ValueError:
+        return ""
+
+
+def web_search_available(llm_config) -> bool:
+    """Whether the selected configuration can attempt an official web search."""
+    return bool(_web_search_key(llm_config))
+
+
+def _web_source_url(value) -> str:
+    if not isinstance(value, str) or not value or any(ch.isspace() for ch in value):
+        return ""
+    try:
+        url = urlsplit(value)
+        host = (url.hostname or "").rstrip(".")
+        if (
+            url.scheme != "https"
+            or not host
+            or url.port not in (None, 443)
+            or url.username is not None
+            or url.password is not None
+            or any(host == domain or host.endswith("." + domain) for domain in WEB_SEARCH_BLOCKED_DOMAINS)
+        ):
+            return ""
+    except ValueError:
+        return ""
+    return value
+
+
+def _response_objects(items):
+    if isinstance(items, list):
+        yield from (item for item in items if isinstance(item, dict))
+
+
+def _web_search_output(data) -> tuple[str, set[str]]:
+    if data.get("status") == "incomplete":
+        raise AIError("output_limit", "A busca ficou incompleta. Tente buscar menos vagas.")
+    if data.get("status") != "completed":
+        raise AIError("provider", "O provedor encerrou a busca sem uma resposta completa.")
+
+    output = data.get("output")
+    if not isinstance(output, list):
+        raise AIError("invalid_response", "O provedor não retornou o resultado da busca na web.")
+    completed_search = False
+    chunks = []
+    sources = set()
+    for item in _response_objects(output):
+        if item.get("type") == "web_search_call" and item.get("status") == "completed":
+            action = item.get("action")
+            if isinstance(action, dict) and action.get("type") == "search":
+                completed_search = True
+                for source in _response_objects(action.get("sources")):
+                    if url := _web_source_url(source.get("url")):
+                        sources.add(url)
+        if item.get("type") != "message" or item.get("status") != "completed":
+            continue
+        for part in _response_objects(item.get("content")):
+            if part.get("type") == "refusal":
+                raise AIError("refusal", "O modelo recusou a busca na web.")
+            if part.get("type") != "output_text" or not isinstance(part.get("text"), str):
+                continue
+            chunks.append(part["text"])
+            for annotation in _response_objects(part.get("annotations")):
+                if annotation.get("type") == "url_citation" and (
+                    url := _web_source_url(annotation.get("url"))
+                ):
+                    sources.add(url)
+    if not completed_search:
+        raise AIError(
+            "search_not_run",
+            "O provedor não concluiu uma busca na web. Confira se o modelo oferece essa ferramenta.",
+        )
+    return _text("".join(chunks)), sources
+
+
+def invoke_web_search(
+    llm_config, prompt, *, response_format, timeout_seconds=75, max_output_tokens=3500
+) -> tuple[str, set[str]]:
+    """Run the OpenAI web search tool and return the text and provider-reported URLs."""
+    api_key = _web_search_key(llm_config)
+    if not api_key:
+        raise AIError("configuration", _WEB_SEARCH_CONFIGURATION)
+    model = llm_config.model or DEFAULT_MODELS["openai"]
+    body = {
+        "model": model,
+        "input": [{"role": "user", "content": prompt}],
+        "max_output_tokens": max_output_tokens,
+        "store": False,
+        "tools": [
+            {
+                "type": "web_search",
+                "external_web_access": True,
+                "filters": {"blocked_domains": list(WEB_SEARCH_BLOCKED_DOMAINS)},
+            }
+        ],
+        "tool_choice": "required",
+        "max_tool_calls": 6,
+        "include": ["web_search_call.action.sources"],
+        "text": {"format": response_format},
+    }
+    if model == "gpt-6.1-sol" or model.startswith("gpt-6.1-sol-"):
+        body["reasoning"] = {"effort": "low"}
+    response = _post(
+        API_ENDPOINTS["openai"],
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        json=body,
+        timeout=timeout_seconds,
+    )
+    if response.status_code != 200:
+        _raise_api_error("OpenAI", response)
+    return _web_search_output(_json(response))
+
+
 # Names retained for consumers of the guided configuration API.
 AIProviderError = AIError
 diagnose_provider = test_configuration

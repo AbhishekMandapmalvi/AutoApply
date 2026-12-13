@@ -13,9 +13,11 @@ from PyPDF2 import PdfReader
 
 from config.ai_destination import DEFAULT_MODELS, destination
 from core.assisted_matching import evaluate, select_entries, use_ai_selection
+from core.geo_names import countries_in, country
 from core.job_discovery import canonical_url, discover, now, verify_url
 from core.location_rules import geographic_rank
 from core.resume_renderer import render_resume_to_docx, render_resume_to_pdf
+from core.web_job_sources import source_reference
 
 STATES = {
     "saved",
@@ -36,16 +38,24 @@ def encode(data):
     return json.dumps(data, ensure_ascii=False, sort_keys=True)
 
 
-def persist_job(db, job, analysis):
+def persist_job(db, job, analysis, *, existing_only=False):
     """Atomic dedup by provider ID, canonical URL, or company/title/location."""
+    original = canonical_url(job.get("original_url"))
+    reference = source_reference(job.get("original_url")) or source_reference(job["apply_url"])
+    provider, board, posting_id = reference or ("", "", "")
+    provider_key = f"{provider}:{board}:{posting_id}" if reference else ""
     with db._connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             """SELECT a.id, j.payload, j.discovered_at FROM applications a
             LEFT JOIN discovered_jobs j ON j.application_id=a.id
-            WHERE (a.external_id=? AND a.platform=?) OR j.canonical_url=? OR j.fingerprint=?
+            WHERE (a.external_id=? AND a.platform=?) OR j.canonical_url=?
+               OR (j.canonical_url=? AND j.canonical_url<>'') OR j.fingerprint=?
+               OR (? <> '' AND ((a.platform=? AND a.external_id=?)
+                   OR json_extract(j.payload, '$.provider_key')=?))
             LIMIT 1""",
-            (job["external_id"], job["source"], job["canonical_url"], job["fingerprint"]),
+            (job["external_id"], job["source"], job["canonical_url"], original, job["fingerprint"],
+             provider_key, provider, f"{board}:{posting_id}", provider_key),
         ).fetchone()
         stamp = now()
         if row:
@@ -53,14 +63,30 @@ def persist_job(db, job, analysis):
             first_seen = row["discovered_at"] or stamp
             if row["payload"]:
                 previous = json.loads(row["payload"])
-                if (
+                if job.get("origin") == "web":
+                    job["web_original_url"] = job.get("web_original_url") or job["original_url"]
+                elif previous.get("web_original_url"):
+                    job["web_original_url"] = previous["web_original_url"]
+                if job.get("description_status") == "missing" and previous.get("description"):
+                    web_url = job.get("web_original_url")
+                    closed = job.get("availability") == "closed"
+                    status = {key: job[key] for key in ("availability", "url_status", "url_message", "checked_at") if key in job}
+                    job, analysis = previous, previous.get("match", analysis)
+                    if web_url:
+                        job["web_original_url"] = web_url
+                    if closed:
+                        job.update(status)
+                elif (
                     previous["description"] == job["description"]
                     and previous["apply_url"] == job["apply_url"]
+                    and job["url_status"] == "unverified"
                 ):
-                    for k in ("url_status", "url_message", "checked_at", "availability"):
-                        if k in previous:
-                            job[k] = previous[k]
+                    for key in ("url_status", "url_message", "checked_at", "availability"):
+                        if key in previous:
+                            job[key] = previous[key]
         else:
+            if existing_only:
+                return None
             cur = conn.execute(
                 """INSERT INTO applications(external_id, platform, job_title, company, location,
                 apply_url, match_score, status) VALUES(?,?,?,?,?,?,?, 'saved')""",
@@ -75,6 +101,10 @@ def persist_job(db, job, analysis):
                 ),
             )
             app_id, first_seen = cur.lastrowid, stamp
+        if job.get("origin") == "web":
+            job.setdefault("web_original_url", job["original_url"])
+        if reference:
+            job["provider_key"] = provider_key
         job["discovered_at"], job["match"] = first_seen, analysis
         conn.execute(
             """INSERT INTO discovered_jobs VALUES(?,?,?,?,?,?) ON CONFLICT(application_id)
@@ -170,6 +200,67 @@ def search_jobs(db, config):
             matching=len(filtered),
             errors=errors,
         )
+    finally:
+        _search_lock.release()
+
+
+def web_job_priority(profile, job, analysis):
+    if job.get("origin") != "web" and not job.get("web_original_url"):
+        return 0
+    eligibility = analysis["eligibility"]
+    if eligibility["category"] == "outside":
+        return 0
+    if country(eligibility.get("country") or "") == "brasil" or (
+        eligibility["category"] == "remote"
+        and not profile.location_is_reference
+        and country(profile.country) == "brasil"
+    ):
+        return 2
+    return int("brasil" in countries_in(job.get("location_hint", "")))
+
+
+def search_web_jobs(db, config):
+    """Persist only source-backed job candidates, with missing details left unset."""
+    from core.web_job_discovery import discover_web
+
+    if not _search_lock.acquire(blocking=False):
+        raise ValueError("Já existe uma busca em andamento")
+    try:
+        jobs, errors = discover_web(config)
+        criteria = config.search_criteria
+        filtered = []
+        for job in jobs:
+            analysis = evaluate(config.profile, criteria, job, config.company_blacklist)
+            if any(
+                reason in ("Palavra-chave excluída encontrada", "Empresa bloqueada")
+                for reason in analysis["blockers"]
+            ):
+                continue
+            if job.get("description_status") == "full" and criteria.keywords_include:
+                content = (job["description"] + " " + job["title"]).casefold()
+                if not any(keyword.casefold() in content for keyword in criteria.keywords_include):
+                    continue
+            filtered.append((job, analysis))
+        filtered.sort(
+            key=lambda pair: (
+                pair[1]["eligibility"]["category"] != "outside",
+                web_job_priority(config.profile, *pair),
+                geographic_rank(pair[1]),
+            ),
+            reverse=True,
+        )
+        ids = []
+        for job, analysis in filtered:
+            if job.get("availability") == "closed":
+                persist_job(db, job, analysis, existing_only=True)
+            elif len(ids) < criteria.max_results:
+                app_id = persist_job(db, job, analysis)
+                if app_id not in ids:
+                    ids.append(app_id)
+        db.save_feed_event(
+            "info", message=f"Busca na web: {len(jobs)} fontes de vaga; {len(ids)} vagas no resultado."
+        )
+        return dict(received=len(jobs), job_ids=ids, errors=errors)
     finally:
         _search_lock.release()
 
@@ -298,6 +389,8 @@ def validate_pdf(path, profile, expected_claims=()):
 def generate_resume(db, config, job, data_dir, use_ai=False, force=False):
     from core.profile_import import note_like
 
+    if job.get("description_status") == "missing":
+        raise ValueError("Cole a descrição completa da vaga antes de preparar um currículo.")
     for entry in config.profile.career_entries:
         if not entry.confirmed:
             continue

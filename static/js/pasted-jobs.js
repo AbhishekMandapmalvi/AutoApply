@@ -101,13 +101,29 @@ export function bindPastedJobs({save}) {
     get('job-history').hidden = !result.jobs.length;
   }
 
-  async function show(jobId) {
-    state = await apiFetch(`${endpoint}/${jobId}`);
-    for (const key of fields) get(key).value = state.job[key];
-    get('history').value = state.job.id;
+  function fill(job) {
+    for (const key of fields) get(key).value = job[key] || '';
     get('analysis-consent').checked = false;
     get('draft-consent').checked = false;
+  }
+
+  async function show(jobId) {
+    state = await apiFetch(`${endpoint}/${jobId}`);
+    fill(state.job);
+    get('history').value = state.job.id;
     render();
+  }
+
+  function openDiscoveredJob(job) {
+    if (busy) return;
+    state = undefined;
+    fill({ ...job, url: job.web_original_url || job.original_url || job.apply_url });
+    get('history').value = '';
+    render();
+    const missing = job.description_status === 'missing';
+    message(missing ? 'Abra a vaga e cole a descrição completa para analisar.' : 'Confira a descrição e clique em Analisar vaga.');
+    get('job').scrollIntoView({ block: 'start' });
+    get(missing ? 'description' : 'analysis-consent').focus({ preventScroll: true });
   }
 
   async function wait(response) {
@@ -150,8 +166,7 @@ export function bindPastedJobs({save}) {
     if (!input.reportValidity()) return;
     return run('Buscando a descrição na fonte da vaga…', async () => {
       const result = await wait(await apiFetch(`${endpoint}/from-link`, json({ url: input.value })));
-      for (const key of fields) get(key).value = result[key];
-      get('analysis-consent').checked = false;
+      fill(result);
       get('result').hidden = true;
       state = undefined;
       get('history').value = '';
@@ -215,5 +230,5 @@ export function bindPastedJobs({save}) {
     });
   };
 
-  return refresh;
+  return { refresh, openDiscoveredJob };
 }

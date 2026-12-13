@@ -2,11 +2,9 @@
 
 import hashlib
 import json
-import re
 import uuid
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import urlsplit
 
 from flask import Blueprint, abort, jsonify, request, send_file
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
@@ -23,6 +21,7 @@ from core.pasted_assessment import (
     validate_pasted_description,
 )
 from core.pasted_resume import draft_pasted_resume, export_pasted_resume
+from core.web_job_sources import source_reference
 from routes.assistant import _task, current_config
 
 pasted_jobs_bp = Blueprint("pasted_jobs", __name__, url_prefix="/api/assistant/pasted-jobs")
@@ -106,32 +105,13 @@ def get_pasted(job_id):
     )
 
 
-def _link_reference(url: str):
-    try:
-        parsed = urlsplit(url)
-        if not canonical_url(url) or parsed.port not in (None, 443):
-            return None
-    except ValueError:
-        return None
-    path = parsed.path.rstrip("/")
-    if parsed.hostname in ("boards.greenhouse.io", "job-boards.greenhouse.io"):
-        match = re.fullmatch(r"/([a-zA-Z0-9_-]{1,80})/jobs/(\d{1,20})", path)
-        source = "greenhouse"
-    elif parsed.hostname == "jobs.lever.co":
-        match = re.fullmatch(r"/([a-zA-Z0-9_-]{1,80})/([a-zA-Z0-9-]{1,80})(?:/apply)?", path)
-        source = "lever"
-    else:
-        return None
-    return (source, *match.groups()) if match else None
-
-
 @pasted_jobs_bp.post("/from-link")
 def import_link():
     try:
         payload = VacancyLink.model_validate(request.get_json(silent=True))
     except ValidationError:
         abort(400, description="Informe o link da vaga.")
-    reference = _link_reference(payload.url)
+    reference = source_reference(payload.url)
     incomplete = "Não foi possível obter a descrição completa pelo link. Abra a vaga e cole a descrição aqui."
     if not reference:
         abort(400, description=incomplete)

@@ -92,6 +92,7 @@ class TestRateLimitMiddleware:
         # Use a fresh rate limiter to avoid cross-test state
         fresh_limiter = _RateLimiter()
         monkeypatch.setattr("app._rate_limiter", fresh_limiter)
+        monkeypatch.setattr("routes.assistant._task", lambda _operation: ({}, 202))
 
         client = app.test_client()
         # Exhaust the write bucket

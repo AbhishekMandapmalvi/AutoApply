@@ -7,15 +7,21 @@ import { activityEditor, collectActivities, changeActivity } from './activities.
 import { loadMobility, readMobility, mobilitySummary, bindMobility, geographyLabels, compareGeography } from './mobility.js';
 
 let config, entries = [], jobs = [], busy = false;
-let previewUrl, renderInterview, refreshPastedJobs;
+let previewUrl, renderInterview, pastedJobs;
 let activePage='profile', cities=[], sourceNames={}, dirty=new Set();
 let generationConstraints=[], contactNotes=[];
 const $ = id => document.getElementById(id);
 
+function describeWebSearch() {
+  const guide = $('assistant-web-availability');
+  guide.textContent = 'Em Configurações, selecione OpenAI e um modelo compatível com a pesquisa na web pela API Responses.';
+  guide.hidden = config.llm.web_search_available;
+}
 function setAIStatus(available) {
   const indicator = $('nav-ai-indicator');
   indicator.textContent = available ? 'IA configurada' : 'IA não configurada';
   indicator.classList.toggle('available', Boolean(available));
+  describeWebSearch();
 }
 const statuses = {saved:'Descoberta', skipped:'Não tenho interesse', selected:'Quero me candidatar', resume_prepared:'Currículo preparado', applied:'Candidatura realizada', response_received:'Resposta recebida', interview:'Entrevista', rejected:'Rejeitada', accepted:'Contratado'};
 const categories = {experience:'Experiência profissional', education:'Formação acadêmica', project:'Projeto', skill:'Competência', language:'Idioma', certification:'Certificação', research:'Pesquisa / monitoria / publicação', other:'Outras informações'};
@@ -127,12 +133,99 @@ function showSources() {
   $('assistant-sources').innerHTML=boardPrefs.flatMap(([key])=>split($(`pref-${key}`).value).map(board=>`<p>${esc(sourceNames[`${key}:${board}`]||board)} · ${key.startsWith('greenhouse')?'Greenhouse':'Lever'}</p>`)).join('')||'<p>Nenhuma empresa configurada. Adicione uma página de carreiras para buscar.</p>';
 }
 function safeUrl(url) { try {const u=new URL(url);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';} catch {return '';} }
+function jobExplanations(job) {
+  const { match } = job;
+  return `<details><summary>Mobilidade, visto e remuneração</summary>
+    <p>${esc(match.eligibility.immigration.message)}</p><p>${esc(match.eligibility.financial.message)}</p>
+    <ul>${match.eligibility.pending.map(item => `<li>${esc(item.message)}</li>`).join('')}</ul>
+    </details>
+    <details><summary>Compatibilidade e requisitos</summary><p>${esc(match.explanation)}</p>
+    <p>${esc(match.recommendation)}</p>
+    ${Object.entries({matches:'Correspondências', gaps:'Lacunas', blockers:'Possíveis eliminatórios', unknowns:'Conferência manual'})
+      .map(([key, label]) => `<strong>${label}</strong><ul>${match[key].map(item =>
+        `<li>${esc(item.replace(/^Evid[^ ]* [^:]+: /, 'Perfil confirmado: '))}</li>`)
+        .join('') || '<li>Nenhum item identificado</li>'}</ul>`).join('')}
+    <strong>Requisitos obrigatórios identificados</strong>
+    <pre>${esc(job.required.join('\n') || 'Sem seção explícita identificada; confira a descrição')}</pre>
+    <strong>Diferenciais identificados</strong><pre>${esc(job.preferred.join('\n') || 'Não identificados')}</pre>
+    </details><details><summary>Descrição completa</summary><pre>${esc(job.description)}</pre></details>`;
+}
+
+function renderExistingResumes(job) {
+  if (!job.resumes.length) return '';
+  return '<h4>Currículos por versão</h4><p class="text-dim">Revise o currículo antes de enviar.</p>' +
+    job.resumes.map(resume => `<p>Versão ${resume.id} · ${esc(resume.created_at)}
+      <button class="btn btn-ghost" data-download="${resume.id}" data-format="pdf">Baixar PDF</button>
+      <button class="btn btn-ghost" data-preview="${resume.id}">Visualizar PDF</button>
+      <button class="btn btn-ghost" data-download="${resume.id}" data-format="docx">Baixar DOCX</button>
+      <button class="btn btn-ghost" data-download="${resume.id}" data-format="provenance">Fontes das afirmações</button></p>`).join('');
+}
+
+const jobModeLabels = { remote: "Remoto", hybrid: "Híbrido", "on-site": "Presencial", onsite: "Presencial" };
+
+function jobDate(value) {
+  if (!value) return 'não informada';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split('-');
+    return [day, month, year].join('/');
+  }
+  const timestamp = new Date(value);
+  return Number.isNaN(timestamp.valueOf()) ? 'não informada' : timestamp.toLocaleDateString('pt-BR');
+}
+
+function renderJobCard(job) {
+  const { id, match } = job;
+  const web = job.origin === 'web' || Boolean(job.web_original_url);
+  const missing = job.description_status === 'missing';
+  const geography = match.eligibility;
+  const original = safeUrl(web ? job.web_original_url || job.original_url || job.apply_url : job.apply_url);
+  const availability = web ? (job.availability === 'listed' && job.url_status === 'verified' ? 'Listada na fonte' : 'Disponibilidade não confirmada')
+    : job.url_status === 'verified' ? '✓ Link verificado' : '⚠ Link não verificado';
+  const actionButtons = web && missing
+    ? `<button class="btn btn-primary" data-analyze-found="${id}">Colar descrição completa</button>`
+    : web ? `<button class="btn btn-primary" data-analyze-found="${id}">Analisar vaga e preparar currículo</button>`
+    : `<button class="btn btn-success" data-generate="${id}">Gerar currículo</button>
+      <button class="btn btn-ghost" data-regenerate="${id}">Gerar nova versão</button>`;
+  const source = web ? `Busca na web · ${esc(job.source_label || job.source)}` : esc(job.source);
+  const hint = [job.location_hint, jobModeLabels[job.work_mode_hint]].filter(Boolean).join(' · ');
+  return `<article class="assistant-job" data-job-id="${id}" data-geography="${geography.category}">
+    <p><strong class="geographic-badge geographic-${geography.category}">${esc(geographyLabels[geography.category])}</strong>
+      ${geography.country_tier ? 'Tier ' + esc(geography.country_tier) : ''}</p>
+    <h3>${esc(job.title)}</h3><p>${esc(geography.reasons.join(' '))}</p>
+    <p><strong>${esc(job.company)}</strong> · ${esc(job.location || 'Localização não informada')} · ${esc(jobModeLabels[job.work_mode] || job.work_mode || 'Modalidade não informada')}</p>
+    ${missing && hint ? `<p>Indicação na busca: ${esc(hint)}. Confira na fonte.</p>` : ''}
+    <p>${source} · Publicação: ${esc(jobDate(job.published_at))} · Descoberta: ${esc(jobDate(job.discovered_at))}</p>
+    ${missing ? '<p>A descrição completa não está disponível no app. Abra a página original e cole o texto para analisar a vaga.</p>'
+      : `<p>Compatibilidade profissional: <strong>${match.score}/100</strong></p><p>${esc(job.description.slice(0,300))}${job.description.length > 300 ? '…' : ''}</p>`}
+    <p>${availability} · ${esc(job.url_message)}</p>
+    <div class="assistant-toolbar">
+      ${original ? `<a class="btn btn-ghost" target="_blank" rel="noopener noreferrer" href="${esc(original)}">Abrir vaga</a>` : ''}
+      ${!web || job.source_supports_verification ? `<button class="btn btn-ghost" data-verify="${id}">Verificar link</button>` : ''}
+      ${actionButtons}
+      <label>Estado da candidatura <select data-job-status="${id}">${Object.entries(statuses).map(([key,value]) =>
+        `<option value="${key}" ${job.status === key ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
+    </div>${missing ? '' : jobExplanations(job)}${renderExistingResumes(job)}</article>`;
+}
+
 function renderJobs() {
-  const query=$('assistant-filter').value.toLowerCase(), min=Number($('assistant-min-score').value), status=$('assistant-status-filter').value;
-  const geography=$('assistant-geography-filter').value,sort=$('assistant-sort').value;
-  const shown=jobs.filter(j=>j.match.score>=min&&(!status||j.status===status)&&(!geography||j.match.eligibility.category===geography)&&`${j.company} ${j.title}`.toLowerCase().includes(query)&&j.availability!=='closed').sort((a,b)=>compareGeography(a,b,sort));
-  $('assistant-results-summary').textContent=`${shown.length} vagas exibidas de ${jobs.length} registros no histórico. Ordenadas por compatibilidade. Vagas verificadas como encerradas ficam ocultas.`;
-  $('assistant-jobs').innerHTML=shown.map((j,i)=>`<article class="assistant-job" data-job-id="${j.id}" data-geography="${j.match.eligibility.category}"><p><strong class="geographic-badge geographic-${j.match.eligibility.category}">${esc(geographyLabels[j.match.eligibility.category])}</strong> ${j.match.eligibility.country_tier?`Tier ${esc(j.match.eligibility.country_tier)}`:""}</p><h3>${esc(j.title)}</h3><p>${esc((j.match.eligibility?.reasons||[]).join(" "))}</p><p><strong>${esc(j.company)}</strong> · ${esc(j.location||'Localização não informada')} · ${esc(j.work_mode||'Modalidade não informada')}</p><p>Compatibilidade profissional: <strong>${j.match.score}/100</strong> · Fonte: ${esc(j.source)} · Publicação: ${esc(j.published_at?.slice(0,10)||'não informada')} · Descoberta: ${esc(j.discovered_at.slice(0,10))}</p><p>${esc(j.description.slice(0,300))}…</p><p>${j.url_status==='verified'?'✓ Link verificado':'⚠ Link não verificado'}: ${esc(j.url_message)}</p><div class="flex gap-sm" style="flex-wrap:wrap"><a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="${esc(safeUrl(j.apply_url))}">Abrir vaga</a><button class="btn btn-ghost" data-verify="${j.id}">Verificar link</button><button class="btn btn-success" data-generate="${j.id}">Gerar currículo</button><button class="btn btn-ghost" data-regenerate="${j.id}">Gerar nova versão</button><label>Estado da candidatura <select data-job-status="${j.id}">${Object.entries(statuses).map(([k,v])=>`<option value="${k}" ${j.status===k?'selected':''}>${v}</option>`).join('')}</select></label></div><details><summary>Mobilidade, visto e remuneração</summary><p>${esc(j.match.eligibility.immigration.message)}</p><p>${esc(j.match.eligibility.financial.message)}</p><ul>${j.match.eligibility.pending.map(p=>`<li>${esc(p.message)}</li>`).join('')}</ul></details><details><summary>Explicação do compatibilidade e requisitos</summary><p>${esc(j.match.explanation)}</p><p>${esc(j.match.recommendation)}</p>${['matches','gaps','blockers','unknowns'].map((k,i)=>`<strong>${['Correspondências','Lacunas','Possíveis eliminatórios','Conferência manual'][i]}</strong><ul>${j.match[k].map(x=>`<li>${esc(x.replace(/^Evid[^ ]* [^:]+: /,"Perfil confirmado: "))}</li>`).join('')||'<li>Nenhum item identificado</li>'}</ul>`).join('')}<strong>Requisitos obrigatórios identificados</strong><pre>${esc(j.required.join('\n')||'Sem seção explícita identificada; confira a descrição')}</pre><strong>Diferenciais identificados</strong><pre>${esc(j.preferred.join('\n')||'Não identificados')}</pre></details><details><summary>Descrição completa</summary><pre>${esc(j.description)}</pre></details>${j.resumes.length?`<h4>Currículos por versão</h4><p class="text-dim">Textos preservam o idioma das informações confirmadas; a preferência altera os títulos das seções. Revise antes de enviar.</p>`+j.resumes.map(r=>`<p>Versão ${r.id} · ${esc(r.created_at)} <button class="btn btn-ghost" data-download="${r.id}" data-format="pdf">Baixar PDF</button> <button class="btn btn-ghost" data-preview="${r.id}">Visualizar PDF</button> <button class="btn btn-ghost" data-download="${r.id}" data-format="docx">Baixar DOCX</button> <button class="btn btn-ghost" data-download="${r.id}" data-format="provenance">Fontes das afirmações</button></p>`).join(''):''}</article>`).join('')||'<p>Nenhum resultado com estes filtros. Adicione empresas nas fontes, amplie os cargos ou reduza a pontuação mínima. Nenhuma vaga será fabricada.</p>';
+  const query = $('assistant-filter').value.toLowerCase();
+  const min = Number($('assistant-min-score').value);
+  const status = $('assistant-status-filter').value;
+  const geography = $('assistant-geography-filter').value;
+  const sort = $('assistant-sort').value;
+  const shown = jobs.filter(job => (job.description_status === 'missing' || job.match.score >= min)
+    && (!status || job.status === status)
+    && (!geography || job.match.eligibility.category === geography)
+    && `${job.company} ${job.title}`.toLowerCase().includes(query) && job.availability !== 'closed')
+    .sort((a, b) => {
+      if (sort === 'recommended' && a.match.eligibility.category !== 'outside' && b.match.eligibility.category !== 'outside') {
+        const priority = (b.web_priority || 0) - (a.web_priority || 0);
+        if (priority) return priority;
+      }
+      return compareGeography(a, b, sort);
+    });
+  $('assistant-results-summary').textContent = `${shown.length} vagas de ${jobs.length} registros no histórico. Vagas verificadas como encerradas ficam ocultas.`;
+  $('assistant-jobs').innerHTML = shown.map(renderJobCard).join('') || '<p>Nenhuma vaga para os filtros atuais.</p>';
 }
 async function refresh() {jobs=(await apiFetch('/api/assistant/jobs')).jobs;renderJobs();}
 async function download(id,format,preview=false) {
@@ -168,7 +261,7 @@ export async function loadAssistant(page='profile') {
       $('assistant-new-category').innerHTML=Object.entries(categories).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
       $('assistant-status-filter').insertAdjacentHTML('beforeend',Object.entries(statuses).map(([k,v])=>`<option value="${k}">${v}</option>`).join(''));
       showFacts(); showCities();showSources(); initEvents();
-      refreshPastedJobs = bindPastedJobs({save});
+      pastedJobs = bindPastedJobs({save});
     }
     if (!renderInterview) {
       renderInterview = await bindInterview({
@@ -183,7 +276,7 @@ export async function loadAssistant(page='profile') {
         aiAvailable: () => config.llm.available,
       });
     }
-    await Promise.all([refresh(), page === 'jobs' ? refreshPastedJobs() : null]);
+    await Promise.all([refresh(), page === 'jobs' ? pastedJobs.refresh() : null]);
   } catch(e) {message(e.message,true);}
 }
 function applyReviewedProfile(review) {
@@ -250,7 +343,7 @@ function reviewInterview(state, done) {
 function initEvents() {
   bindMobility(()=>{markDirty('preferences');showCities();});
   $('screen-assistant').addEventListener('input',e=>{
-    if(e.target.id==='assistant-filter'||e.target.id==='assistant-status-filter'||e.target.closest('#assistant-interview'))return;
+    if(e.target.id==='assistant-filter'||e.target.id==='assistant-status-filter'||e.target.id==='assistant-web-consent'||e.target.closest('#assistant-interview'))return;
     const page=e.target.closest('[data-assistant-page]')?.dataset.assistantPage;
     if(page)markDirty(page);
     const fact = e.target.closest('#assistant-facts .assistant-fact');
@@ -302,6 +395,18 @@ function initEvents() {
   };
   $('assistant-save').onclick=()=>action(async()=>{await save();await refresh();});
   $('assistant-refresh').onclick=()=>action(refresh);
+  $('assistant-web-search').onclick = () => action(async () => {
+    if (!$('assistant-web-consent').checked) {
+      $('assistant-web-consent').focus();
+      throw new Error('Autorize o envio dos termos de busca antes de continuar.');
+    }
+    await save();
+    message('Buscando vagas na web e conferindo fontes disponíveis…');
+    const result = await task('/api/assistant/search-web', {consent: true});
+    $('assistant-web-consent').checked = false;
+    await refresh();
+    message([`Busca concluída. ${result.job_ids.length} vagas no resultado.`, ...result.errors].join('\n'));
+  });
   $('assistant-search').onclick=()=>action(async()=>{await save();message('Pesquisando APIs públicas e verificando até cinco links…');const r=await task('/api/assistant/search');await refresh();message(`Busca concluída: ${r.received} registros recebidos, ${r.job_ids.length} vagas neste resultado.\n${r.errors.join('\n')}`);});
   $('assistant-ai-test').onclick=()=>action(async()=>{
     const draft=readAI('ai');
@@ -350,7 +455,8 @@ function initEvents() {
   $('assistant-kb').onclick=()=>action(async()=>{collectEntries();const r=await apiFetch('/api/assistant/kb-suggestions');const ids=new Set(entries.map(e=>e.id));entries.push(...r.entries.filter(e=>!ids.has(e.id)));showFacts();markDirty('profile');message('Sugestões do perfil antigo adicionadas para revisão. Confira a origem antes de confirmar.');});
   $('assistant-jobs').onclick=e=>action(async()=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.generate||b.dataset.regenerate){await save();message('Preparando currículo com informações confirmadas…');const r=await task(`/api/assistant/jobs/${b.dataset.generate||b.dataset.regenerate}/resume`,{use_ai:$('assistant-use-ai').checked,force:!!b.dataset.regenerate});await refresh();message(`Currículo ${r.cached?'recuperado do cache':'gerado e validado'}: ${r.validation.pages} página(s), ${r.validation.extracted_characters} caracteres extraídos.`);}
+    if (b.dataset.analyzeFound) pastedJobs.openDiscoveredJob(jobs.find(job => job.id === Number(b.dataset.analyzeFound)));
+    else if(b.dataset.generate||b.dataset.regenerate){await save();message('Preparando currículo com informações confirmadas…');const r=await task(`/api/assistant/jobs/${b.dataset.generate||b.dataset.regenerate}/resume`,{use_ai:$('assistant-use-ai').checked,force:!!b.dataset.regenerate});await refresh();message(`Currículo ${r.cached?'recuperado do cache':'gerado e validado'}: ${r.validation.pages} página(s), ${r.validation.extracted_characters} caracteres extraídos.`);}
     else if(b.dataset.verify){message('Verificando link e correspondência da vaga…');const r=await task(`/api/assistant/jobs/${b.dataset.verify}/verify`);await refresh();message(r.message);}
     else if(b.dataset.download)await download(b.dataset.download,b.dataset.format);
     else if(b.dataset.preview)await download(b.dataset.preview,'pdf',true);

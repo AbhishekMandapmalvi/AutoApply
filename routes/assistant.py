@@ -12,7 +12,7 @@ from pydantic import ValidationError
 import app_state
 from config.settings import AppConfig, get_data_dir, load_config, merge_search_criteria, save_config
 from core.ai_configuration import public_llm, resolve_draft
-from core.ai_engine import AIProviderError
+from core.ai_engine import AIProviderError, web_search_available
 from core.assisted_matching import evaluate
 from core.assisted_workflow import (
     STATES,
@@ -21,6 +21,8 @@ from core.assisted_workflow import (
     list_jobs,
     save_payload,
     search_jobs,
+    search_web_jobs,
+    web_job_priority,
 )
 from core.document_parser import extract_import_text
 from core.interview import load_interview
@@ -28,6 +30,7 @@ from core.job_discovery import verify_url
 from core.location_rules import geographic_rank
 from core.profile_import import basic_text_draft, draft_profile, intelligent_draft
 from core.profile_schema import reconcile_import
+from core.web_job_sources import is_supported_source, resolve_web_source
 from core.work_preferences import outside_preferences
 
 assistant_bp = Blueprint("assistant", __name__)
@@ -174,17 +177,44 @@ def jobs():
             config.profile, config.search_criteria, job, config.company_blacklist
         )
         job["outside_preferences"] = outside_preferences(job["match"])
-    result.sort(key=lambda job: geographic_rank(job["match"]), reverse=True)
+        if job.get("origin") == "web" or job.get("web_original_url"):
+            job["web_priority"] = web_job_priority(config.profile, job, job["match"])
+            source_url = job.get("web_original_url") or job.get("original_url") or job["apply_url"]
+            job["source_supports_verification"] = is_supported_source(source_url)
+    result.sort(
+        key=lambda job: (
+            job["match"]["eligibility"]["category"] != "outside",
+            job.get("web_priority", 0),
+            geographic_rank(job["match"]),
+        ),
+        reverse=True,
+    )
     return jsonify(jobs=result)
+
+
+def _require_approved_interview():
+    interview = load_interview(get_data_dir())
+    if interview is not None and interview.status != "approved":
+        abort(409, description="Revise e aprove seu perfil em Meu perfil antes de pesquisar vagas.")
 
 
 @assistant_bp.post("/api/assistant/search")
 def search():
-    interview = load_interview(get_data_dir())
-    if interview is not None and interview.status != "approved":
-        abort(409, description="Revise e aprove seu perfil em Meu perfil antes de pesquisar vagas.")
+    _require_approved_interview()
     config = current_config()
     return _task(lambda: search_jobs(app_state.db, config))
+
+
+@assistant_bp.post("/api/assistant/search-web")
+def search_web():
+    request_data = request.get_json(silent=True)
+    if not isinstance(request_data, dict) or request_data.get("consent") is not True:
+        abort(400, description="Autorize o envio das preferências profissionais para buscar na web.")
+    _require_approved_interview()
+    config = current_config()
+    if not web_search_available(config.llm):
+        abort(422, description="A busca na web requer uma chave da OpenAI e um modelo com Pesquisa na Web via Responses. Abra Configurações.")
+    return _task(lambda: search_web_jobs(app_state.db, config))
 
 
 @assistant_bp.get("/api/assistant/tasks/<task_id>")
@@ -218,7 +248,21 @@ def verify(job_id):
     job = _job(job_id)
 
     def run():
-        job.update(verify_url(job))
+        if job.get("origin") == "web" or job.get("web_original_url"):
+            source_url = job.get("web_original_url") or job.get("original_url") or job["apply_url"]
+            update = resolve_web_source({**job, "original_url": source_url})
+            if update.get("description_status") == "missing" and job.get("description"):
+                for key in ("description", "description_status"):
+                    update.pop(key, None)
+                if update["availability"] == "unknown":
+                    update["url_message"] = (
+                        "A disponibilidade segue incerta. A descrição é de uma consulta anterior."
+                    )
+            job.update(update)
+        else:
+            job.update(verify_url(job))
+        config = current_config()
+        job["match"] = evaluate(config.profile, config.search_criteria, job, config.company_blacklist)
         save_payload(app_state.db, job)
         return dict(url_status=job["url_status"], message=job["url_message"])
 
