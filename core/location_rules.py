@@ -10,6 +10,33 @@ from core.geo_names import ALIASES, countries_in, country, fold
 PRIORITIES = {"S": 5, "A": 4, "B": 3, "C": 2, "D": 1, None: 0}
 
 
+_REMOTE_EXCLUSION_BEFORE_COUNTRY = re.compile(
+    r"\b(?:(?:not|never|cannot|can not|can['’]t|do(?:es)?n['’]t)\s+"
+    r"(?:hire|hiring|recruit|recruiting|accept|"
+    r"accepting|open|available|eligible)|nao\s+(?:contrata(?:mos|m)?|aceita(?:mos|m)?|"
+    r"(?:esta|estamos)\s+(?:disponiveis?|contratando)|ha\s+contratacao)|"
+    r"exclud(?:e|es|ing)|except|exceto|exclu(?:i|em|imos|indo))\b"
+)
+_REMOTE_EXCLUSION_AFTER_COUNTRY = re.compile(
+    r"\b(?:(?:is|are)\s+(?:excluded|ineligible|not\s+(?:eligible|included|supported))|"
+    r"(?:esta|estao|fica|ficam|e|sao)\s+excluid[oa]s?)\b"
+)
+_REMOTE_RESIDENCE = re.compile(
+    r"\b(?:residents? (?:of|in)|(?:must be|only) based in|(?:candidates?|applicants?)"
+    r" (?:currently )?based in|must (?:live|reside) in|restricted to|only (?:in|from)|"
+    r"resid[ei]ntes? (?:no|do|em)|(?:deve|devem) (?:morar|residir) (?:no|na|em)|"
+    r"contratacao (?:no|em)|aberta? (?:ao|para o)|open to)\b"
+)
+_REMOTE_HQ = re.compile(
+    r"\b(?:hq|headquarters|sede|escritorio|office|(?:team|company|employer) (?:is )?based|"
+    r"(?:equipe|empresa|time) (?:esta )?basead[oa])\b"
+)
+_REMOTE_WORLDWIDE = (
+    r"(?:remote worldwide|worldwide remote|remote globally|work from anywhere in the world|"
+    r"remoto (?:mundial|global)|abert[ao] ao mundo)"
+)
+
+
 def city(value):
     value = fold(value)
     if re.search(r"\b(estado|state|statewide)\b", value):
@@ -62,52 +89,53 @@ def remote_scope(job, configured=()):
             }
         return found
 
-    explicit = job.get("remote_countries") or []
-    if isinstance(explicit, str):
-        explicit = [explicit]
-    scopes = [{country(c) for c in explicit}] if explicit else []
-    excluded = {country(c) for c in (job.get("remote_excluded_countries") or [])}
+    def country_values(values):
+        if isinstance(values, str):
+            values = re.split(r"[,;|\n]", values)
+        return {country(name) for name in (values or []) if isinstance(name, str) and name.strip()}
+
+    explicit = country_values(job.get("remote_countries"))
+    scopes = [explicit] if explicit else []
+    excluded = country_values(job.get("remote_excluded_countries"))
     location = fold(job.get("location", ""))
-    restriction = fold(job.get("remote_restrictions", ""))
-    text = fold(job.get("description", "")) + " " + restriction
-    if re.search(r"\b(?:remote|remoto)\b", location) and not re.search(
-        r"\b(?:hq|headquarters)\b", location
-    ):
-        location_scope = names_in(location)
-        if location_scope:
+    restriction = str(job.get("remote_restrictions") or "")
+    text = str(job.get("description") or "") + "\n" + restriction
+    if re.search(r"\b(?:remote|remoto)\b", location) and not _REMOTE_HQ.search(location):
+        location_is_exclusion = _REMOTE_EXCLUSION_BEFORE_COUNTRY.search(
+            location
+        ) or _REMOTE_EXCLUSION_AFTER_COUNTRY.search(location)
+        if location_is_exclusion:
+            text += "\n" + location
+        elif location_scope := names_in(location):
             scopes.append(location_scope)
-    for sentence in re.split(r"[.;\n]", text):
-        negative = re.search(
-            r"\b(?:not (?:open|available|hiring)|cannot hire|can not hire|nao contrata|exclud(?:e|es|ing)|except)\b",
-            sentence,
-        )
-        if negative:
-            excluded |= names_in(sentence[negative.end() :])
+
+    for clause in re.split(r"[.!?;\r\n]|\b(?:but|whereas|porem|mas)\b", text, flags=re.I):
+        sentence = fold(clause)
+        if reverse := _REMOTE_EXCLUSION_AFTER_COUNTRY.search(sentence):
+            excluded |= names_in(sentence[: reverse.start()])
             continue
-        country_only = re.search(r"\b(?:us|uk|br)\s+(?:only|residents? only)\b", sentence)
-        if country_only:
+        if negative := _REMOTE_EXCLUSION_BEFORE_COUNTRY.search(sentence):
+            excluded |= names_in(sentence[negative.end() :])
+            sentence = sentence[: negative.start()]
+        if country_only := re.search(r"\b(?:us|uk|br)\s+(?:only|residents? only)\b", sentence):
             scopes.append(names_in(country_only[0]))
-        restriction_match = re.search(
-            r"\b(?:residents? (?:of|in)|based in|must (?:live|reside) in|restricted to|only (?:in|from)|resid[ei]ntes? (?:no|do|em)|contratacao (?:no|em)|aberta? (?:ao|para o)|open to)\b",
-            sentence,
-        )
-        if restriction_match and not re.search(
-            r"\b(?:not|no|nao)\b", sentence[: restriction_match.start()]
-        ):
-            scope = names_in(sentence[restriction_match.end() :])
-            if scope:
-                scopes.append(scope)
-    if restriction and not re.search(r"\b(?:not|nao|except|excluding)\b", restriction):
-        scope = names_in(restriction)
-        if scope:
-            scopes.append(scope)
+        if restriction_match := _REMOTE_RESIDENCE.search(sentence):
+            if not re.search(r"\b(?:not|no|nao)\b", sentence[: restriction_match.start()]):
+                if scope := names_in(sentence[restriction_match.end() :]):
+                    scopes.append(scope)
+
+    # Some providers use this field for a list of country names rather than prose.
+    if restriction:
+        raw_names = country_values(restriction)
+        if raw_names and raw_names <= set(ALIASES.values()) | {
+            country(name) for name in configured
+        }:
+            scopes.append(raw_names)
+    phrases = fold(text + " " + location)
     worldwide = job.get("remote_worldwide") is True or bool(
-        re.search(
-            r"\b(?:remote worldwide|work from anywhere in the world|remoto mundial|abert[ao] ao mundo)\b",
-            text + " " + location,
-        )
+        re.search(rf"\b{_REMOTE_WORLDWIDE}\b", phrases)
     )
-    if re.search(r"\b(?:not|nao)\s+(?:remote worldwide|remoto mundial)\b", text + " " + location):
+    if re.search(rf"\b(?:not|nao)\s+{_REMOTE_WORLDWIDE}\b", phrases):
         worldwide = False
     accepted = (set.intersection(*scopes) if scopes else set()) - excluded
     return accepted, worldwide and not scopes, excluded
@@ -270,14 +298,23 @@ def location_eligibility(profile, criteria, job):
         category = "outside"
         reasons.append("Modalidade não aceita nas preferências.")
     elif mode in ("hybrid", "on-site"):
-        location = city(job.get("attendance_location") or job.get("location", ""))
-        allowed = [city(c) for c in mobility.direct_locations]
-        matching = [c for c in allowed if c and location and c[0] == location[0]]
+        published_location = job.get("attendance_location") or job.get("location", "")
+        location = city(published_location)
+        allowed = [city(value) for value in mobility.direct_locations]
+        name, state, _ = location or (fold(published_location), "", "")
+        matching = [entry for entry in allowed if entry and entry[0] == name]
         direct = [
-            c
-            for c in matching
-            if (not c[1] or c[1] == location[1]) and (not c[2] or c[2] == location[2])
+            entry
+            for entry in matching
+            if location
+            and (not entry[1] or entry[1] == state)
+            and (not entry[2] or entry[2] == nation)
         ]
+        possibly_direct = any(
+            (not entry[1] or not state or entry[1] == state)
+            and (not entry[2] or not nation or entry[2] == nation)
+            for entry in matching
+        )
         if len(nations) > 1:
             note(
                 "country_ambiguous",
@@ -290,6 +327,9 @@ def location_eligibility(profile, criteria, job):
             reasons.append(
                 "Localidade diretamente aceita para comparecimento presencial ou híbrido."
             )
+        elif possibly_direct:
+            reasons.append("Confirme estado e país da cidade de comparecimento.")
+            note("city_ambiguous", reasons[-1])
         elif nation:
             relocate({nation})
             if category == "relocation" and not location:
@@ -297,9 +337,6 @@ def location_eligibility(profile, criteria, job):
                     "city_unknown",
                     "País selecionado; confirme a cidade para avaliar a mudança. Não é necessário cadastrar o município nas preferências.",
                 )
-        elif matching:
-            reasons.append("Confirme estado e país da cidade de comparecimento.")
-            note("city_ambiguous", reasons[-1])
         else:
             reasons.append(
                 "Localização presencial incompleta; confirme cidade e país, sem incompatibilidade presumida."

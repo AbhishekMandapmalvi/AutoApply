@@ -41,6 +41,12 @@ def test_web_search_to_history_and_paste_in_chromium(config, monkeypatch, tmp_pa
 
     db = Database(tmp_path / "app.db")
     monkeypatch.setattr(app_state, "db", db)
+    archived = normalize_job("greenhouse", "archive", {
+        "id": 10, "title": "Vaga já encerrada", "absolute_url": "https://job-boards.greenhouse.io/archive/jobs/10",
+        "content": "Uma vaga de uma busca anterior.",
+    })
+    archived["availability"] = "closed"
+    persist_job(db, archived, evaluate(config.profile, config.search_criteria, archived))
     provider = Mock(return_value=(json.dumps({"jobs": [
         {"title": "Analista remoto", "company": "Empresa Brasil", "url": WEB_URL,
          "location_hint": "Brasil", "work_mode_hint": "remote"},
@@ -63,7 +69,7 @@ def test_web_search_to_history_and_paste_in_chromium(config, monkeypatch, tmp_pa
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page = browser.new_page(viewport={"width": 320, "height": 740})
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(f"http://127.0.0.1:{server.server_port}")
@@ -74,8 +80,19 @@ def test_web_search_to_history_and_paste_in_chromium(config, monkeypatch, tmp_pa
             page.locator("#assistant-web-consent").check()
             page.locator("#assistant-web-search").click()
             expect(page.locator("#assistant-message")).to_contain_text("2 vagas no resultado")
+            expect(page.locator("#assistant-list-title")).to_have_text("Resultados da busca")
+            expect(page.locator("#assistant-list-title")).to_be_focused()
+            position = page.locator("#assistant-list-title").bounding_box()
+            navbar_height = page.locator("#navbar").bounding_box()["height"]
+            assert position["y"] >= navbar_height
+            assert page.locator("#job-navigation").bounding_box()["y"] >= navbar_height
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             cards = page.locator(".assistant-job")
             expect(cards).to_have_count(2)
+            page.screenshot(path=str(tmp_path / "job-results-mobile.png"))
+            page.set_viewport_size({"width": 1280, "height": 900})
+            page.locator('[data-job-view="results"]').click()
+            page.screenshot(path=str(tmp_path / "job-results-desktop.png"))
             expect(cards.first).to_contain_text("Analista em Curitiba")
             expect(cards.first).to_contain_text("Listada na fonte")
             partial = cards.filter(has_text="Analista remoto")
@@ -88,9 +105,14 @@ def test_web_search_to_history_and_paste_in_chromium(config, monkeypatch, tmp_pa
             expect(page.locator("#pasted-url")).to_have_value(WEB_URL)
             expect(page.locator("#pasted-description")).to_have_value("")
             expect(page.locator("#pasted-description")).to_be_focused()
+            page.locator('[data-job-view="results"]').click()
             cards.first.get_by_role("button", name="Analisar vaga e preparar currículo").click()
             expect(page.locator("#pasted-description")).to_have_value(DESCRIPTION)
             expect(page.locator("#pasted-analysis-consent")).not_to_be_checked()
+            page.locator('[data-job-view="history"]').click()
+            expect(page.locator("#assistant-list-title")).to_have_text("Histórico de vagas")
+            expect(cards).to_have_count(3)
+            expect(cards.filter(has_text="Vaga já encerrada")).to_contain_text("Encerrada")
             assert not errors
             browser.close()
     finally:
@@ -98,7 +120,7 @@ def test_web_search_to_history_and_paste_in_chromium(config, monkeypatch, tmp_pa
     verified.assert_called_once()
     provider.assert_called_once()
     assert "lia@example.invalid" not in provider.call_args.args[1]
-    assert len(list_jobs(db)) == 2
+    assert len(list_jobs(db)) == 3
 
 
 def test_ats_aliases_deduplicate_and_keep_complete_description(config, monkeypatch, tmp_path):

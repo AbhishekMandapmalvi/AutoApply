@@ -90,6 +90,7 @@ def test_pasted_vacancy_full_workflow_in_chromium(application):
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(address)
         page.locator('[data-screen="assistant"]').click()
+        page.locator('[data-job-view="compare"]').click()
 
         page.locator("#pasted-title").fill("Auxiliar de estoque")
         page.locator("#pasted-company").fill("Depósito Teste")
@@ -97,6 +98,7 @@ def test_pasted_vacancy_full_workflow_in_chromium(application):
         page.locator("#pasted-description").fill(DESCRIPTION)
         page.locator("#pasted-analysis-consent").check()
         page.locator("#pasted-compare").click()
+        expect(page.locator("#pasted-job-form")).to_have_attribute("inert", "")
         expect(page.locator("#pasted-gaps")).to_contain_text("2 de 3 requisitos obrigatórios")
         missing = page.locator(".pasted-missing")
         expect(missing).to_have_count(2)
@@ -112,6 +114,7 @@ def test_pasted_vacancy_full_workflow_in_chromium(application):
         page.locator("#pasted-draft-consent").check()
         page.locator("#pasted-prepare").click()
         expect(page.locator(".pasted-claim")).to_have_count(2)
+        expect(page.locator("#pasted-job-title")).to_have_text("Revisar currículo")
         page.get_by_text("Comparar com fatos de origem", exact=True).first.click()
         expect(page.locator(".pasted-claim").first).to_contain_text(CONFIRMED)
         expect(page.locator("#pasted-downloads")).to_be_hidden()
@@ -130,10 +133,21 @@ def test_pasted_vacancy_full_workflow_in_chromium(application):
             assert CONFIRMED in " ".join(text.split())
             assert SECOND not in text
             assert "SAP" not in text and "Excel" not in text
-        expect(page.locator("#pasted-message")).to_contain_text("Download enviado")
+        expect(page.locator("#pasted-draft-message")).to_contain_text("Download enviado")
+
+        page.locator("#pasted-edit").click()
+        expect(page.locator("#pasted-description")).to_be_focused()
+        edited = "Requisitos para outra vaga de analista financeiro."
+        page.locator("#pasted-description").fill(edited)
+        expect(page.locator("#pasted-prepare")).to_be_hidden()
+        expect(page.locator("#pasted-approve")).to_be_hidden()
+        expect(page.locator("#pasted-downloads")).to_be_hidden()
+        expect(page.locator('[data-job-view="resume"]')).to_be_hidden()
+        expect(page.locator("#pasted-description")).to_have_value(edited)
 
         page.reload()
         page.locator('[data-screen="assistant"]').click()
+        page.locator('[data-job-view="history"]').click()
         page.locator("#pasted-history").select_option(str(job_id))
         expect(page.locator("#pasted-downloads")).to_be_visible()
         expect(page.get_by_role("checkbox", name="Incluir item 2")).not_to_be_checked()

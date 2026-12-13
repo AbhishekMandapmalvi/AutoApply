@@ -122,9 +122,15 @@ def test_guided_workflow_in_chromium(tmp_path, monkeypatch):
             expect(page.locator("#assistant-location-summary")).to_contain_text("São Paulo")
             page.locator('[data-screen="my-profile"]').click()
             expect(page.locator("#contact-first_name")).to_have_value("Candidata")
+            page.locator("#assistant-disclosure-rules > summary").click()
+            page.locator("#assistant-add-disclosure").click()
+            rule = 'Não divulgar o nome "Cliente Exemplo" no currículo.'
+            page.locator("[data-profile-rule]").fill(rule)
             page.locator("#assistant-save").click()
             expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
-            assert load_config().profile.career_entries[0].confirmed
+            profile = load_config().profile
+            assert profile.career_entries[0].confirmed
+            assert profile.generation_constraints[0]["text"] == rule
             page.locator('[data-screen="assistant"]').click()
             page.locator("#assistant-search").click()
             expect(page.locator(".assistant-job")).to_have_count(1, timeout=15000)

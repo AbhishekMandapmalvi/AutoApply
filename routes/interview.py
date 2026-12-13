@@ -1,10 +1,10 @@
 """Local API for conducting and resuming the profile interview."""
 
 import threading
-from typing import Literal
+from typing import Annotated, Literal
 
 from flask import Blueprint, abort, jsonify, request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from config.settings import get_data_dir
 from core.interview import load_interview, record_answer, save_interview, start_interview
@@ -20,6 +20,7 @@ class InterviewRequest(BaseModel):
     action: Literal["start", "answer", "skip", "pause", "resume", "finish", "approve"]
     revision: int | None = Field(default=None, ge=0)
     answer: str = Field(default="", max_length=4500)
+    draft: Annotated[str, StringConstraints(strip_whitespace=False, max_length=4500)] | None = None
     use_ai: bool = False
 
 
@@ -54,10 +55,14 @@ def _update(command):
     elif state is None or state.revision != command.revision:
         abort(409, description="A entrevista mudou. Atualize a página para carregar a pergunta atual.")
     elif action == "pause" and state.status == "active":
+        if command.draft is not None:
+            state.draft = command.draft
         state.status = "paused"
     elif action == "resume" and state.status in ("paused", "review", "approved") and state.topic:
         state.status = "active"
     elif action == "finish" and state.status in ("active", "paused"):
+        if state.status == "active" and command.draft is not None:
+            state.draft = command.draft
         state.status = "review"
     elif action == "approve" and state.status in ("review", "approved"):
         state.status = "approved"
@@ -75,6 +80,7 @@ def _update(command):
             abort(400, description=str(error))
         except RuntimeError as error:
             abort(422, description=str(error))
+        state.draft = ""
     else:
         abort(409, description="Essa ação não está disponível na etapa atual da entrevista.")
 

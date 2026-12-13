@@ -38,11 +38,16 @@ def test_interview_api_saves_turns_and_checks_revision(tmp_path, monkeypatch):
     assert answered["preferences"] == {"job_titles": ["Desenvolvimento", "QA"]}
     assert not answered["exchanges"][0]["used_ai"]
     assert update("skip", start["revision"]).status_code == 409
-    paused = update("pause", answered["revision"]).json["interview"]
+    paused = update("pause", answered["revision"], draft="Um rascunho\n  ").json["interview"]
+    assert paused["draft"] == "Um rascunho\n  "
+    assert paused["exchanges"] == answered["exchanges"]
     assert client.get(url, headers=auth).json["interview"] == paused
     resumed = update("resume", paused["revision"]).json["interview"]
     assert resumed["question"] == paused["question"]
-    finished = update("finish", resumed["revision"]).json["interview"]
+    assert resumed["draft"] == paused["draft"]
+    skipped = update("skip", resumed["revision"]).json["interview"]
+    assert skipped["draft"] == ""
+    finished = update("finish", skipped["revision"]).json["interview"]
     assert update("approve", finished["revision"]).json["interview"]["status"] == "approved"
 
 

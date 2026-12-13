@@ -412,6 +412,61 @@ def test_remote_scope_never_converts_hq_or_negative_clauses_to_permission(
     assert location_eligibility(profile, criteria, job)["category"] == expected
 
 
+@pytest.mark.parametrize(
+    "description,expected",
+    [
+        ("Remote worldwide. We do not hire in Brazil.", "outside"),
+        ("Remote worldwide. Brazil is excluded.", "outside"),
+        ("Remote worldwide. Sorry, we don’t hire in Brazil.", "outside"),
+        ("Remote worldwide except Brazil.", "outside"),
+        ("Remoto mundial.\nNão contratamos no Brasil.", "outside"),
+        ("Remoto mundial. Brasil está excluído.", "outside"),
+        ("Remote worldwide. Team is based in the United States.", "remote"),
+        ("Remoto mundial. Nossa equipe está baseada nos Estados Unidos.", "remote"),
+        ("Applicants must be based in the United States.", "outside"),
+        ("Candidates based in Brazil are eligible.", "remote"),
+    ],
+)
+def test_remote_hiring_exclusions_are_distinguished_from_team_location(
+    profile, criteria, description, expected
+):
+    criteria.mobility.destinations = []
+    job = vacancy("Remote", "remote")
+    job["description"] = description
+
+    assert location_eligibility(profile, criteria, job)["category"] == expected
+
+
+def test_remote_labels_and_structured_exclusions(profile, criteria):
+    criteria.mobility.destinations = []
+    job = vacancy("Remote (Team is based in the United States)", "remote")
+    assert location_eligibility(profile, criteria, job)["category"] == "review"
+
+    job = vacancy("Remote worldwide except Brazil", "remote")
+    assert location_eligibility(profile, criteria, job)["category"] == "outside"
+
+    job = vacancy("Remote worldwide", "remote", remote_excluded_countries="Brazil")
+    assert location_eligibility(profile, criteria, job)["category"] == "outside"
+
+
+@pytest.mark.parametrize(
+    "location,expected",
+    [
+        ("Sao Paulo", "review"),
+        ("São Paulo, Brasil", "review"),
+        ("São Paulo, SP", "direct"),
+        ("Guarapuava, SP, Brasil", "outside"),
+    ],
+)
+def test_in_person_city_with_partial_published_details(profile, criteria, location, expected):
+    criteria.mobility.domestic_relocation = False
+    result = location_eligibility(profile, criteria, vacancy(location, "onsite", country="BR"))
+
+    assert result["category"] == expected
+    if expected == "review":
+        assert any(pending["code"] == "city_ambiguous" for pending in result["pending"])
+
+
 def test_search_ranks_before_limit_and_preference_changes_reevaluate_history(
     profile, criteria, tmp_path, monkeypatch
 ):

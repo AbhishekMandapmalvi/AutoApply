@@ -265,5 +265,6 @@ def discover_web(config: AppConfig) -> tuple[list[dict], list[str]]:
     _check_sources(jobs)
     warnings = []
     if discarded:
-        warnings.append(f"{discarded} resultados descartados por falta de fonte válida ou dados do anúncio.")
+        count = "1 resultado descartado" if discarded == 1 else f"{discarded} resultados descartados"
+        warnings.append(f"{count} por falta de fonte válida ou dados do anúncio.")
     return jobs, warnings

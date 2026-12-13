@@ -18,6 +18,8 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+html { scroll-padding-top: 4.5rem; }
+
 body {
   background: var(--bg);
   color: var(--text);
@@ -308,3 +310,36 @@ dialog::backdrop { background: #0009; }
 .pasted-claim { padding-block: .6rem; border-top: 1px solid var(--border, #777); }
 .pasted-draft-paper h5 { font-size: 1em; margin-block: .75rem .35rem; }
 @media (max-width: 850px) { .pasted-comparison { grid-template-columns: 1fr; } }
+
+.vacancy-nav { gap: .5rem; }
+.vacancy-nav [aria-current] { border-color: var(--focus); background: var(--panel); }
+.vacancy-nav [data-job-view="history"] { margin-inline-start: auto; }
+.vacancy-filters { margin-block: 1rem; }
+#assistant-result-warnings { white-space: pre-wrap; }
+#pasted-draft-message:empty, #pasted-message:empty { display: none; }
+#pasted-history { display: block; max-width: min(28rem, 100%); margin-top: .35rem; }
+#pasted-gaps { padding-inline-start: .65rem; border-inline-start: 3px solid var(--focus); }
+#pasted-draft-message, #pasted-message { white-space: pre-wrap; }
+#pasted-downloads { margin: 0; }
+
+@media (max-width: 850px) {
+  #pasted-job[data-step="resume"] #pasted-cv { grid-row: 1; }
+}
+
+@media (max-width: 760px) {
+  html { scroll-padding-top: 7.5rem; }
+  .nav-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .nav-tabs a { height: 100%; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 500px) {
+  .vacancy-nav [data-job-view="history"] { margin-inline-start: 0; }
+}
+
+@media (max-width: 360px) {
+  html { scroll-padding-top: 9.5rem; }
+  .nav-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

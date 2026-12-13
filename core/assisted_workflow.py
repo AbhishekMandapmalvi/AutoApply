@@ -13,6 +13,7 @@ from PyPDF2 import PdfReader
 
 from config.ai_destination import DEFAULT_MODELS, destination
 from core.assisted_matching import evaluate, select_entries, use_ai_selection
+from core.disclosure import disclosure_filter, disclosure_revision, profile_for_resume
 from core.geo_names import countries_in, country
 from core.job_discovery import canonical_url, discover, now, verify_url
 from core.location_rules import geographic_rank
@@ -39,7 +40,7 @@ def encode(data):
 
 
 def persist_job(db, job, analysis, *, existing_only=False):
-    """Atomic dedup by provider ID, canonical URL, or company/title/location."""
+    """Keep each source posting and its application history on the same record."""
     original = canonical_url(job.get("original_url"))
     reference = source_reference(job.get("original_url")) or source_reference(job["apply_url"])
     provider, board, posting_id = reference or ("", "", "")
@@ -50,11 +51,11 @@ def persist_job(db, job, analysis, *, existing_only=False):
             """SELECT a.id, j.payload, j.discovered_at FROM applications a
             LEFT JOIN discovered_jobs j ON j.application_id=a.id
             WHERE (a.external_id=? AND a.platform=?) OR j.canonical_url=?
-               OR (j.canonical_url=? AND j.canonical_url<>'') OR j.fingerprint=?
+               OR (j.canonical_url=? AND j.canonical_url<>'')
                OR (? <> '' AND ((a.platform=? AND a.external_id=?)
                    OR json_extract(j.payload, '$.provider_key')=?))
             LIMIT 1""",
-            (job["external_id"], job["source"], job["canonical_url"], original, job["fingerprint"],
+            (job["external_id"], job["source"], job["canonical_url"], original,
              provider_key, provider, f"{board}:{posting_id}", provider_key),
         ).fetchone()
         stamp = now()
@@ -69,17 +70,26 @@ def persist_job(db, job, analysis, *, existing_only=False):
                     job["web_original_url"] = previous["web_original_url"]
                 if job.get("description_status") == "missing" and previous.get("description"):
                     web_url = job.get("web_original_url")
-                    closed = job.get("availability") == "closed"
-                    status = {key: job[key] for key in ("availability", "url_status", "url_message", "checked_at") if key in job}
+                    latest_check = {
+                        key: job[key]
+                        for key in ("availability", "url_status", "url_message", "checked_at")
+                        if key in job
+                    }
                     job, analysis = previous, previous.get("match", analysis)
                     if web_url:
                         job["web_original_url"] = web_url
-                    if closed:
-                        job.update(status)
+                    if latest_check.get("checked_at") or latest_check.get("availability") == "closed":
+                        job.update(latest_check)
+                        if job.get("availability") == "unknown":
+                            job["url_message"] = (
+                                "A consulta mais recente não confirmou se a vaga está aberta. "
+                                "A descrição é de uma consulta anterior."
+                            )
                 elif (
                     previous["description"] == job["description"]
                     and previous["apply_url"] == job["apply_url"]
                     and job["url_status"] == "unverified"
+                    and not job.get("checked_at")
                 ):
                     for key in ("url_status", "url_message", "checked_at", "availability"):
                         if key in previous:
@@ -231,6 +241,9 @@ def search_web_jobs(db, config):
         filtered = []
         for job in jobs:
             analysis = evaluate(config.profile, criteria, job, config.company_blacklist)
+            if job.get("availability") == "closed":
+                persist_job(db, job, analysis, existing_only=True)
+                continue
             if any(
                 reason in ("Palavra-chave excluída encontrada", "Empresa bloqueada")
                 for reason in analysis["blockers"]
@@ -251,12 +264,11 @@ def search_web_jobs(db, config):
         )
         ids = []
         for job, analysis in filtered:
-            if job.get("availability") == "closed":
-                persist_job(db, job, analysis, existing_only=True)
-            elif len(ids) < criteria.max_results:
-                app_id = persist_job(db, job, analysis)
-                if app_id not in ids:
-                    ids.append(app_id)
+            if len(ids) >= criteria.max_results:
+                break
+            app_id = persist_job(db, job, analysis)
+            if app_id not in ids:
+                ids.append(app_id)
         db.save_feed_event(
             "info", message=f"Busca na web: {len(jobs)} fontes de vaga; {len(ids)} vagas no resultado."
         )
@@ -391,7 +403,11 @@ def generate_resume(db, config, job, data_dir, use_ai=False, force=False):
 
     if job.get("description_status") == "missing":
         raise ValueError("Cole a descrição completa da vaga antes de preparar um currículo.")
-    for entry in config.profile.career_entries:
+    revision = disclosure_revision(config.profile)
+    public_profile = profile_for_resume(config.profile)
+    clean = disclosure_filter(config.profile)
+    job = {**job, **{key: clean(job[key]) for key in ("description", "title", "company")}}
+    for entry in public_profile.career_entries:
         if not entry.confirmed:
             continue
         public_values = [
@@ -413,16 +429,18 @@ def generate_resume(db, config, job, data_dir, use_ai=False, force=False):
             raise ValueError(
                 "Há texto bruto ou restrições misturadas às informações confirmadas. Revise a importação antes de gerar o currículo."
             )
-    fresh_analysis = evaluate(config.profile, config.search_criteria, job, config.company_blacklist)
+    fresh_analysis = evaluate(public_profile, config.search_criteria, job, config.company_blacklist)
     if fresh_analysis["eligibility"]["state"] == "incompatible":
         raise ValueError(
             "Esta vaga é incompatível com suas regras de local de trabalho. Confira as preferências antes de preparar uma candidatura."
         )
     job["match"] = fresh_analysis
-    if not config.profile.full_name.strip() or not config.profile.email.strip():
+    if not public_profile.full_name.strip() or not public_profile.email.strip():
         raise ValueError("Preencha nome e e-mail no perfil")
-    entries = select_entries(config.profile, job)
+    entries = select_entries(public_profile, job)
     if not entries:
+        if revision:
+            raise ValueError("Revise os dados reservados em Meu perfil e confirme um fato que possa entrar no currículo.")
         raise ValueError("Confirme ao menos uma informação profissional no perfil")
     language = config.search_criteria.resume_language
     if language == "auto":
@@ -432,7 +450,7 @@ def generate_resume(db, config, job, data_dir, use_ai=False, force=False):
             or re.search(r"\b(você|requisitos|experiência)\b", job["description"], re.I)
             else "en"
         )
-    profile_input = config.profile.model_dump()
+    profile_input = public_profile.model_dump()
     profile_input["career_entries"] = [e for e in profile_input["career_entries"] if e["confirmed"]]
     cache_input = dict(
         profile=profile_input,
@@ -445,7 +463,8 @@ def generate_resume(db, config, job, data_dir, use_ai=False, force=False):
         protocol=destination(config.llm.provider, config.llm.endpoint, config.llm.protocol)[1]
         if use_ai
         else "",
-        selection_prompt=3,
+        selection_prompt=4,
+        disclosure_revision=revision,
         job_title=job["title"],
         renderer=4,
     )
@@ -459,7 +478,7 @@ def generate_resume(db, config, job, data_dir, use_ai=False, force=False):
             ).fetchone()
         if cached and not force and Path(cached["docx_path"]).exists():
             try:
-                validation = validate_pdf(Path(cached["resume_pdf_path"]), config.profile)
+                validation = validate_pdf(Path(cached["resume_pdf_path"]), public_profile)
                 return dict(version_id=cached["id"], cached=True, validation=validation)
             except (ValueError, OSError):
                 pass
@@ -468,7 +487,7 @@ def generate_resume(db, config, job, data_dir, use_ai=False, force=False):
         from core.assisted_matching import select_activity_evidence
 
         entries = select_activity_evidence(entries, job)
-        md = build_markdown(config.profile, entries, language)
+        md = build_markdown(public_profile, entries, language)
         folder = (
             data_dir
             / "outputs"
@@ -486,10 +505,11 @@ def generate_resume(db, config, job, data_dir, use_ai=False, force=False):
         render_resume_to_pdf(md, pdf_path)
         claims = [_literal(e["text"]) for e in entries]
         claims.extend(_literal(a["text"]) for e in entries for a in e.get("activities", []))
-        validation = validate_pdf(pdf_path, config.profile, claims)
+        validation = validate_pdf(pdf_path, public_profile, claims)
         render_resume_to_docx(md, docx_path)
         provenance = dict(
-            profile_snapshot=config.profile.model_dump(),
+            profile_snapshot=profile_input,
+            disclosure_revision=revision,
             selected_facts=entries,
             job_id=job["id"],
             description_hash=hashlib.sha256(job["description"].encode()).hexdigest(),

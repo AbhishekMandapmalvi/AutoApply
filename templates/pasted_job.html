@@ -1,40 +1,52 @@
-<section class="card pasted-job" id="pasted-job" aria-labelledby="pasted-job-title">
-  <h2 id="pasted-job-title">Analisar vaga colada</h2>
+<section class="card pasted-job" id="pasted-job" data-job-views="compare resume" aria-labelledby="pasted-job-title" hidden>
+  <h2 id="pasted-job-title" tabindex="-1">Colar vaga</h2>
+  <p id="pasted-message" role="status" aria-live="polite"></p>
   <form id="pasted-job-form">
     <div class="assistant-grid">
       <label>Cargo da vaga<input id="pasted-title" required maxlength="160" placeholder="Auxiliar de estoque"></label>
       <label>Empresa (opcional)<input id="pasted-company" maxlength="160"></label>
       <label>Link original (opcional)<input id="pasted-url" type="url" maxlength="2048" placeholder="https://"></label>
-      <label id="pasted-job-history" hidden>Vagas coladas anteriormente<select id="pasted-history"></select></label>
     </div>
-    <button type="button" class="btn btn-ghost" id="pasted-fetch-link">Preencher pelo link</button>
-    <small>Funciona para links de vagas do Greenhouse e Lever.</small>
+    <div class="assistant-toolbar"><button type="button" class="btn btn-ghost" id="pasted-fetch-link">Preencher pelo link</button>
+      <small>Disponível para links de vagas do Greenhouse e Lever.</small></div>
     <label class="pasted-text">Descrição completa da vaga
       <textarea id="pasted-description" required rows="6" maxlength="50000" placeholder="Cole atividades, requisitos obrigatórios e diferenciais."></textarea>
     </label>
-    <label><input type="checkbox" id="pasted-analysis-consent" required> Autorizo enviar a descrição e os fatos profissionais confirmados ao provedor de IA.</label>
-    <p class="text-dim" id="pasted-privacy">Seus contatos e dados de mobilidade ficam no app.</p>
+    <label><input type="checkbox" id="pasted-analysis-consent" required> Autorizo enviar ao provedor de IA a descrição e os fatos profissionais confirmados.</label>
     <div class="assistant-toolbar">
       <button class="btn btn-primary" type="submit" id="pasted-compare">Analisar vaga</button>
+      <button class="btn btn-ghost" type="button" data-assistant-tab="settings" id="pasted-settings" hidden>Abrir configurações da IA</button>
     </div>
   </form>
-  <p id="pasted-message" role="status" aria-live="polite"></p>
   <section id="pasted-result" aria-labelledby="pasted-result-heading" hidden>
     <h3 id="pasted-result-heading"></h3>
+    <div class="assistant-toolbar">
+      <a id="pasted-open" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" hidden>Abrir vaga no site original</a>
+      <button type="button" class="btn btn-ghost" id="pasted-edit">Editar anúncio</button>
+      <button type="button" class="btn btn-ghost" id="pasted-new">Colar outra vaga</button>
+      <a href="#pasted-cv-title" class="btn btn-ghost" id="pasted-cv-link">Ir para currículo</a>
+    </div>
     <div class="pasted-comparison">
-      <div>
-        <details open><summary>Descrição original da vaga</summary><p id="pasted-original"></p></details>
-        <h4>Requisitos e evidências</h4>
-        <p id="pasted-gaps" role="status"></p>
+      <section aria-labelledby="pasted-evidence-title">
+        <h4 id="pasted-evidence-title">Requisitos e evidências</h4>
+        <p id="pasted-gaps"></p>
+        <details class="pasted-original-details"><summary>Descrição original da vaga</summary><p id="pasted-original"></p></details>
         <ul id="pasted-requirements"></ul>
-        <a id="pasted-open" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" hidden>Abrir vaga no site original</a>
-      </div>
-      <div>
-        <h4>Currículo para esta vaga</h4>
+      </section>
+      <section aria-labelledby="pasted-cv-title" id="pasted-cv">
+        <h4 id="pasted-cv-title" tabindex="-1">Currículo para esta vaga</h4>
         <div id="pasted-draft-action">
-          <label><input type="checkbox" id="pasted-draft-consent"> Autorizo usar a descrição e os fatos confirmados para redigir o currículo no idioma escolhido.</label>
+          <div id="pasted-contact-setup" hidden>
+            <p>Informe seu nome e e-mail no perfil para gerar o currículo.</p>
+            <button class="btn btn-ghost" type="button" data-assistant-tab="profile" data-open-contacts>Preencher contatos</button>
+          </div>
+          <label><input type="checkbox" id="pasted-draft-consent"> Autorizo o envio da descrição e dos fatos confirmados para redigir o currículo.</label>
           <div class="assistant-toolbar"><button type="button" class="btn btn-primary" id="pasted-prepare">Preparar rascunho</button></div>
         </div>
+        <div class="assistant-toolbar" id="pasted-continue-action" hidden>
+          <button type="button" class="btn btn-primary" id="pasted-continue">Revisar currículo</button>
+        </div>
+        <p id="pasted-draft-message" role="status" aria-live="polite"></p>
         <div id="pasted-draft-review" hidden>
           <p id="pasted-draft-notice"></p>
           <div class="pasted-draft-paper"><header id="pasted-draft-header"></header><div id="pasted-claims"></div></div>
@@ -46,7 +58,7 @@
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   </section>
 </section>

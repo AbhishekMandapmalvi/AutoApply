@@ -114,10 +114,12 @@ def test_mobility_configuration_persistence_badges_filtering_and_sorting(applica
         )
         expect(page.locator("#assistant-location-summary")).to_contain_text("qualquer cidade")
         expect(page.locator("#assistant-location-summary")).not_to_contain_text("França")
+        page.locator("#pref-job_titles-new").fill("Engenheira de software")
         page.locator("#assistant-save").click()
         expect(page.locator("#assistant-save-status")).to_contain_text("salvas")
         cfg = load_config()
         assert len(cfg.search_criteria.mobility.destinations) == 21
+        assert cfg.search_criteria.job_titles == ["Engenheira de software"]
         assert cfg.search_criteria.mobility.available_from == "2027-02-01"
         assert cfg.profile.city == "Cidade de residência"
         page.reload()
@@ -125,12 +127,14 @@ def test_mobility_configuration_persistence_badges_filtering_and_sorting(applica
         expect(page.locator("[data-destination-country]")).to_have_count(21)
         expect(page.locator("#mobility-current-location")).to_contain_text("Cidade de residência")
         page.locator('[data-screen="assistant"]').click()
+        page.locator('[data-job-view="history"]').click()
         expect(page.locator(".assistant-job")).to_have_count(9)
         expect(page.locator('[data-geography="relocation"]')).to_have_count(5)
         expect(page.locator('[data-geography="remote"]')).to_have_count(1)
         expect(page.locator('[data-geography="direct"]')).to_have_count(1)
         expect(page.locator('[data-geography="outside"]')).to_have_count(1)
         expect(page.locator('[data-geography="review"]')).to_have_count(1)
+        page.locator("#assistant-list-filters summary").click()
         page.locator("#assistant-geography-filter").select_option("relocation")
         expect(page.locator(".assistant-job")).to_have_count(5)
         page.locator("#assistant-sort").select_option("country")

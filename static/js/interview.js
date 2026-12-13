@@ -46,6 +46,21 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     }
   }
 
+  function pendingAnswer() {
+    return state.choices.length
+      ? [...view('choice-list').querySelectorAll('input:checked')].map(input => input.value).join(', ')
+      : answer.value;
+  }
+
+  function restoreDraft() {
+    answer.value = state?.draft || '';
+    consent.checked = false;
+    const selections = new Set(answer.value.split(', '));
+    view('choice-list').querySelectorAll('input').forEach(input => {
+      input.checked = selections.has(input.value);
+    });
+  }
+
   function focusResponse() {
     if (state?.choices?.length) view('choice-list').querySelector('input')?.focus();
     else answer.focus();
@@ -76,7 +91,9 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     history.hidden = !exchanges.length;
     if (exchanges.length) history.scrollTop = history.scrollHeight;
     if (reviewed) output.textContent = 'Perfil aprovado para a busca.';
-    else if (status === 'paused') output.textContent = 'Entrevista pausada. Você pode retomar daqui.';
+    else if (status === 'paused') output.textContent = state.draft.trim()
+      ? 'Entrevista pausada. Sua resposta em rascunho foi salva.'
+      : 'Entrevista pausada. Você pode retomar daqui.';
     else if (status === 'review') output.textContent = prepared
       ? 'Revise os dados no perfil e aprove para liberar a busca.'
       : 'Seu resumo está pronto para revisão.';
@@ -119,9 +136,7 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     return perform(async () => {
       if (state?.status !== 'active') return;
       const useAi = state.ai_allowed && aiAvailable() && consent.checked;
-      const reply = state.choices.length
-        ? [...view('choice-list').querySelectorAll('input:checked')].map(input => input.value).join(', ')
-        : answer.value;
+      const reply = pendingAnswer();
       if (!reply.trim()) {
         throw new Error(state.choices.length ? 'Marque uma opção ou pule a pergunta.' : 'Escreva uma resposta ou pule a pergunta.');
       }
@@ -137,14 +152,16 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     consent.checked = false;
     if (state.status === 'active') question.focus();
   });
-  view('pause').onclick = () => perform(() => update('pause'));
+  view('pause').onclick = () => perform(() => update('pause', { draft: pendingAnswer() }));
   view('resume').onclick = () => perform(async () => {
     prepared = false;
     await update('resume');
+    restoreDraft();
     focusResponse();
   });
   view('review').onclick = () => perform(async () => {
-    if (state.status === 'active' || state.status === 'paused') await update('finish');
+    if (state.status === 'active') await update('finish', { draft: pendingAnswer() });
+    else if (state.status === 'paused') await update('finish');
     onReview(state, () => {
       prepared = true;
       render();
@@ -158,5 +175,6 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
 
   state = (await apiFetch(api)).interview;
   render();
+  restoreDraft();
   return render;
 }

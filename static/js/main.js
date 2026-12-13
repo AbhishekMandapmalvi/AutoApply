@@ -33,3 +33,16 @@ for (const [index, tab] of tabs.entries()) {
     activateTab(tabs[next]);
   });
 }
+
+document.querySelectorAll('[data-assistant-tab]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const tab = tabs.find(item => item.dataset.page === button.dataset.assistantTab);
+    await activateTab(tab);
+    if (button.hasAttribute('data-open-contacts')) {
+      const editor = document.getElementById('assistant-profile-editor');
+      editor.open = true;
+      editor.querySelector('details').open = true;
+      document.getElementById('contact-first_name').focus();
+    } else document.getElementById('assistant-title').focus();
+  });
+});

@@ -156,6 +156,7 @@ class Interview(BaseModel):
     queue: list[str]
     follow_up: str = ""
     local_follow_up: str = ""
+    draft: str = ""
     exchanges: list[Exchange] = Field(default_factory=list)
     facts: list[dict] = Field(default_factory=list)
     preferences: dict[str, list[str] | int] = Field(default_factory=dict)

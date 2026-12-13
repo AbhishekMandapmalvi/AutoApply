@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from config.settings import UserProfile
 from core.ai_engine import invoke_llm
+from core.disclosure import PRIVATE_MARKER, disclosure_filter
 
 MAX_DESCRIPTION_LENGTH = 50000
 MAX_FACTS_PAYLOAD_LENGTH = 100000
@@ -25,7 +26,26 @@ PROFESSIONAL_FIELDS = (
 )
 ACTIVITY_FIELDS = ("title", "text", "start_date", "end_date", "technologies")
 EMAIL_ADDRESS = re.compile(r"(?<![\w.])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-PRIVATE_MARKER = "[dado omitido]"
+_CLAUSE_BREAK = re.compile(
+    r"(?<=[.!?])\s+|[;,]|\b(?:mas|porém|contudo|but|however|although)\b"
+    r"|\b(?:e|and)\s+(?=(?:não|nao|nunca|not|never|without)\b)",
+    re.I,
+)
+_NEGATION = re.compile(
+    r"\b(?:n[aã]o(?!\s+s[oó]\b)|nunca|jamais|nem|sem\s+(?:experi[eê]ncia|conhecimento|dom[ií]nio)"
+    r"|not(?!\s+only\b)|never|without\s+(?:experience|knowledge)|no\s+(?:experience|knowledge)"
+    r"|\w+n['’]t)\b",
+    re.I,
+)
+_EXPLICIT_TOOLS = re.compile(
+    r"(?<!\w)(?:excel|sap|totvs|power\s+bi|sql|tableau|salesforce|python|java|"
+    r"autocad|photoshop|figma|docker|kubernetes|wordpress|aws|react|javascript)(?!\w)",
+    re.I,
+)
+_LEVELS = {
+    "advanced": re.compile(r"\b(?:avan[çc]ad[oa]s?|advanced)\b", re.I),
+    "intermediate": re.compile(r"\b(?:intermedi[áa]ri[oa]s?|intermediate)\b", re.I),
+}
 
 
 class _Evidence(BaseModel):
@@ -89,10 +109,12 @@ def _private_fields(profile: UserProfile) -> re.Pattern | None:
 
 
 def professional_text_filter(profile: UserProfile):
-    """Remove known personal contact details embedded in professional text."""
+    """Remove known contact details and named confidential material from professional text."""
     private = _private_fields(profile)
+    redact = disclosure_filter(profile)
 
     def clean(value: str) -> str:
+        value = redact(value)
         if private:
             value = private.sub(PRIVATE_MARKER, value)
         return EMAIL_ADDRESS.sub(PRIVATE_MARKER, value)
@@ -117,12 +139,12 @@ def assessment_facts(profile: UserProfile) -> list[dict]:
     return [
         {
             "id": entry.id,
-            "category": entry.category,
+            "category": clean(entry.category),
             **project(entry, PROFESSIONAL_FIELDS),
             "activities": [project(item, ACTIVITY_FIELDS) for item in entry.activities],
         }
         for entry in profile.career_entries
-        if entry.confirmed
+        if entry.confirmed and clean(entry.id) == entry.id
     ]
 
 
@@ -146,22 +168,46 @@ def _fact_fields(fact: dict):
         for key in PROFESSIONAL_FIELDS:
             value = block.get(key)
             if isinstance(value, str):
-                yield value
+                yield key, value
             elif isinstance(value, list):
-                yield from value
+                yield from ((key, item) for item in value)
 
 
-def _verified_evidence(citations: list[_Evidence], facts: dict[str, tuple[str, ...]]) -> list[dict]:
+def _tools(value: str) -> set[str]:
+    return {item.casefold() for item in _EXPLICIT_TOOLS.findall(value)}
+
+
+def _affirmative_excerpt(quote: str, source: str) -> bool:
+    if not _is_excerpt(quote, source):
+        return False
+    clauses = [part for part in _CLAUSE_BREAK.split(source) if _is_excerpt(quote, part)]
+    return not any(_NEGATION.search(part) for part in clauses or [source])
+
+
+def _verified_evidence(
+    citations: list[_Evidence], facts: dict[str, tuple], requirement: str
+) -> list[dict]:
     evidence = []
     seen = set()
+    tools = _tools(requirement)
+    levels = [pattern for pattern in _LEVELS.values() if pattern.search(requirement)]
     for citation in citations:
         quote = _normalize_whitespace(citation.quote)
         key = citation.fact_id, quote
         fields = facts.get(citation.fact_id, ())
+        if tools:
+            named = _tools(quote)
+            alternatives = bool(re.search(r"\b(?:ou|or)\b", requirement, re.I))
+            if not (tools & named if alternatives else tools <= named):
+                continue
+            # An employer's name alone is not evidence of having operated a tool.
+            fields = tuple((field, text) for field, text in fields if field != "organization")
+        if any(not pattern.search(quote) for pattern in levels):
+            continue
         if (
             key not in seen
             and PRIVATE_MARKER not in quote
-            and any(_is_excerpt(quote, field) for field in fields)
+            and any(_affirmative_excerpt(quote, field) for _, field in fields)
         ):
             seen.add(key)
             evidence.append({"fact_id": citation.fact_id, "quote": quote})
@@ -170,6 +216,7 @@ def _verified_evidence(citations: list[_Evidence], facts: dict[str, tuple[str, .
 
 def assess_pasted_job(profile: UserProfile, description: str, llm) -> dict:
     description = validate_pasted_description(description)
+    description = disclosure_filter(profile)(description)
     facts = assessment_facts(profile)
     source_facts = json.dumps(facts, ensure_ascii=False, separators=(",", ":"))
     if len(source_facts) > MAX_FACTS_PAYLOAD_LENGTH:
@@ -232,7 +279,7 @@ def assess_pasted_job(profile: UserProfile, description: str, llm) -> dict:
         if (text, requirement.priority) in seen:
             continue
         seen.add((text, requirement.priority))
-        evidence = _verified_evidence(requirement.evidence, evidence_fields)
+        evidence = _verified_evidence(requirement.evidence, evidence_fields, text)
         requirements.append(
             {
                 "text": text,

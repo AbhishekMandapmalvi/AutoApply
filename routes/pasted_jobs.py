@@ -25,6 +25,7 @@ from core.web_job_sources import source_reference
 from routes.assistant import _task, current_config
 
 pasted_jobs_bp = Blueprint("pasted_jobs", __name__, url_prefix="/api/assistant/pasted-jobs")
+_ANALYSIS_REVISION = 2
 
 
 class Vacancy(BaseModel):
@@ -56,7 +57,7 @@ def _key(value) -> str:
 def _profile_key(config) -> str:
     profile = config.profile.model_dump()
     profile["career_entries"] = [entry for entry in profile["career_entries"] if entry["confirmed"]]
-    return _key((profile, config.search_criteria.resume_language))
+    return _key((_ANALYSIS_REVISION, profile, config.search_criteria.resume_language))
 
 
 def _job(job_id: int):
@@ -69,7 +70,7 @@ def _job(job_id: int):
 
 def _check_current(row, config):
     if row["profile_key"] != _profile_key(config):
-        abort(409, description="O perfil mudou. Analise a descrição de novo com os fatos atuais.")
+        abort(409, description="O perfil ou a validação mudou. Analise a descrição novamente.")
 
 
 def _check_ai(config):

@@ -13,6 +13,7 @@ from config.settings import AppConfig, CareerEntry, UserProfile
 from core.ai_engine import invoke_llm
 from core.assisted_matching import select_entries
 from core.assisted_workflow import validate_pdf
+from core.disclosure import disclosure_filter, profile_for_resume
 from core.pasted_assessment import professional_text_filter
 from core.profile_import import note_like
 from core.resume_renderer import render_resume_to_docx, render_resume_to_pdf
@@ -192,7 +193,9 @@ def _check_rewrites(claims: list[dict], config: AppConfig, clean) -> None:
         evidence = claim["evidence"][0]
         original = evidence.get("context", evidence["excerpt"])
         if clean(original) != original or clean(claim["text"]) != claim["text"]:
-            raise ValueError("Revise os dados de contato misturados a fatos profissionais em Meu perfil.")
+            raise ValueError(
+                "Revise os dados de contato misturados a fatos profissionais em Meu perfil."
+            )
         if claim["text"] == _display(original):
             continue
         if len(original) > _MAX_EVIDENCE_PER_FACT:
@@ -292,13 +295,19 @@ def draft_pasted_resume(
     config: AppConfig, job: dict, assessment: dict, *, use_ai: bool = False
 ) -> dict:
     """Prepare a reviewable draft without storing or publishing it."""
-    profile = config.profile
+    original_profile = config.profile
+    redact = disclosure_filter(original_profile)
+    profile = profile_for_resume(original_profile)
+    config = config.model_copy(update={"profile": profile})
+    job = {**job, "description": redact(job["description"])}
     name = _display(profile.full_name)
     if not name or not profile.email.strip():
         raise ValueError("Preencha nome e e-mail em Meu perfil antes de preparar o currículo.")
     facts = _facts(profile)
     if not facts:
-        raise ValueError("Confirme ao menos uma informação profissional em Meu perfil.")
+        raise ValueError(
+            "Confirme em Meu perfil ao menos uma informação que possa constar no currículo."
+        )
     language = config.search_criteria.resume_language
     if language not in ("en", "pt-BR"):
         language = assessment["language"]
@@ -307,10 +316,10 @@ def draft_pasted_resume(
         raise ValueError("Confirme ao menos uma informação profissional com texto em Meu perfil.")
     for entry in sources:
         _check_source(entry, language)
-    clean = professional_text_filter(profile)
+    clean = professional_text_filter(original_profile)
     if use_ai:
         requirements = [
-            item["text"][:400]
+            redact(item["text"][:400])
             for item in assessment["requirements"]
             if item["status"] == "supported"
         ][:_MAX_CLAIMS]
@@ -323,6 +332,9 @@ def draft_pasted_resume(
         ][:_MAX_CLAIMS]
     source_ids = {entry.id: entry for entry in sources}
     claims = [_claim(item, source_ids, language) for item in suggestions]
+    review_content = json.dumps(claims, ensure_ascii=False)
+    if redact(review_content) != review_content:
+        raise ValueError("Uma afirmação contém material protegido pelas restrições de Meu perfil.")
     if use_ai:
         _check_rewrites(claims, config, clean)
     order = {category: index for index, category in enumerate(_SECTIONS)}
@@ -357,7 +369,7 @@ def _resume_markdown(draft: dict) -> str:
 
 def export_pasted_resume(config: AppConfig, draft: dict, folder: Path) -> dict:
     """Export the stored, user-reviewed draft, with no provider call or silent rewrite."""
-    profile = config.profile
+    profile = profile_for_resume(config.profile)
     facts = _facts(profile)
     if draft["name"] != _display(profile.full_name) or draft["contacts"] != _contacts(profile):
         raise ValueError("Os contatos do perfil mudaram. Gere e revise o currículo novamente.")
@@ -378,6 +390,10 @@ def export_pasted_resume(config: AppConfig, draft: dict, folder: Path) -> dict:
             raise ValueError("Um fato do perfil mudou. Gere e revise o currículo novamente.")
 
     markdown = _resume_markdown(draft)
+    provenance = json.dumps(draft, ensure_ascii=False)
+    redact = disclosure_filter(config.profile)
+    if redact(markdown) != markdown or redact(provenance) != provenance:
+        raise ValueError("Uma afirmação contém material protegido pelas restrições de Meu perfil.")
     folder = Path(folder)
     folder.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".resume-") as temporary:

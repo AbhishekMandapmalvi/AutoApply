@@ -24,6 +24,7 @@ from core.assisted_workflow import (
     search_web_jobs,
     web_job_priority,
 )
+from core.disclosure import disclosure_revision
 from core.document_parser import extract_import_text
 from core.interview import load_interview
 from core.job_discovery import verify_url
@@ -299,9 +300,26 @@ def download(version_id, format):
         ).fetchone()
     if not row:
         abort(404)
+    revision = disclosure_revision(current_config().profile)
+    outputs = (get_data_dir() / "outputs").resolve()
+    if revision:
+        provenance = Path(row["provenance_path"]).resolve()
+        recorded_revision = None
+        if provenance.is_relative_to(outputs):
+            try:
+                recorded_revision = json.loads(provenance.read_text(encoding="utf-8")).get(
+                    "disclosure_revision"
+                )
+            except (OSError, ValueError, AttributeError):
+                pass
+        if recorded_revision != revision:
+            abort(
+                409,
+                description="Gere outra versão para aplicar as restrições atuais de divulgação.",
+            )
     field = {"pdf": "resume_pdf_path", "docx": "docx_path", "provenance": "provenance_path"}[format]
     path = Path(row[field]).resolve()
-    if not path.is_relative_to((get_data_dir() / "outputs").resolve()) or not path.is_file():
+    if not path.is_relative_to(outputs) or not path.is_file():
         abort(404, description="Documento indisponível")
     if format == "pdf":
         try:
