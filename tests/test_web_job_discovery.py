@@ -91,6 +91,16 @@ def test_provider_receives_only_minimal_search_terms(config, monkeypatch):
     assert provider.call_args.kwargs["response_format"]["strict"]
 
 
+def test_chatgpt_job_search_bounds_the_research_and_keeps_the_result_limit(config, monkeypatch):
+    provider = _provider(monkeypatch, [], [])
+    config.llm.provider = "chatgpt"
+    assert web_job_discovery.discover_web(config) == ([], [])
+    prompt = provider.call_args.args[1]
+    assert "até três pesquisas" in prompt
+    assert json.loads(prompt.split("CRITÉRIOS:\n")[1])["limite"] == config.search_criteria.max_results
+    assert provider.call_args.kwargs["timeout_seconds"] == web_job_discovery.CHATGPT_JOB_SEARCH_TIMEOUT
+
+
 def test_requires_searchable_terms_and_works_with_confirmed_title(config, monkeypatch):
     provider = _provider(monkeypatch, [], [])
     config.search_criteria.job_titles = []
