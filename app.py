@@ -18,6 +18,7 @@ from routes.assistant import assistant_bp
 from routes.config import config_bp
 from routes.interview import interview_bp
 from routes.lifecycle import lifecycle_bp
+from routes.pasted_jobs import pasted_jobs_bp
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +154,7 @@ def create_app() -> Flask:
     app.register_blueprint(lifecycle_bp)
     app.register_blueprint(assistant_bp)
     app.register_blueprint(interview_bp)
+    app.register_blueprint(pasted_jobs_bp)
     app.register_blueprint(config_bp)
     app.before_request(_check_auth)
     app.before_request(_check_rate_limit)

@@ -1,12 +1,13 @@
 import { apiFetch, escHtml as esc } from './api.js';
 import { aiFields, readAI, bindAI, testAI, credentialStatus } from './ai-config.js';
+import { bindPastedJobs } from './pasted-jobs.js';
 import { bindInterview } from './interview.js';
 import { openImportReview } from './import-review.js';
 import { activityEditor, collectActivities, changeActivity } from './activities.js';
 import { loadMobility, readMobility, mobilitySummary, bindMobility, geographyLabels, compareGeography } from './mobility.js';
 
 let config, entries = [], jobs = [], busy = false;
-let previewUrl, renderInterview;
+let previewUrl, renderInterview, refreshPastedJobs;
 let activePage='profile', cities=[], sourceNames={}, dirty=new Set();
 let generationConstraints=[], contactNotes=[];
 const $ = id => document.getElementById(id);
@@ -167,6 +168,7 @@ export async function loadAssistant(page='profile') {
       $('assistant-new-category').innerHTML=Object.entries(categories).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
       $('assistant-status-filter').insertAdjacentHTML('beforeend',Object.entries(statuses).map(([k,v])=>`<option value="${k}">${v}</option>`).join(''));
       showFacts(); showCities();showSources(); initEvents();
+      refreshPastedJobs = bindPastedJobs({save});
     }
     if (!renderInterview) {
       renderInterview = await bindInterview({
@@ -181,7 +183,7 @@ export async function loadAssistant(page='profile') {
         aiAvailable: () => config.llm.available,
       });
     }
-    await refresh();
+    await Promise.all([refresh(), page === 'jobs' ? refreshPastedJobs() : null]);
   } catch(e) {message(e.message,true);}
 }
 function applyReviewedProfile(review) {

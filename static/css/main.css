@@ -294,3 +294,17 @@ dialog::backdrop { background: #0009; }
 .interview h3 { overflow-wrap: anywhere; }
 #assistant-profile-editor { margin-top: 1rem; }
 #assistant-interview-preferences label { display: block; margin-bottom: .75rem; }
+
+.pasted-text { display: block; margin-block: .8rem; }
+.pasted-text textarea { width: 100%; }
+.pasted-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.pasted-comparison h4 { margin-block: .8rem .5rem; }
+#pasted-original { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; overflow: auto; }
+#pasted-requirements { padding-inline-start: 0; }
+.pasted-requirement { border-inline-start: 3px solid var(--border, #777); padding: .6rem .8rem; margin-block: .65rem; list-style: none; overflow-wrap: anywhere; }
+.pasted-requirement p, .pasted-draft-paper p { margin-block: .3rem; overflow-wrap: anywhere; }
+.pasted-missing { border-inline-start-color: var(--warning, #bd7527); }
+.pasted-draft-paper { padding: 1rem; border: 1px solid var(--border, #777); }
+.pasted-claim { padding-block: .6rem; border-top: 1px solid var(--border, #777); }
+.pasted-draft-paper h5 { font-size: 1em; margin-block: .75rem .35rem; }
+@media (max-width: 850px) { .pasted-comparison { grid-template-columns: 1fr; } }

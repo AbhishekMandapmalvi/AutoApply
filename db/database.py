@@ -18,6 +18,20 @@ CREATE TABLE IF NOT EXISTS discovered_jobs (
 );
 CREATE INDEX IF NOT EXISTS idx_job_url ON discovered_jobs(canonical_url);
 CREATE INDEX IF NOT EXISTS idx_job_fingerprint ON discovered_jobs(fingerprint);
+CREATE TABLE IF NOT EXISTS pasted_jobs (
+    id INTEGER PRIMARY KEY,
+    content_key TEXT NOT NULL UNIQUE,
+    profile_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    company TEXT NOT NULL,
+    url TEXT NOT NULL,
+    description TEXT NOT NULL,
+    assessment TEXT NOT NULL,
+    draft TEXT,
+    updated_at TEXT NOT NULL,
+    export_token TEXT,
+    selected_claims TEXT
+);
 CREATE TABLE IF NOT EXISTS assisted_resumes (
     version_id INTEGER PRIMARY KEY REFERENCES resume_versions(id),
     cache_key TEXT NOT NULL,

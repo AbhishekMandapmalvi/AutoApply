@@ -59,6 +59,7 @@
     </div>
   </div>
   <div id="panel-jobs" role="tabpanel" aria-labelledby="tab-jobs" data-assistant-page="jobs" hidden>
+    {% include 'pasted_job.html' %}
     <details class="card"><summary>Empresas e fontes consultadas</summary><p>Consultamos as páginas configuradas no Greenhouse e Lever. Esta busca não cobre toda a internet.</p><div id="assistant-sources"></div>
       <div class="assistant-grid"><label>Nome da empresa<input id="source-name"></label><label>Página de carreiras suportada<input id="source-url" type="url" placeholder="https://jobs.lever.co/empresa"></label></div><button class="btn btn-ghost" id="assistant-add-source">Adicionar página de carreiras</button>
       <details><summary>Identificadores técnicos das fontes</summary><div id="assistant-boards" class="assistant-grid"></div></details>

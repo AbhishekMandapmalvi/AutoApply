@@ -343,3 +343,36 @@ def _draw_rich_text(
                     c.setFont(base_font, size)
                     c.drawString(cursor_x, y, ipart)
                     cursor_x += c.stringWidth(ipart, base_font, size)
+
+
+
+def render_resume_to_docx(resume_md_text: str, resume_docx_path: Path) -> None:
+    """Render the same resume text as standard one-column Word paragraphs."""
+    from docx import Document
+    from docx.shared import Inches, Pt, RGBColor
+
+    doc = Document()
+    sec = doc.sections[0]
+    sec.top_margin = sec.bottom_margin = Inches(0.6)
+    doc.styles["Normal"].font.name = "Arial"
+    doc.styles["Normal"].font.size = Pt(10)
+    for style_name in ("Title", "Heading 1", "Heading 2"):
+        doc.styles[style_name].font.color.rgb = RGBColor(0, 0, 0)
+    # Some Word templates carry an inherited blue border in the Title style.
+    for root in (doc._element, doc.styles.element):
+        for border in root.xpath(".//w:pBdr"):
+            border.getparent().remove(border)
+    for line in resume_md_text.splitlines():
+        if line.startswith("# "):
+            p = doc.add_paragraph(line[2:], style="Title")
+            for run in p.runs:
+                run.font.color.rgb = RGBColor(0, 0, 0)
+        elif line.startswith("## "):
+            doc.add_heading(line[3:], level=1)
+        elif line.startswith("### "):
+            doc.add_heading(line[4:], level=2)
+        elif line.startswith("- "):
+            doc.add_paragraph(line[2:], style="List Bullet")
+        elif line:
+            doc.add_paragraph(line)
+    doc.save(resume_docx_path)

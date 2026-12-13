@@ -20,12 +20,13 @@ O perfil, o histórico e os currículos ficam em `%USERPROFILE%\.autoapply`. Par
 
 ## Como usar
 
-1. Em **Meu perfil**, abra **Começar entrevista**. Você pode responder uma pergunta por vez, pular ou pausar e voltar depois. Se tiver um currículo em PDF, DOCX, TXT ou Markdown, você pode importá-lo antes de começar para aproveitar as informações do documento. Revise o resumo, confirme os fatos profissionais e aprove o perfil para liberar a busca. O editor manual fica em **Revisão do perfil**.
+1. Em **Meu perfil**, abra **Começar entrevista**. Você pode responder uma pergunta por vez, abrir exemplos, pular ou pausar e voltar depois. Se tiver um currículo em PDF, DOCX, TXT ou Markdown, você pode importá-lo antes de começar para aproveitar as informações do documento. Revise o resumo, confirme os fatos profissionais e aprove o perfil para liberar a busca. O editor manual fica em **Revisão do perfil**.
 2. Em **Preferências de vagas**, ajuste cargos, localidades e modalidades de trabalho. Para vagas internacionais, informe só os países de cidadania e de passaportes válidos. Registre separadamente os países onde já tem autorização de trabalho ou sabe que precisa de patrocínio. Esses dados ficam no perfil local.
-3. Em **Vagas e candidaturas**, adicione páginas de carreiras do Greenhouse ou do Lever e execute a busca. Confira a descrição, os requisitos e as lacunas. A pontuação indica aderência ao perfil.
-4. Gere e revise o currículo antes de baixar o PDF ou DOCX. Use **Abrir vaga** para se candidatar no site da empresa e atualize o status no AutoApply.
+3. Em **Vagas e candidaturas → Analisar vaga colada**, cole a descrição completa. Para links de vagas do Greenhouse ou Lever, **Preencher pelo link** consulta a fonte e carrega a descrição quando disponível. Após autorizar a IA, cada requisito é comparado com os fatos confirmados.
+4. Prepare o rascunho, compare cada item com seu trecho de origem e aprove os itens que quer baixar em PDF ou DOCX. Por padrão, a IA redige o conteúdo no idioma identificado na descrição. Você conclui a candidatura no site da empresa.
+5. Para consultar as fontes cadastradas do Greenhouse e Lever, use **Salvar e pesquisar vagas reais** na mesma tela.
 
-A entrevista em modo local, a extração local de documentos e a geração de currículo com os fatos confirmados funcionam sem chave. Para usar as opções de IA, configure seu provedor em **Configurações**. Na entrevista, a IA pode estruturar sua resposta profissional e propor uma pergunta de seguimento se você autorizar o envio daquela resposta. O aplicativo usa o cofre do sistema para guardar a chave.
+A entrevista em modo local, a extração local de documentos e a geração convencional de currículo para as fontes cadastradas funcionam sem chave. A comparação e a redação sob medida para uma vaga colada usam a IA. Para usar as opções de IA, configure seu provedor em **Configurações**. Na entrevista, a IA pode estruturar sua resposta profissional e propor uma pergunta de seguimento se você autorizar o envio daquela resposta. O aplicativo usa o cofre do sistema para guardar a chave.
 
 ## Testes
 

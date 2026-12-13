@@ -15,7 +15,7 @@ from config.ai_destination import DEFAULT_MODELS, destination
 from core.assisted_matching import evaluate, select_entries, use_ai_selection
 from core.job_discovery import canonical_url, discover, now, verify_url
 from core.location_rules import geographic_rank
-from core.resume_renderer import render_resume_to_pdf
+from core.resume_renderer import render_resume_to_docx, render_resume_to_pdf
 
 STATES = {
     "saved",
@@ -394,34 +394,7 @@ def generate_resume(db, config, job, data_dir, use_ai=False, force=False):
         claims = [_literal(e["text"]) for e in entries]
         claims.extend(_literal(a["text"]) for e in entries for a in e.get("activities", []))
         validation = validate_pdf(pdf_path, config.profile, claims)
-        from docx import Document
-        from docx.shared import Inches, Pt, RGBColor
-
-        doc = Document()
-        sec = doc.sections[0]
-        sec.top_margin = sec.bottom_margin = Inches(0.6)
-        doc.styles["Normal"].font.name = "Arial"
-        doc.styles["Normal"].font.size = Pt(10)
-        for style_name in ("Title", "Heading 1", "Heading 2"):
-            doc.styles[style_name].font.color.rgb = RGBColor(0, 0, 0)
-        # Some Word templates carry an inherited blue border in the Title style.
-        for root in (doc._element, doc.styles.element):
-            for border in root.xpath(".//w:pBdr"):
-                border.getparent().remove(border)
-        for line in md.splitlines():
-            if line.startswith("# "):
-                p = doc.add_paragraph(line[2:], style="Title")
-                for run in p.runs:
-                    run.font.color.rgb = RGBColor(0, 0, 0)
-            elif line.startswith("## "):
-                doc.add_heading(line[3:], level=1)
-            elif line.startswith("### "):
-                doc.add_heading(line[4:], level=2)
-            elif line.startswith("- "):
-                doc.add_paragraph(line[2:], style="List Bullet")
-            elif line:
-                doc.add_paragraph(line)
-        doc.save(docx_path)
+        render_resume_to_docx(md, docx_path)
         provenance = dict(
             profile_snapshot=config.profile.model_dump(),
             selected_facts=entries,
