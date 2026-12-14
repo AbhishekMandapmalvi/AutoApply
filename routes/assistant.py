@@ -27,6 +27,7 @@ from core.assisted_workflow import (
     get_job,
     list_jobs,
     save_payload,
+    search_all_jobs,
     search_jobs,
     search_web_jobs,
     web_job_priority,
@@ -227,6 +228,13 @@ def search_web():
             abort(422, description="Conecte sua conta do ChatGPT e selecione um modelo em Configurações.")
         abort(422, description="A busca na web requer uma chave da OpenAI e um modelo com Pesquisa na Web via Responses. Abra Configurações.")
     return _task(lambda: search_web_jobs(app_state.db, config))
+
+
+@assistant_bp.post("/api/assistant/search-all")
+def search_all():
+    _require_approved_interview()
+    config = current_config()
+    return _task(lambda: search_all_jobs(app_state.db, config))
 
 
 @assistant_bp.get("/api/assistant/tasks/<task_id>")

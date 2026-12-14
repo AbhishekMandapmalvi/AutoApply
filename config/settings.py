@@ -238,6 +238,8 @@ class SearchCriteria(BaseModel):
     salary_min: int | None = None
     keywords_include: list[str] = []
     keywords_exclude: list[str] = []
+    search_variants: list[str] = Field(default_factory=list, max_length=24)
+    radius_km: int | None = Field(default=None, ge=1, le=200)
     experience_levels: list[str] = []
     areas: list[str] = []
     countries: list[str] = []
@@ -250,9 +252,9 @@ class SearchCriteria(BaseModel):
     willing_to_relocate: bool | None = None
     needs_sponsorship: bool | None = None
     # Public ATS board identifiers, editable in the dashboard.
-    greenhouse_boards: list[str] = ["stripe"]
-    lever_boards: list[str] = ["ciandt"]
-    max_results: int = Field(default=20, ge=1, le=100)
+    greenhouse_boards: list[str] = []
+    lever_boards: list[str] = []
+    max_results: int = Field(default=50, ge=1, le=100)
     source_names: dict[str, str] = {}
 
     @model_validator(mode="before")
@@ -345,7 +347,7 @@ class LLMConfig(BaseModel):
 class MatchingConfig(BaseModel):
     """Preferência de pontuação do fluxo assistido."""
 
-    min_match_score: int = 75
+    min_match_score: int = 0
 
 
 class AIConsent(BaseModel):

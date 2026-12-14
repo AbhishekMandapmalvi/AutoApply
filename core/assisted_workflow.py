@@ -7,6 +7,7 @@ import json
 import re
 import threading
 import uuid
+from contextlib import closing
 from pathlib import Path
 
 from PyPDF2 import PdfReader
@@ -45,7 +46,11 @@ def persist_job(db, job, analysis, *, existing_only=False):
     reference = source_reference(job.get("original_url")) or source_reference(job["apply_url"])
     provider, board, posting_id = reference or ("", "", "")
     provider_key = f"{provider}:{board}:{posting_id}" if reference else ""
-    with db._connect() as conn:
+    aliases = job.get("links") or []
+    dedupe_key = job.get("dedupe_key") or ""
+    incoming = job.copy()
+    previous = {}
+    with closing(db._connect()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             """SELECT a.id, j.payload, j.discovered_at FROM applications a
@@ -54,9 +59,16 @@ def persist_job(db, job, analysis, *, existing_only=False):
                OR (j.canonical_url=? AND j.canonical_url<>'')
                OR (? <> '' AND ((a.platform=? AND a.external_id=?)
                    OR json_extract(j.payload, '$.provider_key')=?))
+               OR (? <> '' AND json_extract(j.payload, '$.dedupe_key')=?)
+               OR EXISTS (SELECT 1 FROM json_each(?) incoming_link
+                   WHERE incoming_link.value=j.canonical_url OR EXISTS (
+                       SELECT 1 FROM json_each(j.payload, '$.links') old_link
+                       WHERE old_link.value=incoming_link.value))
+            ORDER BY a.id
             LIMIT 1""",
             (job["external_id"], job["source"], job["canonical_url"], original,
-             provider_key, provider, f"{board}:{posting_id}", provider_key),
+             provider_key, provider, f"{board}:{posting_id}", provider_key,
+             dedupe_key, dedupe_key, encode(aliases)),
         ).fetchone()
         stamp = now()
         if row:
@@ -111,6 +123,21 @@ def persist_job(db, job, analysis, *, existing_only=False):
                 ),
             )
             app_id, first_seen = cur.lastrowid, stamp
+        if aliases or previous.get("links"):
+            job["links"] = list(dict.fromkeys([
+                *aliases, *previous.get("links", []),
+                *(value for value in [previous.get("original_url"), job.get("original_url")] if value),
+            ]))
+            job["sources"] = list(dict.fromkeys([
+                *incoming.get("sources", [incoming["source"]]),
+                *previous.get("sources", [previous["source"]] if previous else []),
+            ]))
+            job["dedupe_key"] = dedupe_key or previous.get("dedupe_key", "")
+            trusted_links = [item for item in (incoming, previous) if item.get("link_confirmed") and item.get("is_direct")]
+            if trusted_links:
+                preferred = trusted_links[0]
+                for field in ("canonical_url", "original_url", "apply_url", "source_label", "is_direct", "link_confirmed"):
+                    job[field] = preferred[field]
         if job.get("origin") == "web":
             job.setdefault("web_original_url", job["original_url"])
         if reference:
@@ -176,8 +203,6 @@ def search_jobs(db, config):
         filtered = []
         for job in jobs:
             title, text = job["title"].lower(), job["description"].lower()
-            if criteria.job_titles and not any(t.lower() in title for t in criteria.job_titles):
-                continue
             if criteria.keywords_include and not any(
                 k.lower() in text + " " + title for k in criteria.keywords_include
             ):
@@ -227,6 +252,57 @@ def web_job_priority(profile, job, analysis):
     ):
         return 2
     return int("brasil" in countries_in(job.get("location_hint", "")))
+
+
+def search_all_jobs(db, config):
+    from core.sources.discovery import discover_all
+
+    if not _search_lock.acquire(blocking=False):
+        raise ValueError("Já existe uma busca em andamento")
+    try:
+        jobs, report, errors = discover_all(config)
+        criteria = config.search_criteria
+        accepted = []
+        for job in jobs:
+            match = evaluate(config.profile, criteria, job, config.company_blacklist)
+            exclusions = [item for item in match["blockers"] if item in (
+                "Palavra-chave excluída encontrada", "Empresa bloqueada",
+            )]
+            if job.get("availability") == "closed":
+                exclusions.append("Vaga encerrada na fonte.")
+                persist_job(db, job, match, existing_only=True)
+            if exclusions:
+                report["discarded"].append({"source": job["source"], "title": job["title"], "reason": " ".join(exclusions)})
+                continue
+            accepted.append((job, match))
+        accepted.sort(key=lambda pair: (
+            pair[1]["eligibility"]["category"] != "outside",
+            pair[1]["title_compatibility"] or 0,
+            pair[0]["link_confirmed"],
+            pair[1]["score"] if pair[0]["description_status"] == "full" else -1,
+            geographic_rank(pair[1]),
+        ), reverse=True)
+        found = {}
+        all_sources = {item["id"]: item for item in report["sources"]}
+        for job, match in accepted:
+            if len(found) >= criteria.max_results:
+                report["discarded"].append({
+                    "source": job["source"], "title": job["title"],
+                    "reason": "Ficou fora do limite configurado para esta busca.",
+                })
+                continue
+            app_id = persist_job(db, job, match)
+            found.setdefault(app_id, set()).update(job["sources"])
+        for sources in found.values():
+            for source in sources:
+                all_sources[source]["accepted"] += 1
+        for status in all_sources.values():
+            status["discarded"] = sum(row["source"] == status["id"] for row in report["discarded"])
+        received = sum(item["received"] for item in report["sources"])
+        db.save_feed_event("info", message=f"Busca em várias fontes: {received} anúncios recebidos e {len(found)} vagas no resultado.")
+        return {"job_ids": list(found), "received": received, "errors": errors, "report": report}
+    finally:
+        _search_lock.release()
 
 
 def search_web_jobs(db, config):

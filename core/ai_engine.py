@@ -491,7 +491,7 @@ def web_search_available(llm_config) -> bool:
     return bool(_web_search_key(llm_config))
 
 
-def _web_source_url(value) -> str:
+def _web_source_url(value, *, allow_job_boards=False) -> str:
     if not isinstance(value, str) or not value or any(ch.isspace() for ch in value):
         return ""
     try:
@@ -503,7 +503,9 @@ def _web_source_url(value) -> str:
             or url.port not in (None, 443)
             or url.username is not None
             or url.password is not None
-            or any(host == domain or host.endswith("." + domain) for domain in WEB_SEARCH_BLOCKED_DOMAINS)
+            or (not allow_job_boards and any(
+                host == domain or host.endswith("." + domain) for domain in WEB_SEARCH_BLOCKED_DOMAINS
+            ))
         ):
             return ""
     except ValueError:
@@ -516,7 +518,7 @@ def _response_objects(items):
         yield from (item for item in items if isinstance(item, dict))
 
 
-def _web_search_output(data) -> tuple[str, set[str]]:
+def _web_search_output(data, *, allow_job_boards=False) -> tuple[str, set[str]]:
     if data.get("status") == "incomplete":
         raise AIError("output_limit", "A busca ficou incompleta. Tente buscar menos vagas.")
     if data.get("status") != "completed":
@@ -534,7 +536,7 @@ def _web_search_output(data) -> tuple[str, set[str]]:
             if isinstance(action, dict) and action.get("type") == "search":
                 completed_search = True
                 for source in _response_objects(action.get("sources")):
-                    if url := _web_source_url(source.get("url")):
+                    if url := _web_source_url(source.get("url"), allow_job_boards=allow_job_boards):
                         sources.add(url)
         if item.get("type") != "message" or item.get("status") != "completed":
             continue
@@ -546,7 +548,7 @@ def _web_search_output(data) -> tuple[str, set[str]]:
             chunks.append(part["text"])
             for annotation in _response_objects(part.get("annotations")):
                 if annotation.get("type") == "url_citation" and (
-                    url := _web_source_url(annotation.get("url"))
+                    url := _web_source_url(annotation.get("url"), allow_job_boards=allow_job_boards)
                 ):
                     sources.add(url)
     if not completed_search:
@@ -558,7 +560,8 @@ def _web_search_output(data) -> tuple[str, set[str]]:
 
 
 def invoke_web_search(
-    llm_config, prompt, *, response_format, timeout_seconds=75, max_output_tokens=3500
+    llm_config, prompt, *, response_format, timeout_seconds=75, max_output_tokens=3500,
+    allow_job_boards=False, user_location=None,
 ) -> tuple[str, set[str]]:
     """Run the OpenAI web search tool and return the text and provider-reported URLs."""
     chatgpt = llm_config and llm_config.provider == "chatgpt"
@@ -570,17 +573,16 @@ def invoke_web_search(
     elif not api_key:
         raise AIError("configuration", _WEB_SEARCH_CONFIGURATION)
     model = llm_config.model or DEFAULT_MODELS["openai"]
+    tool = {"type": "web_search", "external_web_access": True}
+    if not allow_job_boards:
+        tool["filters"] = {"blocked_domains": list(WEB_SEARCH_BLOCKED_DOMAINS)}
+    if user_location:
+        tool["user_location"] = user_location
     body = {
         "model": model,
         "input": [{"role": "user", "content": prompt}],
         "store": False,
-        "tools": [
-            {
-                "type": "web_search",
-                "external_web_access": True,
-                "filters": {"blocked_domains": list(WEB_SEARCH_BLOCKED_DOMAINS)},
-            }
-        ],
+        "tools": [tool],
         "tool_choice": "required",
         "include": ["web_search_call.action.sources"],
     }
@@ -589,7 +591,7 @@ def invoke_web_search(
     if chatgpt:
         from core.chatgpt_transport import response as stream_response
 
-        return _web_search_output(stream_response(body, timeout_seconds))
+        return _web_search_output(stream_response(body, timeout_seconds), allow_job_boards=allow_job_boards)
     body.update(max_tool_calls=6, max_output_tokens=max_output_tokens)
     if model == "gpt-6.1-sol" or model.startswith("gpt-6.1-sol-"):
         body["reasoning"] = {"effort": "low"}
@@ -601,7 +603,7 @@ def invoke_web_search(
     )
     if response.status_code != 200:
         _raise_api_error("OpenAI", response)
-    return _web_search_output(_json(response))
+    return _web_search_output(_json(response), allow_job_boards=allow_job_boards)
 
 
 def _test_chatgpt(llm_config, context):

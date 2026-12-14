@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from core.jd_analyzer import analyze_jd
 from core.location_rules import location_eligibility
 from core.resume_scorer import compute_tfidf_score
+from core.sources.title_matching import title_compatibility
 
 
 def confirmed_entries(profile):
@@ -105,6 +106,17 @@ def evaluate(profile, criteria, job, blacklist=()):
             gaps.extend(
                 f"{label}: {term} sem evidência confirmada" for term in sorted(terms - known)
             )
+    generic_requirements = [
+        item for item in job.get("required", [])[:12]
+        if 8 <= len(item) <= 240 and not analyze_jd(item).get("tech_terms")
+    ]
+    if generic_requirements:
+        backed = [item for item in generic_requirements if any(
+            compute_tfidf_score(item, entry_text(entry)) >= 0.35 for entry in entries
+        )]
+        components.append((30, len(backed) / len(generic_requirements)))
+        matches.extend(f"Requisito com evidência textual: {item}" for item in backed)
+        gaps.extend(f"Requisito a conferir: {item}" for item in generic_requirements if item not in backed)
     similarities = sorted(
         ((compute_tfidf_score(job["description"], entry_text(e)), e) for e in entries),
         key=lambda x: x[0],
@@ -118,10 +130,12 @@ def evaluate(profile, criteria, job, blacklist=()):
     lower = job["description"].lower()
     title = job["title"].lower()
     combined = title + " " + lower + " " + job.get("location", "").lower()
-    if criteria.job_titles:
+    title_score = title_compatibility(job["title"], [*criteria.job_titles, *criteria.search_variants])
+    if criteria.job_titles or criteria.search_variants:
         title_match = any(
-            t.lower() in title or compute_tfidf_score(title, t) > 0.2 for t in criteria.job_titles
-        )
+            t.lower() in title or compute_tfidf_score(title, t) > 0.2
+            for t in [*criteria.job_titles, *criteria.search_variants]
+        ) or (title_score or 0) >= 60
         components.append((15, float(title_match)))
         if title_match:
             matches.append("Cargo alinhado à busca")
@@ -213,6 +227,7 @@ def evaluate(profile, criteria, job, blacklist=()):
     return dict(
         eligibility=eligibility,
         professional_score=score,
+        title_compatibility=title_score,
         ranking_score=score + 2 * eligibility["country_priority"],
         score=score,
         matches=matches,

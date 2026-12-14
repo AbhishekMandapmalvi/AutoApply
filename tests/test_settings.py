@@ -100,7 +100,7 @@ class TestAppConfig:
         # Assert
         assert cfg.profile.full_name == "Jane Doe"
         assert cfg.search_criteria.job_titles == ["Software Engineer"]
-        assert cfg.bot.min_match_score == 75
+        assert cfg.bot.min_match_score == 0
         assert cfg.company_blacklist == []
         assert cfg.version == "2.0"
 
