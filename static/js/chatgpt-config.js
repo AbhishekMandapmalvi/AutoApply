@@ -10,6 +10,7 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
   const modelPicker = $('chatgpt-model');
   const accounts = $('chatgpt-account');
   const signIn = $('chatgpt-sign-in');
+  const retryVault = $('chatgpt-retry-vault');
   const cancelSignIn = $('chatgpt-cancel-sign-in');
   const signOut = $('chatgpt-sign-out');
   const reloadModels = $('chatgpt-reload-models');
@@ -37,7 +38,8 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
     $('chatgpt-model-field').hidden = !connected;
     reloadModels.hidden = !connected;
     signOut.hidden = !state?.account_id;
-    signIn.disabled = updating || pending;
+    signIn.disabled = updating || pending || state?.status === 'vault_unavailable';
+    retryVault.hidden = state?.status !== 'vault_unavailable';
     cancelSignIn.hidden = !pending;
     cancelSignIn.disabled = updating;
     signOut.disabled = updating || pending;
@@ -164,6 +166,7 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
   });
   modelPicker.addEventListener('change', () => selectModel(modelPicker.value));
   signIn.onclick = () => changeSession('/sign-in', accounts.value ? {account_id: accounts.value} : {});
+  retryVault.onclick = () => refresh();
   cancelSignIn.onclick = () => changeSession('/cancel-sign-in', {});
   signOut.onclick = () => changeSession('/sign-out', {});
   reloadModels.onclick = () => refresh({forceModels: true});

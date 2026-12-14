@@ -12,6 +12,7 @@ from core.interview import (
     include_contact_topics,
     load_interview,
     record_answer,
+    revise_last_answer,
     save_interview,
     start_interview,
 )
@@ -24,7 +25,9 @@ _turn_lock = threading.Lock()
 class InterviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    action: Literal["start", "answer", "skip", "pause", "resume", "finish", "prepare", "approve"]
+    action: Literal[
+        "start", "answer", "skip", "draft", "revise", "pause", "resume", "finish", "prepare", "approve"
+    ]
     revision: int | None = Field(default=None, ge=0)
     answer: str = Field(default="", max_length=4500)
     draft: Annotated[str, StringConstraints(strip_whitespace=False, max_length=4500)] | None = None
@@ -61,6 +64,8 @@ def _update(command):
         state = start_interview(current_config())
     elif state is None or state.revision != command.revision:
         abort(409, description="A entrevista mudou. Atualize a página para carregar a pergunta atual.")
+    elif action == "draft" and state.status == "active" and state.topic and command.draft is not None:
+        state.draft = command.draft
     elif action == "pause" and state.status == "active":
         if command.draft is not None:
             state.draft = command.draft
@@ -79,25 +84,30 @@ def _update(command):
         if state.status == "review" and not state.prepared:
             abort(409, description="Confirme e salve a revisão do perfil antes de aprovar.")
         state.status = "approved"
-    elif action in ("answer", "skip") and state.status == "active" and state.topic:
+    elif (
+        (action in ("answer", "skip") and state.status == "active" and state.topic)
+        or (action == "revise" and state.can_revise)
+    ):
         if action == "answer" and not command.answer:
             abort(400, description="Escreva uma resposta ou pule esta pergunta.")
         config = current_config()
+        prompt = state.previous_progress if action == "revise" else state
+        answer = command.answer if action != "skip" and command.answer else None
         use_ai = bool(
-            action == "answer" and command.use_ai
-            and state.topic in CAREER_QUESTIONS and not state.local_follow_up
+            answer and command.use_ai and prompt.topic in CAREER_QUESTIONS and not prompt.local_follow_up
         )
         if use_ai and not config.ai_consent.interview:
             abort(403, description="Autorize o uso de IA na entrevista em Configurações.")
         try:
-            record_answer(
-                state, config, command.answer if action == "answer" else None, use_ai=use_ai,
-            )
+            if action == "revise":
+                state = revise_last_answer(state, config, answer, use_ai=use_ai)
+            else:
+                record_answer(state, config, answer, use_ai=use_ai)
+                state.draft = ""
         except ValueError as error:
             abort(400, description=str(error))
         except RuntimeError as error:
             abort(422, description=str(error))
-        state.draft = ""
     else:
         abort(409, description="Essa ação não está disponível na etapa atual da entrevista.")
 

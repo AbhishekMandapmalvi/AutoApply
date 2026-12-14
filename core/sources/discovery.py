@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from core.ai_engine import AIError, web_search_available
 from core.job_discovery import fetch_board
 from core.sources.candidates import identity_keys, merge_candidates, normalize_candidate
-from core.sources.query import search_query
+from core.sources.query import relocation_queries, search_query
 from core.sources.settings import KEYED, LABELS, get_key, load_sources
 from core.sources.title_matching import title_compatibility
 
@@ -31,24 +31,28 @@ def _broadening(query):
     return None, ""
 
 
-def _aggregated(module, query, titles, credential):
-    pending = deque((title, 1, None) for title in titles)
+def _aggregated(module, query, titles, credential, *, destinations=()):
+    markets = (query, *destinations)
+    pending = deque((index, title, 1, None) for title in titles for index in range(len(markets)))
     deadline = time.monotonic() + 96
-    results, rejected, seen = [], [], set()
+    results, rejected, seen, visited = [], [], set(), set()
     received, calls = 0, 0
     last = {}
     messages = []
     broad, explanation = _broadening(query)
-    current_query = query
-    while calls < _MAX_CALLS and time.monotonic() < deadline and len(seen) < query["limit"]:
+    while calls < _MAX_CALLS and time.monotonic() < deadline:
+        if len(seen) >= query["limit"] and len(visited) == len(markets):
+            break
         if not pending:
             if not broad or len(seen) >= min(5, query["limit"]):
                 break
-            current_query, broad = broad, None
-            pending.extend((title, 1, None) for title in titles)
+            markets, broad = (broad,), None
+            visited.clear()
+            pending.extend((0, title, 1, None) for title in titles)
             messages.append(explanation)
-        title, page, cursor = pending.popleft()
-        attempt = {**current_query, "title": title, "page": page, "cursor": cursor}
+        index, title, page, cursor = pending.popleft()
+        visited.add(index)
+        attempt = {**markets[index], "title": title, "page": page, "cursor": cursor}
         rows, last = module.search(attempt, credential=credential)
         calls += 1
         results.extend(rows)
@@ -60,7 +64,7 @@ def _aggregated(module, query, titles, credential):
         if last["state"] == "error" or last.get("quota_remaining") == 0:
             break
         if last.get("has_more"):
-            pending.append((title, page + 1, last.get("next_cursor")))
+            pending.append((index, title, page + 1, last.get("next_cursor")))
     if pending and len(seen) < query["limit"] and (calls >= _MAX_CALLS or time.monotonic() >= deadline):
         messages.append("A consulta atingiu o orçamento local de paginação.")
     return results, {
@@ -86,21 +90,27 @@ def _standard_boards(source, boards):
 def _paged_boards(source, boards, query, titles):
     from core.sources import ats
 
-    pending = deque((title, 1) for title in (titles or [""]))
-    seen, rows, errors = set(), [], []
+    markets = [query]
+    if source == "smartrecruiters":
+        markets.extend(relocation_queries(query, require_country_code=True))
+    pending = deque((index, title, 1) for title in (titles or [""]) for index in range(len(markets)))
+    seen, visited, rows, errors = set(), set(), [], []
     deadline = time.monotonic() + 70
     for _ in range(_MAX_CALLS):
-        if not pending or time.monotonic() >= deadline or len(seen) >= query["limit"]:
+        if not pending or time.monotonic() >= deadline:
             break
-        title, page = pending.popleft()
-        batch, status = ats.search({**query, "title": title, "page": page}, provider=source, boards=boards)
+        if len(seen) >= query["limit"] and len(visited) == len(markets):
+            break
+        index, title, page = pending.popleft()
+        visited.add(index)
+        batch, status = ats.search({**markets[index], "title": title, "page": page}, provider=source, boards=boards)
         rows.extend(batch)
         seen.update(row["url"] for row in batch)
         errors.extend(status.get("errors") or [])
         if status.get("state") == "error":
             break
         if status.get("has_more"):
-            pending.append((title, page + 1))
+            pending.append((index, title, page + 1))
     return rows, {"state": "partial" if errors and rows else "error" if errors else "ok",
                   "message": " ".join(dict.fromkeys(errors))}
 
@@ -115,7 +125,8 @@ def _fetch(source, query, titles, boards, config):
         if not titles:
             return [], {"state": "skipped", "message": "Informe cargos ou competências para pesquisar."}
         module = jsearch if source == "jsearch" else serpapi
-        return _aggregated(module, query, titles, credential)
+        destinations = relocation_queries(query, require_country_code=source == "jsearch")
+        return _aggregated(module, query, titles, credential, destinations=destinations)
     if source == "web":
         from core.sources import web
 

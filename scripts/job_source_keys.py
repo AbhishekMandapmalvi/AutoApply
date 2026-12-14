@@ -18,7 +18,7 @@ def main():
     try:
         if args.action == "set":
             set_key(args.source, getpass.getpass("Chave da fonte (oculta): ").strip())
-            print("Chave salva no cofre do Windows.")
+            print("Chave salva no cofre do sistema.")
         else:
             delete_key(args.source)
             print("Chave removida do cofre.")

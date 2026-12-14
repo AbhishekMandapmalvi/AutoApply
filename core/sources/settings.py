@@ -1,4 +1,4 @@
-"""Local connector preferences and Windows-vault credentials."""
+"""Local connector preferences and OS-vault credentials."""
 
 import hashlib
 import json
@@ -8,7 +8,7 @@ import tempfile
 import threading
 
 from config.settings import get_data_dir
-from core.chatgpt_vault import _windows_keyring
+from core.chatgpt_vault import VaultUnavailable, system_keyring
 
 LABELS = {
     "jsearch": "JSearch",
@@ -78,7 +78,7 @@ def _key_target(source):
 def get_key(source):
     target = _key_target(source)
     try:
-        return _windows_keyring().get_password(*target) or ""
+        return system_keyring().get_password(*target) or ""
     except Exception:
         return ""
 
@@ -88,16 +88,20 @@ def set_key(source, key):
     if not isinstance(key, str) or not re.fullmatch(r"[\x21-\x7e]{8,512}", key):
         raise ValueError("Informe uma chave válida.")
     try:
-        _windows_keyring().set_password(*target, key)
+        system_keyring().set_password(*target, key)
+    except VaultUnavailable as error:
+        raise ValueError(str(error)) from None
     except Exception:
-        raise ValueError("Não foi possível gravar no cofre de credenciais do Windows.") from None
+        raise ValueError("Não foi possível gravar no cofre de credenciais do sistema.") from None
 
 
 def delete_key(source):
     target = _key_target(source)
     try:
-        vault = _windows_keyring()
+        vault = system_keyring()
         if vault.get_password(*target):
             vault.delete_password(*target)
+    except VaultUnavailable as error:
+        raise ValueError(str(error)) from None
     except Exception:
-        raise ValueError("Não foi possível acessar o cofre de credenciais do Windows.") from None
+        raise ValueError("Não foi possível acessar o cofre de credenciais do sistema.") from None

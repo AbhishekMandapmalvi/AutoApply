@@ -10,7 +10,7 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 from config.ai_destination import DEFAULT_MODELS, destination
 from core.assisted_matching import evaluate, select_entries, use_ai_selection
@@ -254,6 +254,13 @@ def web_job_priority(profile, job, analysis):
     return int("brasil" in countries_in(job.get("location_hint", "")))
 
 
+def _matches_included_keywords(job, criteria):
+    if job.get("description_status") != "full" or not criteria.keywords_include:
+        return True
+    content = (job["description"] + " " + job["title"]).casefold()
+    return any(keyword.casefold() in content for keyword in criteria.keywords_include)
+
+
 def search_all_jobs(db, config):
     from core.sources.discovery import discover_all
 
@@ -271,6 +278,8 @@ def search_all_jobs(db, config):
             if job.get("availability") == "closed":
                 exclusions.append("Vaga encerrada na fonte.")
                 persist_job(db, job, match, existing_only=True)
+            if not _matches_included_keywords(job, criteria):
+                exclusions.append("Nenhuma das palavras-chave incluídas aparece no anúncio completo.")
             if exclusions:
                 report["discarded"].append({"source": job["source"], "title": job["title"], "reason": " ".join(exclusions)})
                 continue
@@ -325,10 +334,8 @@ def search_web_jobs(db, config):
                 for reason in analysis["blockers"]
             ):
                 continue
-            if job.get("description_status") == "full" and criteria.keywords_include:
-                content = (job["description"] + " " + job["title"]).casefold()
-                if not any(keyword.casefold() in content for keyword in criteria.keywords_include):
-                    continue
+            if not _matches_included_keywords(job, criteria):
+                continue
             filtered.append((job, analysis))
         filtered.sort(
             key=lambda pair: (

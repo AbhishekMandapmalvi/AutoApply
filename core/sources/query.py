@@ -4,6 +4,7 @@ import re
 from urllib.parse import quote, urlencode
 
 from core.geo_names import COUNTRIES, country, fold
+from core.location_rules import PRIORITIES
 from core.pasted_assessment import professional_text_filter
 
 _TERM = re.compile(r"[\w .,'’&/#()+-]+")
@@ -67,6 +68,15 @@ def search_query(config):
                           "Cidade e estado do perfil", 1, geography=True)
         locations = list(dict.fromkeys([*residence, *locations]))
     default_country = country(profile.country) if not profile.location_is_reference else ""
+    mobility = criteria.mobility
+    destinations = terms([
+        destination.country
+        for destination in sorted(mobility.destinations, key=lambda item: PRIORITIES[item.priority], reverse=True)
+        if (
+            mobility.domestic_relocation if country(destination.country) == default_country
+            else mobility.international_relocation
+        ) is not False
+    ], "Destinos de realocação", 8, geography=True)
     parts = (locations[0] if locations else "").split(",", 2)
     city, region, named_country = ([part.strip() for part in parts] + ["", ""])[:3]
     place_country = country(named_country) if named_country else default_country
@@ -81,12 +91,33 @@ def search_query(config):
     query = {
         "title": "", "keywords": keywords, "city": city, "region": region,
         "country": code, "locations": locations, "work_modes": modes,
+        "relocation_destinations": destinations,
         "levels": terms(criteria.experience_levels, "Senioridade", 5),
         "contracts": terms(criteria.contract_types, "Tipos de contrato", 5),
         "radius_km": criteria.radius_km, "salary_min": criteria.salary_min,
         "page": 1, "limit": criteria.max_results,
     }
     return query, list(dict.fromkeys([*titles, *variants])) or keywords[:2], discarded
+
+
+def relocation_queries(query, *, require_country_code):
+    """Country-wide alternatives to the search centered on the current city."""
+    local_filters = any(query[key] for key in ("city", "region", "radius_km"))
+    for name in query.get("relocation_destinations", []):
+        canonical = country(name)
+        if aliases := COUNTRIES.get(canonical):
+            code, market_name = aliases[0].lower(), aliases[1]
+        else:
+            code = canonical if re.fullmatch(r"[a-z]{2}", canonical) else ""
+            market_name = name
+        if require_country_code and not code:
+            continue
+        if code and code == query["country"] and not local_filters:
+            continue
+        yield {
+            **query, "country": code, "country_name": market_name, "city": "", "region": "",
+            "radius_km": None, "locations": [name],
+        }
 
 
 def manual_links(query, titles):
@@ -105,9 +136,17 @@ def manual_links(query, titles):
     # Vagas.com accepts a combined search phrase as a hyphenated path.
     vagas_term = " ".join(filter(None, (title, f"em {city}" if city else "", _MODES[modes[0]] if len(modes) == 1 else "")))
     vagas_slug = re.sub(r"[^a-z0-9]+", "-", fold(vagas_term)).strip("-")
-    return [
+    shortcuts = [
         {"label": "LinkedIn", "url": "https://www.linkedin.com/jobs/search/?" + urlencode(linkedin)},
         {"label": "Gupy", "url": "https://portal.gupy.io/job-search/" + gupy},
         {"label": "Indeed", "url": "https://br.indeed.com/jobs?" + urlencode({"q": indeed_title, "l": location})},
         {"label": "Vagas.com", "url": "https://www.vagas.com.br/" + ("vagas-de-" + quote(vagas_slug) if vagas_slug else "vagas")},
     ]
+    shortcuts.extend(
+        {"label": f"LinkedIn · {destination}", "url": "https://www.linkedin.com/jobs/search/?" + urlencode({
+            **linkedin, "location": destination,
+        })}
+        for destination in query.get("relocation_destinations", [])
+        if country(destination) != country(location)
+    )
+    return shortcuts

@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 from docx import Document
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 from config.settings import AppConfig, CareerEntry
 from core.disclosure import disclosure_filter, disclosure_revision, profile_for_resume

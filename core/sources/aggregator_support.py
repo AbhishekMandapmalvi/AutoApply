@@ -117,6 +117,7 @@ def query_location(query):
     return ", ".join(filter(None, (
         string(query.get("city"), 100),
         string(query.get("region"), 80),
+        string(query.get("country_name"), 100),
     )))
 
 

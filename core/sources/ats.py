@@ -192,7 +192,8 @@ def _search_board(provider, board, query, limit, offset):
 
     rows = _public_board(provider, board, int(time.monotonic() // 180))
     terms = _search_terms(" ".join([_text(query.get("title")), *map(_text, query.get("keywords") or [])]))
-    location = _search_terms(_text(query.get("city")))
+    destination_names = query.get("relocation_destinations") or []
+    location = _search_terms(" ".join([_text(query.get("city")), *map(_text, destination_names)]))
     modes = set(query.get("work_modes") or [])
     if modes:
         rows = [job for job in rows if not job["work_mode"] or job["work_mode"] in modes]

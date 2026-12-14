@@ -46,13 +46,11 @@ def extract_text(file_path: Path) -> str:
 
 
 def _extract_from_pdf(file_path: Path) -> str:
-    """Extract text from a PDF file using PyPDF2."""
+    """Extract text from a PDF file using pypdf."""
     try:
-        from PyPDF2 import PdfReader
+        from pypdf import PdfReader
     except ImportError:
-        raise RuntimeError(
-            "PyPDF2 is required for PDF extraction. Install with: pip install PyPDF2"
-        )
+        raise RuntimeError("pypdf is required for PDF extraction. Install with: pip install pypdf")
 
     reader = PdfReader(str(file_path))
     pages: list[str] = []

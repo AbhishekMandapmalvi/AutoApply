@@ -22,7 +22,7 @@ SCOPES = "openid offline_access chatgpt.tokens.use.direct resource.invoke"
 def vault(monkeypatch, tmp_path):
     credentials = {}
     monkeypatch.setattr(chatgpt_vault, "get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr(chatgpt_vault, "_windows_keyring", lambda: SimpleNamespace(
+    monkeypatch.setattr(chatgpt_vault, "system_keyring", lambda: SimpleNamespace(
         get_password=lambda service, key: credentials.get((service, key)),
         set_password=lambda service, key, value: credentials.update({(service, key): value}),
     ))
@@ -259,14 +259,33 @@ def test_terminal_refresh_clears_tokens_but_transient_failure_does_not(vault, pr
     assert "tokens" not in vault.load()["accounts"][connected["account_id"]]
 
 
-def test_cannot_sign_in_when_windows_vault_is_unavailable(vault, monkeypatch):
+def test_cannot_sign_in_when_system_vault_is_unavailable(vault, monkeypatch, provider):
     def unavailable():
-        raise OSError("simulated vault failure")
+        raise chatgpt_vault.VaultUnavailable("O cofre de credenciais está indisponível.")
 
-    monkeypatch.setattr(chatgpt_vault, "_windows_keyring", unavailable)
-    with pytest.raises(auth.ChatGPTAuthError, match="cofre de credenciais"):
+    monkeypatch.setattr(chatgpt_vault, "system_keyring", unavailable)
+    assert auth.status()["status"] == "vault_unavailable"
+    with pytest.raises(auth.ChatGPTAuthError, match="cofre de credenciais") as error:
         auth.start_sign_in()
+    assert error.value.code == "vault_unavailable"
+    assert error.value.status_code == 503
+    assert not provider.urls
     assert not vault.path.exists()
+
+
+def test_linux_selects_native_secret_service_only_when_unlocked(monkeypatch):
+    secretstorage = pytest.importorskip("secretstorage")
+    from keyring.backends.SecretService import Keyring
+
+    collection = SimpleNamespace(is_locked=lambda: False)
+    monkeypatch.setattr(chatgpt_vault, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setattr(secretstorage, "dbus_init", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(secretstorage, "Collection", lambda connection: collection)
+    assert isinstance(chatgpt_vault.system_keyring(), Keyring)
+
+    collection.is_locked = lambda: True
+    with pytest.raises(chatgpt_vault.VaultUnavailable, match="desbloqueie"):
+        chatgpt_vault.system_keyring()
 
 
 def test_id_token_requires_signature_issuer_audience_expiry_and_nonce(monkeypatch):

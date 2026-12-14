@@ -1,13 +1,14 @@
-"""Encrypt ChatGPT session records using a key held by Windows Credential Manager."""
+"""Encrypt ChatGPT session records using a key held by the OS credential store."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+import sys
 import tempfile
 import threading
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -22,11 +23,37 @@ class VaultError(RuntimeError):
     pass
 
 
-def _windows_keyring():
-    # A generic keyring backend can be overridden with an insecure plaintext backend.
-    from keyring.backends.Windows import WinVaultKeyring
+class VaultUnavailable(VaultError):
+    pass
 
-    return WinVaultKeyring()
+
+def system_keyring():
+    """Select a native backend without consulting the user-configured keyring."""
+    if sys.platform == "win32":
+        try:
+            from keyring.backends.Windows import WinVaultKeyring
+
+            return WinVaultKeyring()
+        except (ImportError, OSError, RuntimeError):
+            raise VaultUnavailable(
+                "Não foi possível acessar o Gerenciador de Credenciais do Windows."
+            ) from None
+    if sys.platform.startswith("linux"):
+        try:
+            import secretstorage
+            from keyring.backends.SecretService import Keyring
+
+            # Unlike get_default_collection(), this never creates a new collection.
+            with closing(secretstorage.dbus_init()) as bus:
+                if not secretstorage.Collection(bus).is_locked():
+                    return Keyring()
+        except Exception:
+            pass
+        raise VaultUnavailable(
+            "O cofre de credenciais do Linux está indisponível. "
+            "Configure ou desbloqueie o cofre padrão do sistema (Secret Service)."
+        )
+    raise VaultUnavailable("O cofre de credenciais é compatível com Windows e Linux com Secret Service.")
 
 
 class CredentialVault:
@@ -43,19 +70,23 @@ class CredentialVault:
 
     def _cipher(self, *, create: bool = False) -> Fernet:
         try:
-            vault = _windows_keyring()
+            vault = system_keyring()
             key = vault.get_password(self.service, self.account)
             if key is None and create and not self.path.exists():
                 key = Fernet.generate_key().decode("ascii")
                 vault.set_password(self.service, self.account, key)
             return Fernet(key.encode("ascii"))
+        except VaultUnavailable:
+            raise
         except Exception:
-            raise VaultError("Não foi possível acessar o cofre de credenciais do Windows.") from None
+            raise VaultError("Não foi possível acessar o cofre de credenciais do sistema.") from None
 
-    def load(self) -> dict:
+    def load(self, *, check_storage: bool = False) -> dict:
         try:
             encrypted = self.path.read_bytes()
         except FileNotFoundError:
+            if check_storage:
+                system_keyring()
             return {}
         try:
             record = json.loads(self._cipher().decrypt(encrypted))

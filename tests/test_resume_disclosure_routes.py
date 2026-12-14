@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from docx import Document
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 from config.settings import AppConfig, CareerEntry, save_config
 from core.assisted_matching import evaluate

@@ -77,10 +77,10 @@ class TestExtractText:
 
 
 class TestPdfExtraction:
-    """Tests for PDF extraction via PyPDF2."""
+    """Tests for PDF extraction via pypdf."""
 
     def test_pdf_extraction_with_mock(self, tmp_path):
-        """PDF extraction calls PyPDF2.PdfReader."""
+        """PDF extraction calls pypdf.PdfReader."""
         f = tmp_path / "test.pdf"
         f.write_bytes(b"fake pdf")
 
@@ -89,17 +89,17 @@ class TestPdfExtraction:
         mock_reader = MagicMock()
         mock_reader.pages = [mock_page]
 
-        with patch("PyPDF2.PdfReader", return_value=mock_reader):
+        with patch("pypdf.PdfReader", return_value=mock_reader):
             from core.document_parser import _extract_from_pdf
             result = _extract_from_pdf(f)
             assert result == "Page 1 content"
 
     def test_pdf_import_error(self, tmp_path):
-        """Missing PyPDF2 raises RuntimeError."""
+        """Missing pypdf raises RuntimeError."""
         f = tmp_path / "test.pdf"
         f.write_bytes(b"fake pdf")
 
-        with patch.dict("sys.modules", {"PyPDF2": None}):
+        with patch.dict("sys.modules", {"pypdf": None}):
             with pytest.raises((RuntimeError, ImportError)):
                 from core.document_parser import _extract_from_pdf
                 _extract_from_pdf(f)

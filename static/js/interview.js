@@ -1,4 +1,5 @@
 import { apiFetch } from './api.js';
+import { bindInterviewDictation } from './interview-stt.js';
 
 const api = '/api/assistant/interview';
 const get = id => document.getElementById(id);
@@ -7,36 +8,63 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   let state;
   let busy = false;
   let choiceTopic;
+  let historyIndex = null;
+  let revisionDraft;
   const output = get('interview-status');
   const answer = get('interview-answer');
   const form = get('interview-form');
   const question = get('interview-question');
   const view = id => get(`interview-${id}`);
+  const dictation = bindInterviewDictation({
+    answer, button: view('dictate'), status: view('dictation-status'),
+  });
   const buttons = [...get('assistant-interview').querySelectorAll('button')];
 
-  function renderPrompt() {
-    question.textContent = state?.question ?? '';
-    answer.inputMode = state?.topic === 'contact_email' ? 'email' : 'text';
-    view('hint').textContent = state?.hint ?? '';
-    view('hint').hidden = !state?.hint;
-    view('example').hidden = !state?.example;
-    view('example-text').textContent = state?.example ?? '';
+  function revising() {
+    return historyIndex !== null && historyIndex === state.exchanges.length - 1
+      && Boolean(state.revisable_prompt);
+  }
 
-    const choices = state?.choices ?? [];
+  function displayedPrompt() {
+    if (historyIndex === null) return state;
+    return revising() ? state.revisable_prompt : state.exchanges[historyIndex];
+  }
+
+  function renderPrompt() {
+    const prompt = displayedPrompt();
+    const readOnly = historyIndex !== null && !revising();
+    question.textContent = prompt?.question ?? '';
+    answer.inputMode = prompt?.topic === 'contact_email' ? 'email' : 'text';
+    view('hint').textContent = prompt?.hint ?? '';
+    view('hint').hidden = !prompt?.hint;
+    view('example').hidden = !prompt?.example;
+    view('example-text').textContent = prompt?.example ?? '';
+    view('history-answer').hidden = !readOnly;
+    view('history-answer').textContent = readOnly ? prompt.answer ?? 'Pergunta pulada.' : '';
+    form.hidden = readOnly;
+    const editingPrevious = revising();
+    view('submit').textContent = editingPrevious ? 'Salvar correção' : 'Responder';
+    view('skip').textContent = editingPrevious ? 'Remover resposta' : 'Pular pergunta';
+    view('skip').hidden = editingPrevious && !state.exchanges[historyIndex].answer;
+    view('pause').hidden = historyIndex !== null;
+
+    const choices = prompt?.choices ?? [];
     view('choices').hidden = !choices.length;
     view('text-answer').hidden = Boolean(choices.length);
-    const canUseAI = state?.ai_allowed && aiAvailable() && aiAllowed();
-    view('ai-settings').hidden = !state?.ai_allowed || canUseAI;
+    view('dictation').hidden = ['contact_name', 'contact_email'].includes(prompt?.topic);
+    const canUseAI = prompt?.ai_allowed && aiAvailable() && aiAllowed();
+    view('ai-settings').hidden = !prompt?.ai_allowed || canUseAI;
     view('ai-notice').hidden = !canUseAI;
-    if (choiceTopic === state?.topic) return;
-    choiceTopic = state?.topic;
+    const choiceKey = choices.length ? prompt.topic : null;
+    if (choiceTopic === choiceKey) return;
+    choiceTopic = choiceKey;
     const list = view('choice-list');
     list.replaceChildren();
     for (const choice of choices) {
       const label = document.createElement('label');
       label.className = 'assistant-chip';
       const input = document.createElement('input');
-      input.type = state.multiple_choices ? 'checkbox' : 'radio';
+      input.type = prompt.multiple_choices ? 'checkbox' : 'radio';
       input.name = 'interview-choice';
       input.value = choice;
       label.append(input, choice);
@@ -45,13 +73,15 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   }
 
   function pendingAnswer() {
-    return state.choices.length
+    return displayedPrompt()?.choices?.length
       ? [...view('choice-list').querySelectorAll('input:checked')].map(input => input.value).join(', ')
       : answer.value;
   }
 
   function restoreDraft() {
-    answer.value = state?.draft || '';
+    answer.value = revising()
+      ? revisionDraft ?? state.exchanges[historyIndex].answer ?? ''
+      : state?.draft ?? '';
     const selections = new Set(answer.value.split(', '));
     view('choice-list').querySelectorAll('input').forEach(input => {
       input.checked = selections.has(input.value);
@@ -59,8 +89,20 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   }
 
   function focusResponse() {
-    if (state?.choices?.length) view('choice-list').querySelector('input')?.focus();
+    if (displayedPrompt()?.choices?.length) view('choice-list').querySelector('input')?.focus();
     else answer.focus();
+  }
+
+  function renderNavigation() {
+    view('navigation').hidden = !(state?.exchanges.length);
+    view('previous').disabled = busy || historyIndex === 0;
+    view('next').hidden = historyIndex === null;
+    if (historyIndex !== null) {
+      const returnsToCurrent = historyIndex === state.exchanges.length - 1;
+      view('next').textContent = returnsToCurrent
+        ? (state.status === 'active' ? 'Voltar à pergunta atual' : 'Voltar à entrevista')
+        : 'Próxima pergunta';
+    }
   }
 
   function render() {
@@ -68,11 +110,12 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     const active = status === 'active';
     const reviewed = status === 'approved';
     view('start').hidden = Boolean(state);
-    view('current').hidden = !active;
-    view('resume').hidden = !state?.question || active;
-    view('review').hidden = !state;
+    view('current').hidden = !active && historyIndex === null;
+    view('resume').hidden = !state?.question || active || historyIndex !== null;
+    view('review').hidden = !state || historyIndex !== null;
     view('review').textContent = reviewed ? 'Rever resumo' : 'Revisar resumo';
-    view('approve').hidden = status !== 'review' || !state?.prepared;
+    view('approve').hidden = status !== 'review' || !state?.prepared || historyIndex !== null;
+    renderNavigation();
     renderPrompt();
     renderHistory(state?.exchanges ?? []);
     if (reviewed) output.textContent = 'Perfil aprovado para a busca.';
@@ -107,17 +150,25 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   }
 
   async function update(action, extra = {}) {
-    const response = await apiFetch(api, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, revision: state?.revision, ...extra }),
-    });
-    state = response.interview;
-    render();
+    answer.readOnly = true;
+    view('choices').disabled = true;
+    try {
+      const response = await apiFetch(api, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, revision: state?.revision, ...extra }),
+      });
+      state = response.interview;
+      render();
+    } finally {
+      answer.readOnly = false;
+      view('choices').disabled = false;
+    }
   }
 
   async function perform(operation) {
     if (busy) return;
+    dictation.cancel();
     busy = true;
     buttons.forEach(button => { button.disabled = true; });
     output.textContent = 'Aguarde…';
@@ -128,7 +179,40 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     } finally {
       busy = false;
       buttons.forEach(button => { button.disabled = false; });
+      renderNavigation();
     }
+  }
+
+  async function shiftHistory(direction) {
+    const current = state.exchanges.length;
+    const next = (historyIndex ?? current) + direction;
+    if (next < 0 || next > current) return;
+    if (historyIndex === null && state.status === 'active') {
+      const draft = pendingAnswer();
+      if (draft !== state.draft) await update('draft', { draft });
+    } else if (revising()) {
+      revisionDraft = pendingAnswer();
+    }
+    historyIndex = next === current ? null : next;
+    render();
+    restoreDraft();
+    if (historyIndex !== null || state.status === 'active') question.focus();
+    else view('review').focus();
+  }
+
+  async function submitAnswer(reply, skip = false) {
+    let action = skip ? 'skip' : 'answer';
+    if (revising()) action = 'revise';
+    const useAi = !skip && displayedPrompt().ai_allowed && aiAvailable() && aiAllowed();
+    await update(action, {
+      answer: reply, use_ai: Boolean(useAi),
+    });
+    historyIndex = null;
+    revisionDraft = undefined;
+    render();
+    restoreDraft();
+    if (state.status === 'active') question.focus();
+    else view('review').focus();
   }
 
   view('start').onclick = () => perform(async () => {
@@ -140,22 +224,17 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   form.onsubmit = event => {
     event.preventDefault();
     return perform(async () => {
-      if (state?.status !== 'active') return;
-      const useAi = state.ai_allowed && aiAvailable() && aiAllowed();
+      if (historyIndex === null ? state?.status !== 'active' : !revising()) return;
       const reply = pendingAnswer();
       if (!reply.trim()) {
-        throw new Error(state.choices.length ? 'Marque uma opção ou pule a pergunta.' : 'Escreva uma resposta ou pule a pergunta.');
+        throw new Error(displayedPrompt()?.choices?.length ? 'Marque uma opção ou pule a pergunta.' : 'Escreva uma resposta ou pule a pergunta.');
       }
-      await update('answer', { answer: reply, use_ai: Boolean(useAi) });
-      answer.value = '';
-        if (state.status === 'active') question.focus();
+      await submitAnswer(reply);
     });
   };
-  view('skip').onclick = () => perform(async () => {
-    await update('skip');
-    answer.value = '';
-    if (state.status === 'active') question.focus();
-  });
+  view('skip').onclick = () => perform(() => submitAnswer('', true));
+  view('previous').onclick = () => perform(() => shiftHistory(-1));
+  view('next').onclick = () => perform(() => shiftHistory(1));
   view('pause').onclick = () => perform(() => update('pause', { draft: pendingAnswer() }));
   view('resume').onclick = () => perform(async () => {
     await update('resume');

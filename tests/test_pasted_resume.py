@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 from docx import Document
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 from config.settings import AppConfig
 from core.pasted_resume import draft_pasted_resume, export_pasted_resume

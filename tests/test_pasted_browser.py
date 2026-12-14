@@ -9,7 +9,7 @@ from unittest.mock import Mock
 import pytest
 from docx import Document
 from playwright.sync_api import expect, sync_playwright
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 from werkzeug.serving import make_server
 
 from config.settings import AppConfig, CareerEntry, load_config, save_config

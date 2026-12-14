@@ -93,11 +93,13 @@ quota_remaining = _cache.quota_remaining
 
 
 def search(query, *, credential):
-    country = query.get("country") or "br"
+    country = query.get("country", "br")
     params = {
-        "engine": "google_jobs", "q": query_text(query), "gl": country,
-        "hl": "pt" if country.casefold() == "br" else "en",
+        "engine": "google_jobs", "q": query_text(query),
+        "hl": "pt" if country in ("br", "pt") else "en",
     }
+    if country:
+        params["gl"] = "uk" if country == "gb" else country
     if location := query_location(query):
         params["location"] = location
     if query.get("radius_km"):

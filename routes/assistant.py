@@ -324,7 +324,7 @@ def download(version_id, format):
         abort(404, description="Documento indisponível")
     if format == "pdf":
         try:
-            from PyPDF2 import PdfReader
+            from pypdf import PdfReader
 
             reader = PdfReader(str(path))
             if not reader.pages or not any((p.extract_text() or "").strip() for p in reader.pages):

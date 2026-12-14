@@ -9,10 +9,16 @@
     <h3 id="interview-question" tabindex="-1" aria-live="polite"></h3>
     <p id="interview-hint"></p>
     <p id="interview-example" class="text-dim" hidden><strong>Exemplo</strong> <span id="interview-example-text"></span></p>
+    <p id="interview-history-answer" hidden></p>
     <form id="interview-form">
       <div id="interview-text-answer">
         <label for="interview-answer">Sua resposta</label>
         <textarea id="interview-answer" rows="3" maxlength="4500" autocomplete="off" aria-describedby="interview-hint interview-example"></textarea>
+        <div class="assistant-toolbar" id="interview-dictation">
+          <button type="button" class="btn btn-ghost" id="interview-dictate" aria-describedby="interview-dictation-privacy" hidden>Ditar resposta</button>
+          <small class="text-dim" id="interview-dictation-privacy" hidden>O navegador pode enviar o áudio ao serviço de reconhecimento dele.</small>
+          <small class="text-dim" id="interview-dictation-status" role="status"></small>
+        </div>
       </div>
       <fieldset id="interview-choices" aria-describedby="interview-hint" hidden>
         <legend>Sua resposta</legend>
@@ -21,12 +27,16 @@
       <button type="button" class="btn btn-ghost" id="interview-ai-settings" data-assistant-tab="settings" hidden>Configurações de IA da entrevista</button>
       <p id="interview-ai-notice" class="text-dim" hidden>IA autorizada para respostas profissionais. Nome, e-mail e preferências são processados neste computador.</p>
       <div class="assistant-toolbar">
-        <button class="btn btn-primary" type="submit">Responder</button>
+        <button class="btn btn-primary" type="submit" id="interview-submit">Responder</button>
         <button class="btn btn-ghost" type="button" id="interview-skip">Pular pergunta</button>
         <button class="btn btn-ghost" type="button" id="interview-pause">Pausar</button>
       </div>
     </form>
   </section>
+  <div class="assistant-toolbar" id="interview-navigation" role="group" aria-label="Navegação da entrevista" hidden>
+    <button class="btn btn-ghost" type="button" id="interview-previous">Pergunta anterior</button>
+    <button class="btn btn-ghost" type="button" id="interview-next" hidden>Próxima pergunta</button>
+  </div>
   <section id="interview-recent" aria-labelledby="interview-recent-title" hidden>
     <h3 id="interview-recent-title">Últimas respostas</h3>
     <ol class="interview-history" id="interview-history"></ol>

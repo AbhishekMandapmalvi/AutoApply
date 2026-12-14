@@ -126,6 +126,19 @@ def test_quota_rejects_new_searches_and_provider_failure_is_isolated(connector, 
     assert jobs == [] and error["state"] == "error" and error["message"] == "Sem conexão."
 
 
+def test_country_wide_search_sends_the_destination_location(connector, monkeypatch):
+    search = Mock()
+    monkeypatch.setattr(connector._cache, "search", search)
+    connector.search({**QUERY, "country": "pt", "country_name": "Portugal", "city": "", "region": ""},
+                     credential=KEY)
+
+    [params] = search.call_args.args
+    if connector is jsearch:
+        assert params["country"] == "pt" and params["query"].endswith("em Portugal")
+    else:
+        assert params["gl"] == "pt" and params["location"] == "Portugal"
+
+
 @pytest.mark.parametrize("description", ["Anúncio truncado…", "x" * 40_001], ids=["ellipsis", "size"])
 def test_truncated_descriptions_are_not_presented_as_complete(description):
     assert description_fields(description)["description_status"] == "snippet"

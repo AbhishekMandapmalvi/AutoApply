@@ -8,10 +8,10 @@ dependencies = [
     "keyring==25.7.0",
     "pydantic==2.12.5",
     "PyJWT[crypto]==2.15.1",
-    "PyPDF2==3.0.1",
+    "pypdf==7.4.0",
     "python-docx==1.1.2",
     "reportlab==4.4.10",
-    "requests==2.32.5",
+    "requests==2.34.2",
 ]
 
 [project.optional-dependencies]

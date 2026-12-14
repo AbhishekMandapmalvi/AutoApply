@@ -246,7 +246,31 @@ def test_interview_resume_edit_review_and_approve_in_browser(application):
         page.locator("#interview-form button[type=submit]").click()
         expect(page.locator("#interview-question")).to_contain_text("Qual era o seu cargo")
         expect(page.locator("#interview-hint")).to_contain_text("nome do cargo")
-        page.locator("#interview-answer").fill("Assistente de suporte")
+        answer = page.locator("#interview-answer")
+        editable_while_saving = []
+
+        def inspect_draft_save(route):
+            if route.request.method == "POST" and route.request.post_data_json["action"] == "draft":
+                editable_while_saving.append(answer.is_editable())
+            route.continue_()
+
+        page.route("**/api/assistant/interview", inspect_draft_save)
+        answer.fill("Assistente de suporte")
+        page.locator("#interview-previous").click()
+        expect(page.locator("#interview-question")).to_contain_text("dia a dia")
+        assert editable_while_saving == [False]
+        expect(answer).to_be_editable()
+        expect(answer).to_have_value("Prestei suporte aos clientes.")
+        page.unroute("**/api/assistant/interview", inspect_draft_save)
+        page.locator("#interview-previous").click()
+        expect(page.locator("#interview-question")).to_contain_text("Que cargos")
+        expect(page.locator("#interview-history-answer")).to_have_text("Desenvolvimento")
+        expect(page.locator("#interview-previous")).to_be_disabled()
+        page.locator("#interview-next").click()
+        page.locator("#interview-answer").fill("Prestei suporte aos clientes da biblioteca.")
+        page.get_by_role("button", name="Salvar correção").click()
+        expect(page.locator("#interview-question")).to_contain_text("Qual era o seu cargo")
+        expect(page.locator("#interview-answer")).to_have_value("Assistente de suporte")
         page.locator("#interview-pause").click()
         expect(page.locator("#interview-status")).to_contain_text("pausada")
         page.reload()
@@ -280,7 +304,7 @@ def test_interview_resume_edit_review_and_approve_in_browser(application):
         assert fact.confirmed
         assert fact.text == "Prestei suporte remoto aos clientes."
         assert fact.title == "Assistente de suporte"
-        assert fact.source_excerpt == "Prestei suporte aos clientes.\nAssistente de suporte"
+        assert fact.source_excerpt == "Prestei suporte aos clientes da biblioteca.\nAssistente de suporte"
         page.reload()
         expect(page.locator("#interview-status")).to_contain_text("aprovado")
         assert errors == []
@@ -326,4 +350,69 @@ def test_confirming_interview_items_saves_before_approval_and_survives_reload(ap
         page.locator("#interview-approve").click()
         expect(page.locator("#interview-status")).to_contain_text("aprovado")
         assert len(load_config().profile.career_entries) == 1
+        browser.close()
+
+
+def test_dictation_preserves_draft_requires_review_and_handles_unavailable_microphone(application):
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.add_init_script("""
+            window.SpeechRecognition = class {
+                start() {
+                    window.dictation = this;
+                    this.onstart();
+                }
+                stop() { this.stopped = true; }
+                abort() { this.aborted = true; }
+                emit(transcript, isFinal = true) {
+                    const result = [{transcript}];
+                    result.isFinal = isFinal;
+                    this.onresult({results: [result], resultIndex: 0});
+                }
+            };
+        """)
+        page.goto(application)
+        page.get_by_role("button", name="Começar entrevista").click()
+        question = page.locator("#interview-question")
+        answer = page.locator("#interview-answer")
+        dictate = page.locator("#interview-dictate")
+        status = page.locator("#interview-dictation-status")
+
+        answer.fill("Busco")
+        dictate.click()
+        expect(status).to_contain_text("Ouvindo")
+        assert page.evaluate("window.dictation.lang") == "pt-BR"
+        page.evaluate("window.dictation.emit('trecho provisório', false)")
+        expect(answer).to_have_value("Busco")
+        page.evaluate("window.dictation.emit('cargos de suporte')")
+        dictate.click()
+        assert page.evaluate("window.dictation.stopped")
+        page.evaluate("window.dictation.emit('e operações.'); window.dictation.onend()")
+        expect(answer).to_have_value("Busco cargos de suporte e operações.")
+        expect(status).to_contain_text("Revise o texto")
+        expect(question).to_contain_text("Que cargos")
+        expect(page.locator("#interview-history li")).to_have_count(0)
+
+        dictate.click()
+        page.get_by_role("tab", name="Meu perfil").click()
+        page.wait_for_function("window.dictation.aborted")
+        page.evaluate("window.dictation.emit('fora da entrevista')")
+        page.get_by_role("tab", name="Conversa").click()
+        expect(answer).to_have_value("Busco cargos de suporte e operações.")
+
+        dictate.click()
+        page.evaluate("window.dictation.onerror({error: 'not-allowed'}); window.dictation.onend()")
+        expect(status).to_contain_text("Permita o uso do microfone")
+        expect(dictate).to_have_text("Ditar resposta")
+        answer.fill("Suporte e Operações")
+        page.get_by_role("button", name="Responder", exact=True).click()
+        expect(page.locator("#interview-history")).to_contain_text("Suporte e Operações")
+
+        unsupported = browser.new_page()
+        unsupported.add_init_script("window.SpeechRecognition = window.webkitSpeechRecognition = undefined;")
+        unsupported.goto(application)
+        expect(unsupported.locator("#interview-dictation-status")).to_contain_text("não está disponível")
+        expect(unsupported.locator("#interview-dictate")).to_be_hidden()
+        expect(unsupported.locator("#interview-answer")).to_be_editable()
         browser.close()

@@ -67,15 +67,68 @@ def test_interview_uses_known_imported_data_without_confirming_it(config):
     assert not config.profile.career_entries[0].confirmed
 
 
+def test_revising_previous_answer_replaces_evidence_and_keeps_current_draft(tmp_path, config):
+    from app import app
+
+    state = interview.Interview(queue=["experience", "project"])
+    interview.record_answer(state, config, "Conduzi ensaios de clarinete com a orquestra.")
+    assert state.local_follow_up == "experience_role"
+    interview.save_interview(tmp_path, state)
+    client = app.test_client()
+    url = "/api/assistant/interview"
+    saved = client.post(url, json={
+        "action": "draft", "revision": 0, "draft": "Diretora musical",
+    }).json["interview"]
+    assert saved["revisable_prompt"]["question"] == saved["exchanges"][0]["question"]
+    assert client.get(url).json["interview"]["draft"] == "Diretora musical"
+
+    response = client.post(url, json={
+        "action": "revise", "revision": 1, "answer": "Dirigi ensaios de clarinete e oboé.",
+    })
+    assert response.status_code == 200
+    edited = response.json["interview"]
+    assert edited["question"] == saved["question"]
+    assert edited["draft"] == "Diretora musical"
+    assert [turn["answer"] for turn in edited["exchanges"]] == ["Dirigi ensaios de clarinete e oboé."]
+    assert [fact["source_excerpt"] for fact in edited["facts"]] == ["Dirigi ensaios de clarinete e oboé."]
+    assert client.post(url, json={"action": "revise", "revision": 1}).status_code == 409
+
+
+def test_revising_choice_cannot_replace_a_different_questions_draft(tmp_path, config):
+    from app import app
+
+    state = interview.Interview(queue=["work_modes", "locations", "salary"])
+    interview.record_answer(state, config, "Remoto")
+    state.draft = "3,5 mil"
+    interview.save_interview(tmp_path, state)
+    client = app.test_client()
+    url = "/api/assistant/interview"
+    command = {"action": "revise", "revision": 0, "answer": "Híbrido"}
+    response = client.post(url, json=command)
+    assert response.status_code == 400
+    assert "rascunho" in response.json["error"]
+    before = client.get(url).json["interview"]
+    assert before["topic"] == "salary" and before["draft"] == "3,5 mil"
+    assert before["preferences"]["work_modes"] == ["remote"]
+
+    assert client.post(url, json={"action": "draft", "revision": 0, "draft": ""}).status_code == 200
+    after = client.post(url, json=dict(command, revision=1)).json["interview"]
+    assert after["topic"] == "locations" and after["draft"] == ""
+    assert after["preferences"]["work_modes"] == ["hybrid"]
+
+
 def test_adaptive_follow_up_requires_evidence(config, monkeypatch):
     state = interview.Interview(queue=["experience", "project"])
     answer = "Atuei em suporte na Oficina Exemplo."
     fact = dict(category="experience", text=answer, title="suporte",
                 organization="Oficina Exemplo", start_date="", end_date="",
                 proficiency="", technologies=[], source_excerpt=answer)
-    provider = Mock(return_value=json.dumps({
+    extraction = {
         "facts": [fact], "follow_up": "Em que período você trabalhou com suporte na Oficina Exemplo?",
-    }))
+    }
+    provider = Mock(side_effect=[
+        json.dumps(extraction), json.dumps({"verdicts": [{"index": 0, "supported": True}]}),
+    ])
     monkeypatch.setattr(interview, "invoke_llm", provider)
     interview.record_answer(state, config, answer, use_ai=True)
     assert state.question.startswith("Em que período")
@@ -88,6 +141,7 @@ def test_adaptive_follow_up_requires_evidence(config, monkeypatch):
     fact["organization"] = "Empresa inventada"
     new_answer = "Fiz suporte na Oficina Exemplo de 2020 a 2023."
     fact["text"] = fact["source_excerpt"] = new_answer
+    provider.side_effect = None
     provider.return_value = json.dumps({"facts": [fact], "follow_up": ""})
     with pytest.raises(ValueError, match="sem origem verificável"):
         interview.record_answer(state, config, new_answer, use_ai=True)
@@ -129,7 +183,9 @@ def test_local_follow_up_preserves_exact_evidence_and_survives_legacy_state(tmp_
         "exchanges": [{"topic": "goals", "question": "Que cargo?", "answer": "Vendedor"}],
     })
     prompt = old.snapshot()
-    assert prompt["example"] == "Eu separava pedidos e conferia quantidades no estoque."
+    assert prompt["example"]
+    assert prompt["revisable_prompt"] is None
+    assert prompt["exchanges"][0]["answer"] == "Vendedor"
     answer = "Atendi clientes no balcão."
     interview.record_answer(old, config, answer)
     assert old.facts[0]["text"] == answer
@@ -234,7 +290,10 @@ def test_ai_experience_with_no_follow_up_still_asks_for_missing_fields(config, m
         "start_date": "", "end_date": "", "text": first, "source_excerpt": first,
         "proficiency": "", "technologies": [],
     }
-    provider = Mock(return_value=json.dumps({"facts": [payload], "follow_up": ""}))
+    provider = Mock(side_effect=[
+        json.dumps({"facts": [payload], "follow_up": ""}),
+        json.dumps({"verdicts": [{"index": 0, "supported": True}]}),
+    ])
     monkeypatch.setattr(interview, "invoke_llm", provider)
 
     interview.record_answer(state, config, first, use_ai=True)
@@ -250,7 +309,7 @@ def test_ai_experience_with_no_follow_up_still_asks_for_missing_fields(config, m
     assert fact["start_date"] == "2021"
     assert fact["end_date"] == "2023"
     assert fact["source_excerpt"] == "\n".join([first, "Loja Exemplo", "2021 a 2023"])
-    provider.assert_called_once()
+    assert provider.call_count == 2
 
 
 
@@ -299,16 +358,17 @@ def test_model_can_prioritize_remaining_topics_and_reuse_verified_answers(config
     fact = dict(category="language", text="Falo espanhol avançado", title="espanhol",
                 organization="", start_date="", end_date="", proficiency="avançado",
                 technologies=[], source_excerpt="Falo espanhol avançado")
-    provider = Mock(return_value=json.dumps({
-        "facts": [fact], "follow_up": state.question, "next_topic": "project",
-    }))
+    provider = Mock(side_effect=[
+        json.dumps({"facts": [fact], "follow_up": state.question, "next_topic": "project"}),
+        json.dumps({"verdicts": [{"index": 0, "supported": True}]}),
+    ])
     monkeypatch.setattr(interview, "invoke_llm", provider)
     interview.record_answer(state, config, answer, use_ai=True)
     assert state.queue == ["project", "experience", "contact_name"]
     assert not state.follow_up
     assert state.facts[0]["source_excerpt"] == "Falo espanhol avançado"
     assert not state.facts[0]["confirmed"]
-    prompt = provider.call_args.args[0]
+    prompt = provider.call_args_list[0].args[0]
     assert "remaining_topics" in prompt and "contact_name" not in prompt
 
 

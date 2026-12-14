@@ -20,7 +20,7 @@ from uuid import uuid4
 import jwt
 import requests
 
-from core.chatgpt_vault import VaultError, locked_vault
+from core.chatgpt_vault import VaultError, VaultUnavailable, locked_vault
 
 _logger = logging.getLogger(__name__)
 
@@ -98,6 +98,8 @@ def _vault():
     try:
         with locked_vault() as vault:
             yield vault
+    except VaultUnavailable as exc:
+        raise ChatGPTAuthError("vault_unavailable", str(exc), 503) from None
     except VaultError as exc:
         raise ChatGPTAuthError("error", str(exc), 503) from None
 
@@ -161,7 +163,7 @@ def _public_status(state: dict) -> dict:
 def status() -> dict:
     try:
         with _vault() as vault:
-            return _public_status(vault.load())
+            return _public_status(vault.load(check_storage=True))
     except ChatGPTAuthError as exc:
         return {"status": exc.code, "message": exc.message, "accounts": [], "available": False}
 

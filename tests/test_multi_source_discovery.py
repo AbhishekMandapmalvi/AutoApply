@@ -3,11 +3,11 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from config.settings import AppConfig, save_config
+from config.settings import AppConfig, MobilityPreferences, save_config
 from core.ai_engine import AIError
 from core.assisted_matching import evaluate
 from core.assisted_workflow import get_job, persist_job, search_all_jobs
-from core.sources import discovery
+from core.sources import ats, discovery, jsearch, serpapi, web
 from core.sources.candidates import normalize_candidate
 from core.sources.query import manual_links, search_query
 from core.sources.title_matching import title_compatibility
@@ -73,6 +73,51 @@ def test_aggregator_visits_variants_and_broadens_one_filter():
     assert status["rounds"] == ["Segunda rodada ampliou o filtro de cidade."]
 
 
+def test_multi_source_visits_relocation_markets_even_when_home_fills_limit(monkeypatch, valid_profile_data):
+    cfg = _config({**valid_profile_data, "city": "Curitiba", "state": "PR", "country": "Brasil"})
+    cfg.search_criteria.max_results = 1
+    cfg.search_criteria.radius_km = 20
+    cfg.search_criteria.greenhouse_boards = ["company"]
+    cfg.search_criteria.mobility = MobilityPreferences(
+        domestic_relocation=False, international_relocation=True,
+        destinations=[
+            {"country": "Alemanha", "priority": "C"},
+            {"country": "Portugal", "priority": "S"},
+            {"country": "Brasil"},
+        ],
+    )
+    monkeypatch.setattr(discovery, "load_sources", lambda: {
+        "enabled": {source: source in {"jsearch", "serpapi", "smartrecruiters", "workable", "greenhouse"}
+                    for source in discovery.LABELS},
+        "boards": {"smartrecruiters": ["company"], "workable": ["company"]},
+    })
+    monkeypatch.setattr(discovery, "get_key", lambda source: "fixture")
+    monkeypatch.setattr(discovery, "_enrich", lambda jobs: None)
+    rows = [_job("https://job-boards.greenhouse.io/company/jobs/10")]
+    searches = [Mock(return_value=(rows, {"state": "ok"})) for _ in range(3)]
+    for module, search in zip((jsearch, serpapi, ats), searches, strict=True):
+        monkeypatch.setattr(module, "search", search)
+    fetch_board = Mock(return_value=rows)
+    monkeypatch.setattr(discovery, "fetch_board", fetch_board)
+
+    discovery.discover_all(cfg)
+
+    for search in searches:
+        queries = [call.args[0] for call in search.call_args_list if call.kwargs.get("provider") != "workable"]
+        assert [(q["country"], q["city"], q["radius_km"]) for q in queries] == [
+            ("br", "Curitiba", 20), ("pt", "", None), ("de", "", None),
+        ]
+    assert sum(call.kwargs["provider"] == "workable" for call in searches[-1].call_args_list) == 1
+    fetch_board.assert_called_once_with("greenhouse", "company")
+
+    query, titles, _ = search_query(cfg)
+    shortcuts = {link["label"]: link["url"] for link in manual_links(query, titles)}
+    assert "location=Portugal" in shortcuts["LinkedIn · Portugal"]
+    assert "location=Curitiba" in shortcuts["LinkedIn"]
+    cfg.search_criteria.mobility.international_relocation = False
+    assert search_query(cfg)[0]["relocation_destinations"] == []
+
+
 def test_parallel_sources_keep_results_and_explain_duplicate_and_failure(
     tmp_path, monkeypatch, valid_profile_data,
 ):
@@ -86,7 +131,7 @@ def test_parallel_sources_keep_results_and_explain_duplicate_and_failure(
     def fetch(source, *args):
         if source == "jsearch":
             return [_job("https://br.indeed.com/viewjob?jk=123456abcd",
-                         description="Requisitos\nOrganização de estoque", is_direct=False)], {"state": "ok"}
+                         description="Requisitos\nOrganização de estoque e Excel", is_direct=False)], {"state": "ok"}
         if source == "greenhouse":
             return [_job("https://job-boards.greenhouse.io/armazem/jobs/123")], {"state": "ok"}
         if source == "serpapi":
@@ -102,6 +147,32 @@ def test_parallel_sources_keep_results_and_explain_duplicate_and_failure(
     saved = get_job(db, result["job_ids"][0])
     assert saved["source"] == "greenhouse" and saved["original_url"].endswith("/123")
     assert len(saved["links"]) == 2 and saved["description_status"] == "full"
+
+
+def test_included_keywords_filter_full_postings_without_discarding_snippets(
+    tmp_path, monkeypatch, valid_profile_data,
+):
+    cfg = _config(valid_profile_data)
+    db = Database(tmp_path / "jobs.db")
+    ads = [
+        ("Estoquista", "Organização de estoque", "full"),
+        ("Assistente de estoque", "Organização de estoque…", "snippet"),
+        ("Assistente de estoque com EXCEL", "Organização de estoque", "full"),
+    ]
+    candidates = [
+        normalize_candidate(_job(f"https://jobs.example.org/jobs/{index}", title=title,
+                                 description=description, description_status=status), "jsearch")
+        for index, (title, description, status) in enumerate(ads, start=1)
+    ]
+    monkeypatch.setattr(discovery, "discover_all", lambda config: (candidates, {
+        "sources": [{"id": "jsearch", "received": len(candidates), "accepted": 0}], "discarded": [],
+    }, []))
+
+    result = search_all_jobs(db, cfg)
+
+    assert {get_job(db, job_id)["title"] for job_id in result["job_ids"]} == {ads[1][0], ads[2][0]}
+    [rejected] = result["report"]["discarded"]
+    assert rejected["title"] == "Estoquista" and "palavras-chave" in rejected["reason"]
 
 
 def test_deduplication_survives_a_new_source_and_preserves_history(tmp_path, valid_profile_data):
@@ -145,8 +216,6 @@ def test_sources_settings_and_alert_import_are_usable_without_keys(tmp_path, mon
 def test_web_retries_without_approximate_location_and_keeps_link_provenance(monkeypatch):
     import json
 
-    from core.sources import web
-
     cited = "https://www.linkedin.com/jobs/view/estoquista-123456789/?trk=secondary"
     candidate = {"title": "Estoquista", "company": "Empresa", "location_hint": "", "work_mode_hint": ""}
     provider = Mock(side_effect=[
@@ -164,3 +233,15 @@ def test_web_retries_without_approximate_location_and_keeps_link_provenance(monk
     assert provider.call_args_list[1].kwargs["allow_job_boards"]
     assert [row["link_confirmed"] for row in rows] == [True, False]
     assert "localização" in status["message"]
+
+
+def test_web_considers_relocation_destinations_without_biasing_to_home(monkeypatch):
+    provider = Mock(return_value=('{"jobs": []}', set()))
+    monkeypatch.setattr(web, "invoke_web_search", provider)
+
+    web.search({"city": "Curitiba", "country": "br", "region": "PR", "limit": 4,
+                "locations": ["Curitiba"], "relocation_destinations": ["Portugal"]},
+               llm=None, titles=["Estoquista"])
+
+    assert '"relocation_destinations": ["Portugal"]' in provider.call_args.args[1]
+    assert "user_location" not in provider.call_args.kwargs

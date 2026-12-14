@@ -8,8 +8,6 @@ jobs:
     strategy:
       matrix:
         os: [windows-latest, ubuntu-latest]
-    env:
-      AUTOAPPLY_DATA_DIR: ${{ runner.temp }}/autoapply-test-data
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -22,6 +20,8 @@ jobs:
       - if: runner.os == 'Windows'
         run: python -m playwright install chromium
       - run: python -m pytest
+        env:
+          AUTOAPPLY_DATA_DIR: ${{ runner.temp }}/autoapply-test-data
 
   dependency-audit:
     runs-on: ubuntu-latest
