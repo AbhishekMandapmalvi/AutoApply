@@ -1,5 +1,6 @@
 import { revealBelowNavbar } from './layout.js';
 import { apiFetch, escHtml as esc } from './api.js';
+import { primaryJobLink } from './job-sources.js';
 
 const endpoint = '/api/assistant/pasted-jobs';
 const get = id => document.getElementById('pasted-' + id);
@@ -182,11 +183,11 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, sta
     const existing = savedJobs.find(saved => saved.application_id === job.id);
     if (existing) return openSavedJob(existing.id);
     clearAnalysis();
-    const url = job.web_original_url || job.original_url || job.apply_url;
+    const url = primaryJobLink(job, {preferOriginal: true});
     sourceJob = { id: job.id, url };
-    fill({ ...job, url });
+    const missing = !job.description || ['missing', 'snippet'].includes(job.description_status);
+    fill({ ...job, url, description: missing ? '' : job.description });
     onNavigate('compare');
-    const missing = job.description_status === 'missing';
     message(missing ? 'Abra a vaga e cole a descrição completa para analisar.' : 'Confira a descrição e clique em Analisar vaga.');
     focusEditor(missing ? 'description' : 'compare');
   }

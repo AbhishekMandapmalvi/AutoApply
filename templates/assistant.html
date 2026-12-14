@@ -40,6 +40,20 @@
   <div id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" data-assistant-page="preferences" hidden>
     <div class="card" id="assistant-mobility"><h2>Oportunidades desejadas</h2>
       <div id="assistant-preferences" class="assistant-grid"></div>
+      <details class="disclosure" id="job-search-options">
+        <summary>Termos e alcance da busca</summary>
+        <div id="job-search-preference-fields" class="assistant-grid"></div>
+        <button type="button" class="btn btn-ghost" id="job-suggest-variants">Sugerir termos com IA</button>
+        <p id="job-variant-status" class="text-dim" role="status"></p>
+        <div id="job-variant-review" hidden>
+          <label for="job-variant-draft">Sugestões para revisar, uma por linha</label>
+          <textarea id="job-variant-draft" rows="4"></textarea>
+          <div class="assistant-toolbar">
+            <button type="button" class="btn btn-primary" id="job-accept-variants">Adicionar termos revisados</button>
+            <button type="button" class="btn btn-ghost" id="job-close-variants">Dispensar</button>
+          </div>
+        </div>
+      </details>
       <fieldset id="assistant-work-modes"><legend>Modalidades aceitas</legend><label><input type="checkbox" value="on-site"> Presencial</label><label><input type="checkbox" value="hybrid"> Híbrido</label><label><input type="checkbox" value="remote"> Remoto</label></fieldset>
       <h3>Cidades onde você aceita trabalhar</h3>
       <div class="assistant-grid"><label>Cidade<input id="city-name" placeholder="Ex.: São Paulo"></label><label>Estado<input id="city-state" placeholder="Ex.: SP"></label><label>País<input id="city-country" value="Brasil"></label></div>
@@ -96,6 +110,31 @@
       <div class="assistant-toolbar"><button class="btn btn-ghost" id="assistant-ai-test">Testar conexão</button><button class="btn btn-ghost" id="assistant-remove-key">Remover chave armazenada</button></div>
     </section>
     {% include 'ai_consent.html' %}
+    <section class="card" id="job-sources-settings" aria-labelledby="job-sources-title">
+      <h2 id="job-sources-title">Fontes de vagas</h2>
+      <p>Escolha quais fontes recebem os termos e filtros da pesquisa.</p>
+      <details class="disclosure" id="job-source-options">
+        <summary>Configurar fontes e empresas</summary>
+        <p id="job-source-settings-status" role="status"></p>
+        <form id="job-source-form" hidden>
+          <div class="job-source-grid" id="job-source-switches"></div>
+          <details class="disclosure" id="job-source-keys" hidden>
+            <summary>Chaves dos agregadores</summary>
+            <p>Cadastre ou substitua as chaves no terminal. O script solicita o valor e grava no cofre do sistema.</p>
+            <pre>.venv\Scripts\python.exe scripts/job_source_keys.py set jsearch
+.venv\Scripts\python.exe scripts/job_source_keys.py set serpapi</pre>
+          </details>
+          <h3>Páginas de carreiras por empresa</h3>
+          <p>Use os identificadores que aparecem no endereço da página. Separe várias empresas por vírgula.</p>
+          <div class="assistant-grid">
+            <label>Ashby<input id="job-board-ashby" placeholder="Ex.: minha-empresa" maxlength="2000"></label>
+            <label>SmartRecruiters<input id="job-board-smartrecruiters" maxlength="2000"></label>
+            <label>Workable<input id="job-board-workable" maxlength="2000"></label>
+          </div>
+          <div class="assistant-toolbar"><button type="submit" class="btn btn-primary">Salvar fontes</button></div>
+        </form>
+      </details>
+    </section>
   </div>
   <div id="panel-jobs" role="tabpanel" aria-labelledby="tab-jobs" data-assistant-page="jobs" hidden>
     <nav class="assistant-toolbar vacancy-nav" id="job-navigation" aria-label="Etapas de vagas e candidaturas">
@@ -107,15 +146,37 @@
     </nav>
     <section class="card" data-job-views="search" aria-labelledby="web-search-title">
       <h2 id="web-search-title" tabindex="-1">Buscar vagas</h2>
-      <p>A busca na web prioriza vagas no Brasil e trabalho remoto disponível para quem mora no país.</p>
-      <p id="assistant-web-availability" class="text-dim" hidden>Configure a OpenAI com um modelo compatível e autorize a busca na web em Configurações.</p>
+      <p>Use suas preferências para pesquisar nas fontes ativadas em Configurações.</p>
       <div class="assistant-toolbar">
-        <button type="button" class="btn btn-primary" id="assistant-web-search">Buscar na web</button>
+        <button type="button" class="btn btn-primary" id="assistant-search-all">Buscar em várias fontes</button>
+        <button type="button" class="btn btn-ghost" id="assistant-web-search">Buscar na web</button>
         <button type="button" class="btn btn-ghost" id="assistant-web-settings" data-assistant-tab="settings" hidden>Abrir configurações da IA</button>
       </div>
+      <p id="assistant-web-availability" class="text-dim" hidden>Configure a OpenAI com um modelo compatível e autorize a busca na web em Configurações.</p>
+      <details class="disclosure" id="job-manual-search">
+        <summary>Abrir pesquisa nos sites de vagas</summary>
+        <p id="job-manual-status" role="status"></p>
+        <div id="job-manual-links" class="assistant-toolbar"></div>
+      </details>
+      <details class="disclosure" id="job-import-options">
+        <summary>Importar link ou alerta de vagas</summary>
+        <form id="job-import-link">
+          <div class="assistant-toolbar form-actions">
+            <label>Link do anúncio<input type="url" id="job-import-url" placeholder="https://" maxlength="2048" required></label>
+            <button type="submit" class="btn btn-ghost">Importar anúncio</button>
+          </div>
+        </form>
+        <form id="job-import-alert">
+          <div class="assistant-grid">
+            <label class="field-wide">Conteúdo do alerta<textarea id="job-alert-text" rows="3" maxlength="100000"></textarea></label>
+            <label>Ou selecione um arquivo .eml<input type="file" id="job-alert-file" accept=".eml,message/rfc822"></label>
+          </div>
+          <button type="submit" class="btn btn-ghost">Importar alerta</button>
+        </form>
+      </details>
       <details class="disclosure">
         <summary>Empresas e fontes cadastradas</summary>
-        <p>Consulte páginas de carreiras no Greenhouse e no Lever.</p><div id="assistant-sources"></div>
+        <p>Adicione páginas Greenhouse e Lever aqui. Ashby, SmartRecruiters e Workable ficam em Configurações.</p><div id="assistant-sources"></div>
         <div class="assistant-grid">
           <label>Nome da empresa<input id="source-name"></label>
           <label>Página de carreiras<input id="source-url" type="url" placeholder="https://jobs.lever.co/empresa"></label>
@@ -139,7 +200,11 @@
         <summary>Filtrar ou ordenar</summary>
         <div class="assistant-grid">
           <label>Filtrar cargo ou empresa<input id="assistant-filter" type="search"></label>
-          <label>Compatibilidade mínima das vagas com descrição<input id="assistant-min-score" type="number" min="0" max="100" value="0"></label>
+          <label>Priorizar compatibilidade a partir de (%)<input id="assistant-min-score" type="number" min="0" max="100" value="0"></label>
+          <label>Cidade ou localidade<input id="job-filter-city" type="search"></label>
+          <label>Modalidade<select id="job-filter-mode"><option value="">Todas</option><option value="remote">Remoto</option><option value="hybrid">Híbrido</option><option value="on-site">Presencial</option></select></label>
+          <label>Origem<select id="job-filter-source"><option value="">Todas</option></select></label>
+          <label>Publicadas a partir de<input id="job-filter-published" type="date"></label>
           <label>Estado da candidatura<select id="assistant-status-filter"><option value="">Todos</option></select></label>
           <label>Preferência geográfica<select id="assistant-geography-filter">
             <option value="">Todas</option><option value="direct">Localidade diretamente aceita</option><option value="remote">Remoto compatível</option>
@@ -150,7 +215,9 @@
         </div>
       </details>
       <p id="assistant-results-summary" role="status"></p>
-      <p id="assistant-result-warnings" class="text-dim" hidden></p><div id="assistant-jobs"></div>
+      <p id="assistant-result-warnings" class="text-dim" hidden></p>
+      <div id="job-search-report" hidden></div>
+      <div id="assistant-jobs"></div>
     </section>
   </div>
   <dialog id="assistant-preview" aria-label="Visualização do currículo"><button id="assistant-close-preview" class="btn btn-ghost">Fechar visualização</button><iframe title="Currículo PDF" id="assistant-pdf-frame"></iframe></dialog>

@@ -450,6 +450,28 @@ dialog > h2:first-child { margin-top: 0; }
 .vacancy-nav [aria-current] { border-color: var(--focus); background: var(--panel); }
 .vacancy-nav [data-job-view="history"] { margin-inline-start: auto; }
 .vacancy-filters { margin-block: 1rem; }
+.job-source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: .75rem;
+}
+.job-source-option {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: .4rem;
+  padding: .75rem;
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.job-source-option label { display: flex; gap: .5rem; align-items: start; }
+.job-source-option label input { flex: none; }
+.job-report-list { padding-inline-start: 1.25rem; }
+.job-report-list li + li { margin-block-start: .45rem; }
+#job-variant-review { margin-block-start: .75rem; }
+#job-variant-draft { margin-block-start: .375rem; }
+#job-variant-status:empty, #job-source-settings-status:empty, #job-manual-status:empty { display: none; }
 #assistant-result-warnings { white-space: pre-wrap; }
 #pasted-draft-message:empty, #pasted-message:empty { display: none; }
 #pasted-history { display: block; max-width: min(28rem, 100%); margin-top: .35rem; }

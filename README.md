@@ -22,10 +22,25 @@ O perfil, o histórico e os currículos ficam em `%USERPROFILE%\.autoapply`. Par
 
 1. Abra **Conversa** para responder à entrevista. Você pode pausar e retomar. Em **Meu perfil**, importe um PDF, DOCX, TXT ou Markdown, confira os contatos e fatos e confirme o que quiser usar no currículo. Ao revisar a entrevista, salve a revisão e aprove o perfil para buscar vagas.
 2. Em **Preferências**, informe cargos, cidades, modalidade, contrato, salário e empresas bloqueadas. Abra as opções avançadas para outros filtros. Para vagas internacionais, indique destinos, autorizações de trabalho e necessidade de patrocínio. O salário desejado orienta a busca e o mínimo para mudança serve de referência para avaliar a realocação.
-3. Em **Vagas**, busque na web, consulte empresas cadastradas ou use **Colar vaga**. O preenchimento por link funciona para Greenhouse e Lever. Quando a descrição estiver indisponível, abra a fonte e cole o texto completo.
+3. Em **Vagas**, use **Buscar em várias fontes**. Configure as fontes e empresas que quer consultar, ou abra a busca diretamente nos portais pelos atalhos. Use **Importar alerta ou link** para salvar um anúncio. Quando a descrição estiver indisponível, abra a fonte e cole o texto completo para comparar.
 4. Abra uma vaga e compare os requisitos com os fatos que você confirmou. Revise as lacunas e o currículo ao lado da vaga antes de aprovar itens e baixar o PDF ou DOCX. Para gerar outra versão, volte à comparação. O **Histórico** guarda as vagas e mantém disponíveis os currículos já salvos.
 
 O perfil e as preferências são salvos automaticamente. Confira a indicação de salvamento antes de fechar o navegador.
+
+## Fontes de vagas
+
+Os quadros públicos de Greenhouse, Lever, Ashby, SmartRecruiters e Workable são consultados por empresa cadastrada. JSearch e SerpApi são agregadores opcionais. A busca da IA complementa as fontes quando há um modelo autorizado. O relatório de cada busca mostra resultados por fonte, descartes, erros, filtros ampliados e a cota conhecida.
+
+Para configurar um agregador, obtenha uma chave no [OpenWeb Ninja](https://www.openwebninja.com/api/jsearch) ou no [SerpApi](https://serpapi.com/dashboard). No CMD, execute o comando da fonte escolhida e informe a chave na entrada oculta.
+
+```cmd
+.venv\Scripts\python.exe scripts\job_source_keys.py set jsearch
+.venv\Scripts\python.exe scripts\job_source_keys.py set serpapi
+```
+
+Use o mesmo `AUTOAPPLY_DATA_DIR` com que iniciou o app, caso use uma pasta de teste. A chave fica no Gerenciador de Credenciais do Windows. Veja a comparação de cobertura, custos e o benchmark em [Pesquisa das fontes](docs/job-sources.md).
+
+Em **Preferências**, revise os cargos e as variações sugeridas antes de salvar. As consultas enviam os termos selecionados e filtros geográficos ou profissionais. Alertas `.eml` são extraídos localmente, a partir do arquivo fornecido. Links de LinkedIn, Indeed, Glassdoor e Gupy ficam disponíveis para abrir no navegador.
 
 ## IA e dados locais
 
