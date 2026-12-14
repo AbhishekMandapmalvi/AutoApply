@@ -123,11 +123,21 @@ def test_assisted_pages_keep_fields_inside_the_viewport(tmp_path, monkeypatch, v
             page.screenshot(path=tmp_path / "import-review-320.png")
             page.locator("#assistant-import-cancel").click()
 
-            chatgpt_status = {
+            locked_vault = {
                 "status": "vault_unavailable", "message": "Configure o cofre do sistema.",
                 "available": False, "account_id": None, "accounts": [],
             }
-            page.route("**/api/chatgpt/status", lambda route: route.fulfill(json=chatgpt_status))
+            unlocked_vault = {
+                "status": "connected", "available": True, "account_id": "account",
+                "accounts": [{"id": "account", "label": "conta@example.invalid"}],
+                "message": "Conta conectada.",
+            }
+
+            def mock_vault_status(route):
+                unlocked = page.evaluate("window.testVaultUnlocked === true")
+                route.fulfill(json=unlocked_vault if unlocked else locked_vault)
+
+            page.route("**/api/chatgpt/status", mock_vault_status)
             page.route("**/api/chatgpt/models", lambda route: route.fulfill(json={
                 "models": [{"id": "test-model", "label": long_text}],
             }))
@@ -136,12 +146,12 @@ def test_assisted_pages_keep_fields_inside_the_viewport(tmp_path, monkeypatch, v
             expect(page.locator("#chatgpt-sign-in")).to_be_disabled()
             expect(page.locator("#chatgpt-status")).to_have_text("Configure o cofre do sistema.")
 
-            chatgpt_status.update({
-                "status": "connected", "available": True, "account_id": "account",
-                "accounts": [{"id": "account", "label": "conta@example.invalid"}],
-                "message": "Conta conectada.",
-            })
-            page.locator("#chatgpt-retry-vault").click()
+            retry = page.locator("#chatgpt-retry-vault")
+            # Background status requests must see the locked vault until the retry click.
+            retry.evaluate("""button => button.addEventListener('click', () => {
+                window.testVaultUnlocked = true;
+            }, {capture: true, once: true})""")
+            retry.click()
             expect(page.locator("#chatgpt-sign-in")).to_be_enabled()
             expect(page.locator("#chatgpt-model")).to_have_value("test-model")
             page.get_by_role("button", name="Entendi").click()
