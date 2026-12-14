@@ -236,21 +236,16 @@ def test_search_failure_reported_and_persisted(configuration, tmp_path, monkeypa
 
 @pytest.mark.parametrize("code,expected", [(403, "unverified"), (404, "closed"), (410, "closed")])
 def test_url_statuses(job, monkeypatch, code, expected):
-    monkeypatch.setattr("core.job_discovery._public_url", lambda u: None)
     monkeypatch.setattr(
-        "core.job_discovery.requests.get",
-        lambda *a, **k: type("R", (), dict(status_code=code, headers={}, text=""))(),
+        "core.sources.public_page.read_page", lambda url: (code, url, "", b""),
     )
     assert verify_url(job)["url_status"] == expected
 
 
 def test_verified_url_requires_job_identity(job, monkeypatch):
-    monkeypatch.setattr("core.job_discovery._public_url", lambda u: None)
     monkeypatch.setattr(
-        "core.job_discovery.requests.get",
-        lambda *a, **k: type(
-            "R", (), dict(status_code=200, headers={}, text="<h1>Software Engineer</h1> job 123")
-        )(),
+        "core.sources.public_page.read_page",
+        lambda url: (200, url, "text/html", b"<h1>Software Engineer</h1> job 123"),
     )
     assert verify_url(job)["url_status"] == "verified"
     job["source_id"] = "999"
@@ -259,7 +254,7 @@ def test_verified_url_requires_job_identity(job, monkeypatch):
 
 def test_redirect_private_address_rejected(job, monkeypatch):
     monkeypatch.setattr(
-        "core.job_discovery.socket.getaddrinfo",
+        "core.sources.public_page.socket.getaddrinfo",
         lambda *a, **k: [(None, None, None, None, ("127.0.0.1", 443))],
     )
     assert verify_url(job)["url_status"] == "unverified"

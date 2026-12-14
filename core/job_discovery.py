@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import html
-import ipaddress
 import re
-import socket
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from html.parser import HTMLParser
-from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import requests
 
@@ -313,40 +311,20 @@ def discover(criteria):
     return jobs, errors
 
 
-def _public_url(url):
-    u = urlsplit(url)
-    if not canonical_url(url) or u.port not in (None, 443):
-        raise ValueError("URL HTTPS inválida")
-    addresses = socket.getaddrinfo(u.hostname, 443, type=socket.SOCK_STREAM)
-    if not addresses or any(not ipaddress.ip_address(row[4][0]).is_global for row in addresses):
-        raise ValueError("Destino não público")
-
-
 def verify_url(job):
     """Check every redirect, the specific vacancy identity and closed markers."""
-    url = job["apply_url"]
+    from core.sources.public_page import read_page
+
     try:
-        for _ in range(6):
-            _public_url(url)
-            r = requests.get(
-                url,
-                timeout=12,
-                allow_redirects=False,
-                headers={"User-Agent": "AutoApply-Assisted/1.0"},
+        status, url, _, content = read_page(job["apply_url"])
+        if status in (404, 410):
+            return dict(
+                url_status="closed", availability="closed",
+                url_message=f"Página retornou HTTP {status}", checked_at=now(),
             )
-            if r.status_code in (301, 302, 303, 307, 308):
-                url = urljoin(url, r.headers.get("Location", ""))
-                continue
-            if r.status_code in (404, 410):
-                return dict(
-                    url_status="closed",
-                    availability="closed",
-                    url_message=f"Página retornou HTTP {r.status_code}",
-                    checked_at=now(),
-                )
-            if r.status_code != 200:
-                break
-            text = plain_text(r.text).lower()
+        if status == 200 and content:
+            raw = content.decode("utf-8", errors="replace")
+            text = plain_text(raw).lower()
             if any(
                 x in text
                 for x in (
@@ -364,7 +342,7 @@ def verify_url(job):
                 )
             title_tokens = re.findall(r"\w+", job["title"].lower())
             matches = sum(t in text for t in title_tokens)
-            if job["source_id"] in r.text and matches >= max(1, len(title_tokens) // 2):
+            if job["source_id"] and job["source_id"] in raw and matches >= max(1, len(title_tokens) // 2):
                 return dict(
                     url_status="verified",
                     apply_url=url,
@@ -372,8 +350,7 @@ def verify_url(job):
                     url_message="HTTP 200, identificador e cargo encontrados na página",
                     checked_at=now(),
                 )
-            break
-    except (requests.RequestException, ValueError, OSError):
+    except (ValueError, OSError):
         pass
     return dict(
         url_status="unverified",
