@@ -40,6 +40,8 @@ tmp/
 *.db-wal
 *.db-shm
 config.json
+job-sources.json
+.job-sources-*
 .api_token
 .chatgpt-session.enc
 .chatgpt-session.lock
