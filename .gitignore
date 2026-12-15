@@ -32,8 +32,26 @@ profile/cover_letters/
 
 # Environment / secrets
 .env
+.env.*
+!.env.example
+.validation/
+outputs/
+tmp/
+*.db-wal
+*.db-shm
+config.json
+job-sources.json
+.job-sources-*
+.api_token
+.chatgpt-session.enc
+.chatgpt-session.lock
+.chatgpt-session-*
+.flask_secret
+profile/experiences/
+uploads/
 *.pem
 *.key
+/key.txt
 
 # Test / Coverage
 .coverage

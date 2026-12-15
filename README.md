@@ -1,227 +1,82 @@
 # AutoApply
 
-**Automated job application platform that searches, scores, and applies to jobs on your behalf.**
+Assistente local para organizar o perfil profissional, encontrar vagas e preparar um currículo por oportunidade. Você conclui a candidatura na página da empresa.
 
-AutoApply searches LinkedIn and Indeed, scores each job against your preferences, generates tailored resumes and cover letters using AI, and submits applications — all running locally on your machine. Your data never leaves your computer.
+Baseado no [AutoApply de Abhishek Mandapmalvi](https://github.com/AbhishekMandapmalvi/AutoApply), distribuído sob a [licença MIT](LICENSE).
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
-[![Tests](https://img.shields.io/badge/tests-1385%20passing-brightgreen.svg)](#testing)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+## Instalação
 
----
+Com Python 3.11 ou mais recente, execute os comandos na pasta do projeto. No Windows, use o Prompt de Comando (CMD).
 
-## Features
-
-- **Multi-platform search** — LinkedIn and Indeed, with configurable job titles, locations, and keywords
-- **Smart scoring** — Each job scored 0–100 based on title match, salary, location, experience level, and keyword relevance
-- **AI-powered documents** — Generates tailored resumes (PDF) and cover letters per job using your choice of AI provider (Anthropic, OpenAI, Google, or DeepSeek)
-- **Knowledge Base** — Upload career documents (PDF, DOCX, TXT, MD) once, reuse categorized entries across applications. TF-IDF scoring ranks entries by job relevance
-- **Automated applications** — Fills forms, uploads documents, and submits on LinkedIn Easy Apply, Indeed Quick Apply, Greenhouse, Lever, Workday, and Ashby
-- **Review mode** — Optionally review each application before it's submitted
-- **Dashboard** — Real-time live feed, application history, analytics, resume library, CSV export
-- **Desktop app** — Electron shell with system tray support (minimize to tray, runs in background)
-- **Login session persistence** — Log in once, sessions are saved across restarts
-- **Scheduling** — Set days and hours for the bot to run automatically
-- **Accessible** — WCAG 2.1 AA compliant: keyboard navigation, screen reader support, focus management, reduced motion
-- **Internationalization** — Full i18n with JSON locale files, `data-i18n` HTML attributes, and backend `t()` function. Add new languages by copying `static/locales/en.json`
-- **Fully local** — No cloud, no accounts, no telemetry. Everything at `~/.autoapply/`
-
-## Quick Start
-
-**Prerequisites**: Python 3.11+, Node.js 18+, and Google Chrome installed.
-
-```bash
-# 1. Clone and set up
-git clone https://github.com/AbhishekMandapmalvi/AutoApply.git
-cd AutoApply
-python -m venv venv
-venv\Scripts\activate        # Windows
-source venv/bin/activate     # macOS/Linux
-python setup_env.py
-
-# 2. Install Playwright browser (for job searching/applying)
-playwright install chromium
-
-# 3. Launch the desktop app
-cd electron
-npm install
-npm start
+```cmd
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -e .
+.venv\Scripts\python.exe run.py
 ```
 
-A native app window opens with the dashboard. A setup wizard walks you through configuration on first launch.
+No Linux, use o terminal.
 
-## Building Installers
-
-To create standalone installers (no Python/Node.js required on the target machine):
-
-```bash
-cd electron
-npm install
-npm run dist:win          # Windows NSIS installer (.exe)
-npm run dist:mac          # macOS disk image (.dmg)
-npm run dist:linux        # Linux portable (.AppImage)
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python run.py
 ```
 
-The build process automatically syncs the version from `pyproject.toml`, generates app icons, downloads an embedded Python runtime, and bundles all dependencies. Output goes to `electron/build/`.
+Abra o endereço exibido no terminal, normalmente <http://127.0.0.1:5000>. Use **Ctrl+C** para encerrar.
 
-For CI-based releases, push a `v*` tag (e.g., `v1.9.0`) to trigger the GitHub Actions workflow that builds all three platforms and creates a GitHub Release.
+O perfil, o histórico e os currículos ficam na pasta `.autoapply` do seu usuário. Para testar com dados separados, defina `AUTOAPPLY_DATA_DIR` antes de iniciar.
 
-## How It Works
+## Como usar
 
-```
-┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│   Search     │────▶│   Score &    │────▶│  Generate    │────▶│   Apply      │
-│  LinkedIn    │     │   Filter     │     │  Resume + CL │     │  Auto-fill   │
-│  Indeed      │     │  (0-100)     │     │  (Claude AI) │     │  & Submit    │
-└──────────────┘     └──────────────┘     └──────────────┘     └──────────────┘
-       │                    │                    │                     │
-       ▼                    ▼                    ▼                     ▼
-  Configurable        Min score gate       Tailored per job     LinkedIn Easy Apply
-  titles, locations,  + keyword filters    with your experience Indeed Quick Apply
-  salary, keywords                         files as context     Greenhouse, Lever
-                                                                Workday, Ashby
-```
+1. Abra **Conversa** para contar sua trajetória no vocabulário da sua área. Você pode pausar, retomar, navegar pelas perguntas já respondidas e corrigir a resposta mais recente quando a entrevista guardar o estado anterior. Em **Meu perfil**, importe um PDF, DOCX, TXT ou Markdown, confira os contatos e fatos e confirme o que quiser usar no currículo. Salve a revisão e aprove o perfil para buscar vagas.
+2. Em **Preferências**, informe cargos, cidades, modalidade, contrato, salário e empresas bloqueadas. Abra as opções avançadas para outros filtros. Para vagas internacionais, indique destinos, autorizações de trabalho e necessidade de patrocínio. O salário desejado orienta a busca e o mínimo para mudança serve de referência para avaliar a realocação.
+3. Em **Vagas**, use **Buscar em várias fontes**. Configure as fontes e empresas que quer consultar, ou abra a busca diretamente nos portais pelos atalhos. Use **Importar alerta ou link** para salvar um anúncio. Quando a descrição estiver indisponível, abra a fonte e cole o texto completo para comparar.
+4. Abra uma vaga e compare os requisitos com os fatos que você confirmou. Revise as lacunas e o currículo ao lado da vaga antes de aprovar itens e baixar o PDF ou DOCX. Para gerar outra versão, volte à comparação. O **Histórico** guarda as vagas e mantém disponíveis os currículos já salvos.
 
-1. **Search** — Playwright-based scrapers find jobs on enabled platforms
-2. **Score** — Each job rated against your preferences (title, location, salary, keywords)
-3. **Filter** — Jobs below your minimum score or on the blacklist are skipped
-4. **Generate** — AI creates a tailored resume and cover letter using your experience files
-5. **Apply** — Bot fills out application forms, uploads documents, and submits
-6. **Track** — Every application saved to SQLite with status, score, and generated documents
+O perfil e as preferências são salvos automaticamente. Confira a indicação de salvamento antes de fechar o navegador.
 
-## Configuration
+Nas perguntas abertas, use **Ditar resposta** em um navegador com reconhecimento de fala, como o Chrome. Permita o acesso ao microfone e revise a transcrição em português do Brasil antes de responder. O navegador pode processar o áudio em seu serviço de reconhecimento. Você também pode digitar diretamente.
 
-All settings are managed through the dashboard UI. Key options:
+## Fontes de vagas
 
-| Setting | Description |
-|---------|-------------|
-| **Job Titles** | Roles to search for (e.g., "Software Engineer", "Program Manager") |
-| **Locations** | Where to search (e.g., "Remote", "New York, NY") |
-| **Min Match Score** | Only apply to jobs scoring above this threshold (default: 75) |
-| **Apply Mode** | `full_auto` (hands-free), `review` (approve each), or `watch` (observe only) |
-| **Max Applications/Day** | Daily cap to avoid rate limiting (default: 50) |
-| **Application Answers** | Pre-fill screening questions (work auth, visa, experience, salary, EEO) |
-| **Schedule** | Days and hours for automatic operation |
-| **Company Blacklist** | Companies to always skip |
+Os quadros públicos de Greenhouse, Lever, Ashby, SmartRecruiters e Workable são consultados por empresa cadastrada. JSearch e SerpApi são agregadores opcionais. A busca da IA complementa as fontes quando há um modelo autorizado. O relatório de cada busca mostra resultados por fonte, descartes, erros, filtros ampliados e a cota conhecida.
 
-## Project Structure
+Para configurar um agregador, obtenha uma chave no [OpenWeb Ninja](https://www.openwebninja.com/api/jsearch) ou no [SerpApi](https://serpapi.com/dashboard). Execute o comando da fonte escolhida e informe a chave na entrada oculta. No Windows, use o CMD.
 
-```
-AutoApply/
-├── app.py                  # Flask + SocketIO backend (API, WebSocket events)
-├── run.py                  # Entry point (port detection, server launch)
-├── config/settings.py      # Pydantic config models
-├── db/database.py          # SQLite database layer
-├── core/
-│   ├── ai_engine.py        # Multi-provider LLM API for document generation
-│   ├── filter.py           # Job scoring and ATS detection
-│   ├── resume_renderer.py  # PDF resume generation (ReportLab)
-│   ├── scheduler.py        # Time-based bot scheduling
-│   ├── knowledge_base.py   # KB CRUD, LLM extraction, resume ingestion
-│   ├── document_parser.py  # PDF/DOCX/TXT/MD text extraction
-│   ├── resume_parser.py    # Markdown resume → KB entries
-│   ├── resume_scorer.py    # TF-IDF cosine similarity scoring
-│   ├── jd_analyzer.py      # JD keyword extraction, section detection
-│   ├── experience_calculator.py  # Domain-specific years from roles
-│   ├── resume_assembler.py # Score, select, render, compile resumes from KB
-│   ├── latex_compiler.py   # LaTeX → PDF compilation (TinyTeX/pdflatex)
-│   ├── ats_scorer.py       # ATS compatibility scoring (6 platforms)
-│   ├── ats_profiles.py     # ATS platform-specific scoring profiles
-│   └── kb_migrator.py      # Auto-migrate legacy .txt/.md files to KB
-├── bot/
-│   ├── bot.py              # Main bot loop (search → filter → generate → apply)
-│   ├── browser.py          # Playwright browser manager
-│   ├── search/             # LinkedIn and Indeed scrapers
-│   └── apply/              # Platform-specific appliers (LinkedIn, Indeed, Greenhouse, Lever, Workday, Ashby)
-├── templates/index.html    # Single-page dashboard (HTML shell)
-├── static/
-│   ├── css/main.css        # Extracted stylesheet
-│   ├── js/                 # 17 ES modules (app.js entry point)
-│   └── locales/en.json     # i18n string catalog (430+ keys, 25 sections)
-├── routes/                 # 8 Flask Blueprints (bot, applications, config, profile, login, analytics, lifecycle, knowledge_base)
-├── electron/               # Electron desktop shell
-│   ├── main.js             # App window, tray, lifecycle
-│   ├── python-backend.js   # Python process management
-│   ├── icons/              # Generated app icons (PNG, ICO, ICNS)
-│   └── scripts/            # Build scripts (version sync, icon gen, Python bundling)
-├── tests/                  # 1385 tests (pytest)
-└── docs/                   # User and developer documentation
+```cmd
+.venv\Scripts\python.exe scripts\job_source_keys.py set jsearch
+.venv\Scripts\python.exe scripts\job_source_keys.py set serpapi
 ```
 
-## Documentation
+No Linux, substitua `.venv\Scripts\python.exe` por `.venv/bin/python` e use `scripts/job_source_keys.py`. Use o mesmo `AUTOAPPLY_DATA_DIR` com que iniciou o app, caso use uma pasta de teste. A chave fica no cofre do sistema. Veja a comparação de cobertura, custos e o benchmark em [Pesquisa das fontes](docs/job-sources.md).
 
-| Guide | Description |
-|-------|-------------|
-| [Setup & Installation](docs/guides/setup.md) | Install, first launch, platform login |
-| [How the Bot Works](docs/guides/how-the-bot-works.md) | Full pipeline — searching, scoring, applying |
-| [Writing Experience Files](docs/guides/experience-files.md) | Describe your background for better AI-generated resumes |
-| [How AI Generation Works](docs/guides/ai-generation.md) | What happens when AutoApply creates your documents |
-| [Application Flow](docs/architecture/application-flow.md) | Flowcharts for the full bot pipeline |
-| [Configuration](docs/guides/configuration.md) | All settings explained |
-| [Knowledge Base](docs/guides/knowledge-base.md) | Upload documents, build KB, assemble resumes with zero API calls |
-| [Troubleshooting](docs/guides/troubleshooting.md) | Common problems and fixes |
-| [API Reference](docs/api/endpoints.md) | REST API for developers |
-| [Changelog](CHANGELOG.md) | Version history |
+Em **Preferências**, revise os cargos e as variações sugeridas antes de salvar. As consultas enviam os termos selecionados e filtros geográficos ou profissionais. Alertas `.eml` são extraídos localmente, a partir do arquivo fornecido. Links de LinkedIn, Indeed, Glassdoor e Gupy ficam disponíveis para abrir no navegador.
 
-## Your Data
+## IA e dados locais
 
-Everything stays on your machine at `~/.autoapply/`:
+A entrevista e a importação local funcionam sem chave. A busca web usa um modelo compatível com a [API Responses da OpenAI](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-```
-~/.autoapply/
-├── config.json              # Your settings
-├── autoapply.db             # Application history + Knowledge Base (SQLite)
-├── profile/
-│   ├── experiences/         # Your background (.txt files fed to AI)
-│   ├── uploads/             # Uploaded career documents (PDF, DOCX, TXT, MD)
-│   ├── resumes/             # Generated resumes (PDF)
-│   ├── cover_letters/       # Generated cover letters
-│   └── job_descriptions/    # Saved job postings (HTML)
-├── browser_profile/         # Chrome login sessions (persisted)
-└── backend.log              # Server logs
+No ícone de **Configurações**, escolha o provedor e conceda ou revogue cada autorização separadamente. A entrevista pode usar respostas profissionais para fazer perguntas de acompanhamento. A busca web usa termos relacionados ao seu perfil. A comparação e o currículo usam a descrição da vaga e fatos confirmados. Os campos de contato da entrevista ficam no computador. A chave é guardada no cofre do sistema quando configurada pelo app.
+
+Para omitir um nome do currículo, registre em **Meu perfil**, na seção de restrições de divulgação, uma regra como “Não divulgar o nome ‘Cliente Exemplo’ no currículo”.
+
+### Usar seu plano do ChatGPT
+
+O AutoApply pode usar uma conta ChatGPT Plus ou Pro elegível por meio da integração oficial em prévia. Solicitações elegíveis consomem o uso incluído no plano. A alternativa **OpenAI** em **Provedor** continua usando sua chave de API. [Documentação da OpenAI](https://developers.openai.com/siwc/token-sharing-open-source)
+
+1. Em **Configurações**, selecione **ChatGPT (usar meu plano)** e clique em **Entrar com ChatGPT**.
+2. Entre no ChatGPT no navegador padrão, autorize o AutoApply e volte ao app. Escolha um dos modelos exibidos para sua conta.
+3. Clique em **Testar conexão**. O teste envia solicitações reais de exemplo sem usar seu perfil e pode consumir parte do limite do plano. O resultado informa se a busca na web e a saída com JSON Schema funcionaram com o modelo selecionado.
+4. Ative as autorizações individuais para os recursos que pretende usar. O login habilita a conexão e cada autorização determina quais operações podem enviar seus dados profissionais.
+
+O AutoApply protege a sessão do ChatGPT e as chaves dos agregadores no Gerenciador de Credenciais do Windows ou em um cofre Secret Service desbloqueado na sua sessão Linux, como o GNOME Keyring. Se a sessão do ChatGPT expirar ou for revogada, volte a **Configurações** para entrar de novo. Use **Sair do ChatGPT** para encerrar a sessão no AutoApply. Pelo link **Gerenciar uso no ChatGPT**, você pode ver os limites e gerenciar o acesso autorizado ao app. [Configurações de uso do ChatGPT](https://chatgpt.com/settings/usage)
+
+## Testes
+
+```cmd
+.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.venv\Scripts\python.exe -m playwright install chromium
+.venv\Scripts\python.exe scripts\run_test_modules.py
 ```
 
-## Testing
-
-```bash
-python -m pytest tests/ -v
-```
-
-1385 tests covering settings, database, API endpoints, bot logic, AI engine, scoring/filtering, resume rendering, scheduling, login flow, applier modules, i18n, accessibility, security hardening, resilience, analytics, resume versioning, knowledge base, TF-IDF scoring, LaTeX compilation, ATS scoring, resume assembly, performance, intelligence, and migration.
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Backend | Python, Flask, Flask-SocketIO, gevent |
-| Database | SQLite (stdlib `sqlite3`) |
-| Browser automation | Playwright (persistent context, system Chrome) |
-| AI | Multi-provider LLM API (Anthropic, OpenAI, Google, DeepSeek) |
-| PDF generation | ReportLab (fallback), LaTeX via Jinja2 templates (KB assembly) |
-| Config | Pydantic v2 |
-| Desktop | Electron |
-| Frontend | Vanilla JS SPA (17 ES modules, no build step) |
-| i18n | JSON locale files (`static/locales/`) with `t()` translation function |
-| Accessibility | WCAG 2.1 AA (ARIA, keyboard nav, focus management, reduced motion) |
-| Tests | pytest (1385 tests, 97% coverage on core modules) |
-
-## Disclaimer
-
-> **This software is provided for educational and personal-use purposes only.**
->
-> - AutoApply automates interactions with third-party platforms (LinkedIn, Indeed, Greenhouse, Lever, Workday, Ashby). **Using automated tools may violate the Terms of Service of these platforms.** You are solely responsible for ensuring your use complies with all applicable terms, policies, and laws.
-> - The authors and contributors are **not responsible** for any consequences arising from the use of this software, including but not limited to: account suspension or termination, legal action from platform providers, rejected or misattributed job applications, or any other damages.
-> - This software is provided **"as is"** without warranty of any kind. Use it **at your own risk**.
-> - The authors do not endorse or encourage violation of any platform's Terms of Service.
-
-## Contributing
-
-1. Fork the repo
-2. Create a feature branch (`git checkout -b feature/my-feature`)
-3. Make changes and add tests
-4. Run `python -m pytest tests/ -v` to verify
-5. Submit a pull request
-
-## License
-
-MIT License. See [LICENSE](LICENSE) for details.
+Os testes automatizados do login simulam a autorização e as respostas do provedor. Use **Testar conexão** para verificar os recursos com sua conta.

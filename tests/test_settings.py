@@ -14,11 +14,10 @@ from pydantic import ValidationError
 
 from config.settings import (
     AppConfig,
-    BotConfig,
+    MatchingConfig,
     SearchCriteria,
     UserProfile,
     get_data_dir,
-    is_first_run,
     load_config,
     save_config,
 )
@@ -88,24 +87,7 @@ class TestSearchCriteria:
         assert sc.salary_min is None
         assert sc.keywords_include == []
         assert sc.keywords_exclude == []
-        assert sc.experience_levels == ["mid", "senior"]
-
-
-class TestBotConfig:
-    """Tests for the BotConfig Pydantic model."""
-
-    def test_bot_config_defaults(self):
-        """All BotConfig fields have sensible defaults.  # FR-003"""
-        # Act
-        bot = BotConfig()
-        # Assert
-        assert bot.enabled_platforms == ["linkedin", "indeed"]
-        assert bot.min_match_score == 75
-        assert bot.max_applications_per_day == 50
-        assert bot.delay_between_applications_seconds == 45
-        assert bot.search_interval_seconds == 1800
-        assert bot.watch_mode is False
-        assert bot.cover_letter_template == ""
+        assert sc.experience_levels == []
 
 
 class TestAppConfig:
@@ -118,7 +100,7 @@ class TestAppConfig:
         # Assert
         assert cfg.profile.full_name == "Jane Doe"
         assert cfg.search_criteria.job_titles == ["Software Engineer"]
-        assert cfg.bot.min_match_score == 75
+        assert cfg.bot.min_match_score == 0
         assert cfg.company_blacklist == []
         assert cfg.version == "2.0"
 
@@ -136,7 +118,8 @@ class TestAppConfig:
 class TestGetDataDir:
     """Tests for get_data_dir()."""
 
-    def test_get_data_dir_returns_home_autoapply(self):
+    def test_get_data_dir_returns_home_autoapply(self, monkeypatch):
+        monkeypatch.delenv("AUTOAPPLY_DATA_DIR", raising=False)
         """get_data_dir() returns ~/.autoapply.  # FR-003"""
         from pathlib import Path
 
@@ -178,7 +161,7 @@ class TestSaveConfig:
                 bio="Z",
             ),
             search_criteria=SearchCriteria(job_titles=["Dev"], locations=["Remote"]),
-            bot=BotConfig(),
+            bot=MatchingConfig(),
         )
         # Act
         save_config(cfg)
@@ -225,26 +208,3 @@ class TestLoadConfig:
         # Act / Assert
         with pytest.raises(ValidationError):
             load_config()
-
-
-class TestIsFirstRun:
-    """Tests for is_first_run()."""
-
-    def test_is_first_run_true_when_no_config(self, mock_data_dir):
-        """is_first_run returns True when config.json does not exist.  # AC-003-4"""
-        # Act
-        result = is_first_run()
-        # Assert
-        assert result is True
-
-    def test_is_first_run_false_when_config_exists(
-        self, mock_data_dir, valid_app_config_data
-    ):
-        """is_first_run returns False after save_config.  # AC-003-5"""
-        # Arrange
-        cfg = AppConfig(**valid_app_config_data)
-        save_config(cfg)
-        # Act
-        result = is_first_run()
-        # Assert
-        assert result is False

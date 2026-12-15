@@ -1,0 +1,79 @@
+<section class="card pasted-job" id="pasted-job" data-job-views="compare resume" aria-labelledby="pasted-job-title" hidden>
+  <div class="job-heading">
+    <h2 id="pasted-job-title" tabindex="-1">Colar vaga</h2>
+    <div id="pasted-status-panel" hidden>
+      <label>Estado da candidatura<select id="pasted-status"></select></label>
+    </div>
+  </div>
+  <p id="pasted-message" role="status" aria-live="polite"></p>
+  <form id="pasted-job-form">
+    <div class="job-inline-controls pasted-link">
+      <label>Link da vaga (opcional)<input id="pasted-url" type="url" maxlength="2048" placeholder="https://" aria-describedby="pasted-link-help"></label>
+      <button type="button" class="btn btn-ghost" id="pasted-fetch-link"><i data-icon="link"></i>Preencher pelo link</button>
+    </div>
+    <small class="text-dim" id="pasted-link-help">Preenchimento automático para Greenhouse e Lever.</small>
+    <div class="assistant-grid">
+      <label>Cargo<input id="pasted-title" required maxlength="160" placeholder="Título do anúncio"></label>
+      <label>Empresa (opcional)<input id="pasted-company" maxlength="160" placeholder="Nome da empresa"></label>
+    </div>
+    <label class="pasted-text">Descrição da vaga
+      <textarea id="pasted-description" required rows="6" maxlength="50000" placeholder="Cole a descrição completa, incluindo atividades e requisitos."></textarea>
+    </label>
+    <p id="pasted-analysis-permission" class="text-dim" hidden>Autorize a comparação de vagas em Configurações.</p>
+    <div class="assistant-toolbar">
+      <button class="btn btn-primary" type="submit" id="pasted-compare"><i data-icon="file-search"></i>Analisar vaga</button>
+      <button class="btn btn-ghost" type="button" data-assistant-tab="settings" id="pasted-settings" hidden><i data-icon="settings-2"></i>Configurar IA</button>
+    </div>
+  </form>
+  <section id="pasted-result" aria-labelledby="pasted-result-heading" hidden>
+    <h3 id="pasted-result-heading"></h3>
+    <div class="assistant-toolbar">
+      <a id="pasted-open" class="btn btn-ghost" target="_blank" rel="noopener noreferrer" hidden><i data-icon="external-link"></i>Abrir vaga</a>
+      <button type="button" class="btn btn-ghost" id="pasted-edit"><i data-icon="pencil"></i>Editar anúncio</button>
+      <button type="button" class="btn btn-ghost" id="pasted-new"><i data-icon="plus"></i>Colar outra vaga</button>
+      <a href="#pasted-cv-title" class="btn btn-ghost" id="pasted-cv-link"><i data-icon="file-text"></i>Ir para currículo</a>
+    </div>
+    <div class="pasted-comparison">
+      <section aria-labelledby="pasted-evidence-title">
+        <h4 id="pasted-evidence-title"><i data-icon="list-filter"></i>Requisitos e evidências</h4>
+        <p id="pasted-gaps"></p>
+        <details class="pasted-original-details"><summary>Descrição original</summary><p id="pasted-original"></p></details>
+        <ul id="pasted-requirements"></ul>
+      </section>
+      <section aria-labelledby="pasted-cv-title" id="pasted-cv">
+        <h4 id="pasted-cv-title" tabindex="-1"><i data-icon="file-text"></i>Currículo para esta vaga</h4>
+        <div id="pasted-draft-action">
+          <div id="pasted-contact-setup" hidden>
+            <p>Informe seu nome e e-mail para gerar o currículo.</p>
+            <button class="btn btn-ghost" type="button" data-assistant-tab="profile" data-open-contacts><i data-icon="user-round"></i>Preencher contatos</button>
+          </div>
+          <div id="pasted-resume-permission" hidden>
+            <p>Autorize a redação de currículos em Configurações.</p>
+            <button class="btn btn-ghost" type="button" data-assistant-tab="settings"><i data-icon="settings-2"></i>Configurar IA</button>
+          </div>
+          <div class="assistant-toolbar"><button type="button" class="btn btn-primary" id="pasted-prepare"><i data-icon="sparkles"></i>Preparar rascunho</button></div>
+        </div>
+        <div class="assistant-toolbar" id="pasted-continue-action" hidden>
+          <button type="button" class="btn btn-primary" id="pasted-continue">Revisar currículo<i data-icon="arrow-right"></i></button>
+        </div>
+        <p id="pasted-draft-message" role="status" aria-live="polite"></p>
+        <div id="pasted-draft-review" hidden>
+          <p id="pasted-draft-notice"></p>
+          <div class="pasted-draft-paper"><header id="pasted-draft-header"></header><div id="pasted-claims"></div></div>
+          <div class="assistant-toolbar">
+            <button type="button" class="btn btn-success" id="pasted-approve"><i data-icon="check"></i>Aprovar seleção</button>
+            <button type="button" class="btn btn-ghost" id="pasted-regenerate"><i data-icon="refresh-cw"></i>Novo rascunho</button>
+            <div id="pasted-downloads" class="assistant-toolbar" hidden>
+              <button type="button" class="btn btn-ghost" data-pasted-download="pdf"><i data-icon="download"></i>Baixar PDF</button>
+              <button type="button" class="btn btn-ghost" data-pasted-download="docx"><i data-icon="download"></i>Baixar DOCX</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+  <details id="pasted-versions-panel" hidden>
+    <summary><i data-icon="history"></i>Currículos aprovados</summary>
+    <ul id="pasted-versions"></ul>
+  </details>
+</section>

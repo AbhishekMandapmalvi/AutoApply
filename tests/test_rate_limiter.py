@@ -21,16 +21,16 @@ class TestRateLimiterUnit:
     """Unit tests for _RateLimiter token bucket logic."""
 
     def test_allows_requests_within_limit(self, rate_limiter):
-        for _ in range(10):
-            result = rate_limiter.check("127.0.0.1", "/api/bot/start", "POST")
+        for _ in range(30):
+            result = rate_limiter.check("127.0.0.1", "/api/assistant/search", "POST")
             assert result is None
 
     def test_blocks_after_limit_exceeded(self, rate_limiter):
-        # Exhaust bot bucket (10 tokens)
-        for _ in range(10):
-            rate_limiter.check("127.0.0.1", "/api/bot/start", "POST")
-        # 11th should be blocked
-        result = rate_limiter.check("127.0.0.1", "/api/bot/start", "POST")
+        # Exhaust the write bucket
+        for _ in range(30):
+            rate_limiter.check("127.0.0.1", "/api/assistant/search", "POST")
+        # One more request should be blocked
+        result = rate_limiter.check("127.0.0.1", "/api/assistant/search", "POST")
         assert result is not None
         assert isinstance(result, int)
         assert result > 0
@@ -47,34 +47,30 @@ class TestRateLimiterUnit:
 
     def test_different_ips_independent(self, rate_limiter):
         # Exhaust bucket for IP A
-        for _ in range(10):
-            rate_limiter.check("10.0.0.1", "/api/bot/start", "POST")
+        for _ in range(30):
+            rate_limiter.check("10.0.0.1", "/api/assistant/search", "POST")
         # IP A blocked
-        assert rate_limiter.check("10.0.0.1", "/api/bot/start", "POST") is not None
+        assert rate_limiter.check("10.0.0.1", "/api/assistant/search", "POST") is not None
         # IP B still allowed
-        assert rate_limiter.check("10.0.0.2", "/api/bot/start", "POST") is None
+        assert rate_limiter.check("10.0.0.2", "/api/assistant/search", "POST") is None
 
     def test_read_bucket_separate_from_write(self, rate_limiter):
         # Exhaust write bucket (30 tokens)
         for _ in range(30):
-            rate_limiter.check("127.0.0.1", "/api/applications/1", "PATCH")
+            rate_limiter.check("127.0.0.1", "/api/assistant/jobs/1", "PATCH")
         # Write blocked
-        assert rate_limiter.check("127.0.0.1", "/api/applications/1", "PATCH") is not None
+        assert rate_limiter.check("127.0.0.1", "/api/assistant/jobs/1", "PATCH") is not None
         # Read still allowed
-        assert rate_limiter.check("127.0.0.1", "/api/applications", "GET") is None
-
-    def test_classify_bot_bucket(self, rate_limiter):
-        assert rate_limiter._classify("/api/bot/start", "POST") == "bot"
-        assert rate_limiter._classify("/api/bot/status", "GET") == "bot"
+        assert rate_limiter.check("127.0.0.1", "/api/assistant/jobs", "GET") is None
 
     def test_classify_write_bucket(self, rate_limiter):
-        assert rate_limiter._classify("/api/config", "PUT") == "write"
-        assert rate_limiter._classify("/api/applications/1", "PATCH") == "write"
-        assert rate_limiter._classify("/api/applications/1", "DELETE") == "write"
+        assert rate_limiter._classify("/api/assistant/config", "PUT") == "write"
+        assert rate_limiter._classify("/api/assistant/jobs/1", "PATCH") == "write"
+        assert rate_limiter._classify("/api/assistant/jobs/1", "DELETE") == "write"
 
     def test_classify_read_bucket(self, rate_limiter):
-        assert rate_limiter._classify("/api/applications", "GET") == "read"
-        assert rate_limiter._classify("/api/analytics/summary", "GET") == "read"
+        assert rate_limiter._classify("/api/assistant/jobs", "GET") == "read"
+        assert rate_limiter._classify("/api/assistant/config", "GET") == "read"
 
     def test_classify_exempt(self, rate_limiter):
         assert rate_limiter._classify("/", "GET") is None
@@ -96,16 +92,17 @@ class TestRateLimitMiddleware:
         # Use a fresh rate limiter to avoid cross-test state
         fresh_limiter = _RateLimiter()
         monkeypatch.setattr("app._rate_limiter", fresh_limiter)
+        monkeypatch.setattr("routes.assistant._task", lambda _operation: ({}, 202))
 
         client = app.test_client()
-        # Exhaust bot bucket (10 tokens)
-        for _ in range(10):
-            client.post("/api/bot/status", headers=headers)
+        # Exhaust the write bucket
+        for _ in range(30):
+            client.post("/api/assistant/search", headers=headers)
 
-        resp = client.post("/api/bot/status", headers=headers)
+        resp = client.post("/api/assistant/search", headers=headers)
         assert resp.status_code == 429
         data = resp.get_json()
-        assert data["error"] == "Too many requests"
+        assert "Muitas solicitações" in data["error"]
         assert "Retry-After" in resp.headers
 
     def test_dev_mode_bypasses_rate_limit(self, monkeypatch):
@@ -113,6 +110,6 @@ class TestRateLimitMiddleware:
 
         client = app.test_client()
         # Even after many requests, should never get 429 in dev mode
-        for _ in range(20):
-            resp = client.get("/api/bot/status")
+        for _ in range(70):
+            resp = client.get("/api/assistant/config")
             assert resp.status_code != 429

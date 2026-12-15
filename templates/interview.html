@@ -1,0 +1,93 @@
+<section class="interview" id="assistant-interview" aria-labelledby="interview-title">
+  <div class="interview-hero" id="interview-hero">
+    <div class="hero-copy">
+      <div class="interview-kicker"><i data-icon="audio-lines"></i>Entrevista profissional</div>
+      <h2 id="interview-title">Vamos montar seu perfil?</h2>
+      <p id="interview-description">Conte sua trajetória por voz ou texto. Suas respostas viram a base do seu currículo.</p>
+      <div class="assistant-toolbar hero-actions" id="interview-actions">
+        <button type="button" class="btn btn-primary" id="interview-start"><i data-icon="mic"></i>Começar entrevista</button>
+        <button type="button" class="btn btn-primary" id="interview-resume" hidden><i data-icon="play"></i>Retomar entrevista</button>
+        <button type="button" class="btn btn-ghost" id="interview-import"><i data-icon="file-up"></i>Importar currículo</button>
+      </div>
+    </div>
+    <img src="/static/images/interview.webp" alt="" width="1536" height="1024">
+  </div>
+  <div class="interview-workspace">
+    <div class="question-card card">
+      <div class="question-top">
+        <span class="interview-kicker"><i data-icon="messages-square"></i><span id="interview-position"></span></span>
+        <button class="btn btn-ghost" type="button" id="interview-pause"><i data-icon="pause"></i>Pausar</button>
+      </div>
+      <div class="assistant-toolbar" id="interview-navigation" role="group" aria-label="Navegação da entrevista" hidden>
+        <button class="btn btn-ghost" type="button" id="interview-previous" aria-label="Pergunta anterior"><i data-icon="arrow-left"></i>Anterior</button>
+        <button class="btn btn-ghost" type="button" id="interview-next" hidden>Próxima pergunta</button>
+      </div>
+      <section id="interview-current" aria-labelledby="interview-question" hidden>
+        <h3 id="interview-question" tabindex="-1" aria-live="polite"></h3>
+        <p id="interview-hint"></p>
+        <details id="interview-example" hidden>
+          <summary>Ver exemplo</summary>
+          <p id="interview-example-text"></p>
+        </details>
+        <p id="interview-history-answer" hidden></p>
+        <form id="interview-form">
+          <div id="interview-text-answer">
+            <label for="interview-answer">Sua resposta</label>
+            <textarea placeholder="Escreva aqui…" id="interview-answer" rows="3" maxlength="4500" autocomplete="off" aria-describedby="interview-hint interview-example"></textarea>
+            <div class="assistant-toolbar" id="interview-dictation">
+              <button type="button" class="btn btn-ghost" id="interview-dictate" aria-describedby="interview-dictation-privacy" hidden>Ditar resposta</button>
+              <small class="text-dim" id="interview-dictation-privacy" hidden>Seu navegador pode enviar o áudio ao serviço de transcrição.</small>
+              <small class="text-dim" id="interview-dictation-status" role="status"></small>
+            </div>
+          </div>
+          <fieldset id="interview-choices" aria-describedby="interview-hint" hidden>
+            <legend>Sua resposta</legend>
+            <div class="assistant-chips" id="interview-choice-list"></div>
+          </fieldset>
+          <button type="button" class="btn btn-ghost" id="interview-ai-settings" data-assistant-tab="settings" hidden><i data-icon="sparkles"></i>Configurar IA</button>
+          <p id="interview-ai-notice" class="text-dim" hidden>IA autorizada para respostas profissionais. Nome, e-mail e preferências são processados neste computador.</p>
+          <div class="assistant-toolbar">
+            <button class="btn btn-primary" type="submit" id="interview-submit">Responder</button>
+            <button class="btn btn-ghost" type="button" id="interview-skip">Pular pergunta</button>
+          </div>
+        </form>
+      </section>
+    </div>
+    <aside class="card interview-log" id="interview-log">
+      <section id="interview-recent" aria-labelledby="interview-recent-title" hidden>
+        <h3 id="interview-recent-title"><i data-icon="history"></i>Últimas respostas</h3>
+        <ol class="interview-history" id="interview-history"></ol>
+      </section>
+      <details id="interview-archive" hidden>
+        <summary>Histórico anterior (<span id="interview-archive-count">0</span>)</summary>
+        <ol class="interview-history" id="interview-older"></ol>
+      </details>
+      <div id="interview-empty-history">
+        <i data-icon="messages-square"></i>
+        <h3>Histórico da conversa</h3>
+        <p>Suas respostas vão aparecer aqui.</p>
+      </div>
+      <div class="assistant-toolbar review-buttons" id="interview-tools">
+        <button type="button" class="btn btn-ghost" id="interview-review" hidden>Revisar resumo</button>
+        <button type="button" class="btn btn-success" id="interview-approve" hidden><i data-icon="check"></i>Aprovar perfil para busca</button>
+      </div>
+    </aside>
+  </div>
+  <p id="interview-status" role="status"></p>
+  <section id="interview-shortcuts" aria-labelledby="shortcuts-title">
+    <h2 id="shortcuts-title">Acesso rápido</h2>
+    <div class="shortcut-grid">
+      {% for page, icon, title, hint in [
+        ('profile', 'user-round', 'Meu perfil', 'Edite seus dados e experiências.'),
+        ('preferences', 'sliders-horizontal', 'Preferências', 'Defina como e onde quer trabalhar.'),
+        ('jobs', 'briefcase-business', 'Vagas', 'Busque e acompanhe oportunidades.')
+      ] %}
+      <button type="button" data-assistant-tab="{{ page }}" class="shortcut">
+        <i data-icon="{{ icon }}"></i><i data-icon="arrow-up-right"></i>
+        <strong>{{ title }}</strong><span>{{ hint }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </section>
+  <p class="local-note"><i data-icon="shield-check"></i>Conversa salva neste computador</p>
+</section>

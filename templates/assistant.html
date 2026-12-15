@@ -1,0 +1,354 @@
+<section id="screen-assistant">
+  <header class="assistant-page-header">
+    <div><h1 id="assistant-title" tabindex="-1">Conversa</h1></div>
+    <div class="assistant-save-line"><i data-icon="hard-drive" aria-hidden="true"></i><p id="assistant-save-status" role="status">Salvo neste computador</p><button class="btn btn-ghost" type="button" id="assistant-retry-save" hidden>Tentar salvar novamente</button></div>
+  </header>
+  <p id="assistant-message" role="status" aria-live="polite"></p>
+  <div id="panel-conversation" role="tabpanel" aria-labelledby="tab-conversation" data-assistant-page="conversation">
+    {% include 'interview.html' %}
+  </div>
+  <div id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" data-assistant-page="profile" hidden>
+    <div id="assistant-profile-editor">
+      <section class="card" aria-labelledby="profile-contacts-heading">
+        <h2 id="profile-contacts-heading" class="profile-heading"><i data-icon="user-round"></i>Dados pessoais</h2>
+        <div id="assistant-contact" class="assistant-grid"></div>
+        <p id="assistant-contact-notes" class="text-dim"></p>
+        <label class="profile-check">
+          <input id="contact-location-reference" type="checkbox">
+          Usar esta localização só como referência e omitir do currículo
+        </label>
+        <details class="profile-options">
+          <summary><i data-icon="link"></i>Links e portfólio</summary>
+          <div id="assistant-contact-links" class="assistant-grid"></div>
+        </details>
+      </section>
+      <section class="card" aria-labelledby="profile-career-heading">
+        <h2 id="profile-career-heading" class="profile-heading"><i data-icon="briefcase-business"></i>Trajetória e competências</h2>
+        <div class="profile-add-row">
+          <label>Categoria<select id="assistant-new-category"></select></label>
+          <button class="btn btn-primary" id="assistant-add-fact"><i data-icon="plus"></i>Adicionar</button>
+        </div>
+        <details id="assistant-import-block" class="profile-options">
+          <summary><i data-icon="file-up"></i>Importar ou recuperar informações</summary>
+          <div class="assistant-grid">
+            <label>Modo de importação
+              <select id="assistant-import-mode">
+                <option value="structured">Extração local de campos</option>
+                <option value="ai">Extração com auxílio da IA</option>
+                <option value="basic">Somente texto</option>
+              </select>
+              <small id="assistant-import-mode-help">Revise os campos extraídos no computador antes de aplicá-los.</small>
+            </label>
+            <label>Currículo<input id="assistant-import" type="file" accept=".pdf,.docx,.md,.txt">
+              <small>PDF, DOCX, TXT ou Markdown até 5 MB.</small>
+            </label>
+          </div>
+          <label id="assistant-import-consent" class="profile-check" hidden>
+            <input id="assistant-import-ai" type="checkbox">
+            Autorizo o envio de texto ao provedor de IA quando a extração local for insuficiente.
+          </label>
+          <button class="btn btn-ghost" id="assistant-kb"><i data-icon="history"></i>Recuperar sugestões do perfil antigo</button>
+          <div id="assistant-import-suggestions"></div>
+        </details>
+        <button class="btn btn-ghost" id="assistant-confirm-all" hidden><i data-icon="check-check"></i>Confirmar todos os rascunhos</button>
+        <div id="assistant-facts"></div>
+        <details id="assistant-disclosure-rules" class="profile-options">
+          <summary><i data-icon="shield-check"></i>Restrições de divulgação</summary>
+          <p>Defina o que deve ficar fora do currículo, como o nome de um cliente.</p>
+          <div id="assistant-profile-constraints"></div>
+          <button class="btn btn-ghost" type="button" id="assistant-add-disclosure"><i data-icon="plus"></i>Adicionar restrição</button>
+        </details>
+      </section>
+      <section class="card profile-overview" aria-labelledby="profile-preferences-heading">
+        <div class="profile-card-header">
+          <h2 id="profile-preferences-heading" class="profile-heading"><i data-icon="target"></i>Preferências</h2>
+          <button class="btn btn-ghost" type="button" data-assistant-tab="preferences"><i data-icon="pencil"></i>Editar preferências</button>
+        </div>
+        <dl id="assistant-profile-preferences"></dl>
+      </section>
+    </div>
+  </div>
+  <div id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" data-assistant-page="preferences" hidden>
+    <div id="assistant-mobility">
+      <section class="card" aria-labelledby="profile-goals-heading">
+        <h2 id="profile-goals-heading" class="profile-heading"><i data-icon="target"></i>Oportunidades desejadas</h2>
+        <div id="assistant-preferences" class="assistant-grid"></div>
+        <fieldset id="assistant-work-modes">
+          <legend>Modalidades de trabalho</legend>
+          <label><input type="checkbox" value="on-site"><i data-icon="building-2"></i>Presencial</label>
+          <label><input type="checkbox" value="hybrid"><i data-icon="map"></i>Híbrido</label>
+          <label><input type="checkbox" value="remote"><i data-icon="house"></i>Remoto</label>
+        </fieldset>
+        <details class="profile-options" id="job-search-options">
+          <summary><i data-icon="list-filter"></i>Termos e alcance da busca</summary>
+          <div id="job-search-preference-fields" class="assistant-grid"></div>
+          <button type="button" class="btn btn-ghost" id="job-suggest-variants"><i data-icon="sparkles"></i>Sugerir termos com IA</button>
+          <p id="job-variant-status" class="text-dim" role="status"></p>
+          <div id="job-variant-review" hidden>
+            <label for="job-variant-draft">Sugestões para revisar, uma por linha</label>
+            <textarea id="job-variant-draft" rows="4"></textarea>
+            <div class="assistant-toolbar">
+              <button type="button" class="btn btn-primary" id="job-accept-variants"><i data-icon="plus"></i>Adicionar termos</button>
+              <button type="button" class="btn btn-ghost" id="job-close-variants">Dispensar</button>
+            </div>
+          </div>
+        </details>
+      </section>
+      <section class="card" aria-labelledby="profile-locations-heading">
+        <h2 id="profile-locations-heading" class="profile-heading"><i data-icon="map-pin"></i>Onde trabalhar</h2>
+        <div class="profile-add-row city-entry">
+          <label>Cidade<input id="city-name" placeholder="São Paulo"></label>
+          <label>Estado<input id="city-state" placeholder="SP"></label>
+          <label>País<input id="city-country" value="Brasil"></label>
+          <button class="btn btn-ghost" id="assistant-add-city"><i data-icon="plus"></i>Adicionar cidade</button>
+        </div>
+        <div id="assistant-cities" class="assistant-chips"></div>
+        <details id="assistant-preferences-advanced" class="profile-options">
+          <summary><i data-icon="sliders-horizontal"></i>Filtros avançados e disponibilidade</summary>
+          <div id="assistant-extra-preferences" class="assistant-grid"></div>
+          <div class="assistant-grid">
+            <label>Mudança nacional<select id="mobility-domestic_relocation">
+              <option value="">A confirmar</option><option value="true">Posso avaliar ofertas</option><option value="false">Indisponível</option>
+            </select></label>
+            <label>Início a partir de<input type="date" id="mobility-available_from"></label>
+            <label class="field-wide">Condições para começar<textarea id="mobility-availability_notes" rows="2"></textarea></label>
+          </div>
+          <details class="profile-options">
+            <summary><i data-icon="calendar-days"></i>Resumo das preferências</summary>
+            <p id="mobility-current-location"></p>
+            <p id="assistant-location-summary" class="assistant-summary" aria-live="polite"></p>
+          </details>
+        </details>
+        <details id="assistant-international-preferences" class="profile-options">
+          <summary><i data-icon="globe"></i>Vagas no exterior</summary>
+          <label>Mudança internacional<select id="mobility-international_relocation">
+            <option value="">A confirmar</option><option value="true">Posso avaliar ofertas</option><option value="false">Indisponível</option>
+          </select></label>
+          <p>Todos os países entram na busca. A prioridade define a ordem dos resultados.</p>
+          <div id="mobility-destinations"></div>
+          <div class="profile-add-row country-entry">
+            <label>Novo destino<input id="mobility-new-country" placeholder="Nome do país"></label>
+            <label>Prioridade<select id="mobility-new-priority"><option value="">Sem prioridade</option><option>S</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+            <button type="button" class="btn btn-ghost" id="mobility-add-country"><i data-icon="plus"></i>Adicionar país</button>
+          </div>
+          <label>Condições para a mudança<textarea id="mobility-relocation_conditions" placeholder="Remuneração, custo de vida, apoio à mudança…" rows="2"></textarea></label>
+          <details class="profile-options">
+            <summary><i data-icon="plane"></i>Autorizações e salário no exterior</summary>
+            <p>Informe apenas autorizações que já possui. Separe os países por vírgula.</p>
+            <div class="assistant-grid">
+              <label>Cidadanias<input id="mobility-citizenship_countries"></label>
+              <label>Países dos passaportes válidos<input id="mobility-valid_passport_countries"></label>
+              <label>Países com autorização de trabalho<input id="mobility-work_authorization_countries"></label>
+              <label>Países que exigem patrocínio de visto<input id="mobility-sponsorship_countries"></label>
+            </div>
+            <div id="assistant-general-sponsorship"></div>
+            <div class="assistant-grid salary-entry">
+              <label>Mínimo bruto para mudança<input type="number" min="0" id="mobility-salary_min"></label>
+              <label>Moeda<input id="mobility-salary_currency" placeholder="EUR"></label>
+              <label>Período<select id="mobility-salary_period"><option value="">Não definido</option><option value="annual">Anual</option><option value="monthly">Mensal</option><option value="hourly">Por hora</option></select></label>
+            </div>
+          </details>
+        </details>
+      </section>
+    </div>
+  </div>
+  <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-assistant-page="settings" hidden>
+    <section class="card" aria-labelledby="ai-provider-heading">
+      <h2 id="ai-provider-heading" class="profile-heading"><i data-icon="cpu"></i>Conexão com IA</h2>
+      <div id="assistant-ai" class="assistant-grid"></div>
+      <section id="assistant-chatgpt" aria-label="Plano do ChatGPT" hidden>
+        <div id="chatgpt-options" class="assistant-grid" hidden>
+          <label id="chatgpt-account-field" hidden>Conta do ChatGPT<select id="chatgpt-account"></select></label>
+          <label id="chatgpt-model-field" hidden>Modelo do ChatGPT<select id="chatgpt-model"></select></label>
+        </div>
+        <p id="chatgpt-status" role="status"></p>
+        <p id="chatgpt-model-status" role="status" hidden></p>
+        <div class="assistant-toolbar">
+          <button type="button" class="btn btn-primary" id="chatgpt-sign-in" data-oai-siwc-button><i data-icon="log-in"></i><span>Entrar com ChatGPT</span></button>
+          <button type="button" class="btn btn-ghost" id="chatgpt-retry-vault" hidden><i data-icon="key-round"></i>Verificar cofre</button>
+          <button type="button" class="btn btn-ghost" id="chatgpt-cancel-sign-in" hidden><i data-icon="x"></i>Cancelar tentativa</button>
+          <button type="button" class="btn btn-ghost" id="chatgpt-sign-out" hidden><i data-icon="log-out"></i>Sair do ChatGPT</button>
+          <button type="button" class="btn btn-ghost" id="chatgpt-reload-models" hidden><i data-icon="refresh-cw"></i>Atualizar modelos</button>
+          <a class="profile-link" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Gerenciar uso<i data-icon="external-link"></i></a>
+        </div>
+      </section>
+      <div id="ai-connection-check">
+        <p id="assistant-key-status"></p>
+        <div class="assistant-toolbar">
+          <button class="btn btn-ghost" id="assistant-ai-test"><i data-icon="plug"></i>Testar conexão</button>
+          <button class="btn btn-ghost" id="assistant-remove-key"><i data-icon="trash-2"></i>Remover chave</button>
+          <p id="assistant-test-status" role="status"></p>
+        </div>
+        <ul id="chatgpt-capabilities" aria-label="Recursos testados" hidden></ul>
+        <details id="assistant-test-details" class="profile-options" hidden><summary>Detalhes técnicos</summary><p id="assistant-test-metadata"></p></details>
+      </div>
+    </section>
+    {% include 'ai_consent.html' %}
+    <section class="card" id="job-sources-settings" aria-labelledby="job-sources-title">
+      <details class="profile-options" id="job-source-options">
+        <summary><h2 id="job-sources-title" class="profile-heading"><i data-icon="radar"></i>Fontes de vagas</h2></summary>
+        <p id="job-source-settings-status" role="status"></p>
+        <form id="job-source-form" hidden>
+          <p>Quais fontes podem receber seus termos e filtros de busca?</p>
+          <div class="job-source-grid" id="job-source-switches"></div>
+          <details class="profile-options" id="job-source-keys" hidden>
+            <summary><i data-icon="key-round"></i>Chaves dos agregadores</summary>
+            <p>Com o ambiente virtual ativo, use o terminal para gravar as chaves no cofre do sistema.</p>
+            <pre>python scripts/job_source_keys.py set jsearch
+python scripts/job_source_keys.py set serpapi</pre>
+          </details>
+          <h3>Páginas de carreiras</h3>
+          <p>Separe os identificadores de cada empresa por vírgula.</p>
+          <div class="assistant-grid">
+            <label>Ashby<input id="job-board-ashby" placeholder="minha-empresa" maxlength="2000"></label>
+            <label>SmartRecruiters<input id="job-board-smartrecruiters" maxlength="2000"></label>
+            <label>Workable<input id="job-board-workable" maxlength="2000"></label>
+          </div>
+          <button type="submit" class="btn btn-primary"><i data-icon="save"></i>Salvar fontes</button>
+        </form>
+      </details>
+    </section>
+  </div>
+  <div id="panel-jobs" role="tabpanel" aria-labelledby="tab-jobs" data-assistant-page="jobs" hidden>
+    <nav class="vacancy-nav" id="job-navigation" aria-label="Vagas e candidaturas">
+      <button type="button" data-job-view="search" aria-current="step"><i data-icon="search"></i>Buscar</button>
+      <button type="button" data-job-view="results" hidden><i data-icon="list-filter"></i>Resultados</button>
+      <button type="button" data-job-view="compare"><i data-icon="clipboard-paste"></i><span>Colar vaga</span></button>
+      <button type="button" data-job-view="resume" hidden><i data-icon="file-text"></i>Currículo</button>
+      <button type="button" data-job-view="history"><i data-icon="history"></i>Histórico</button>
+    </nav>
+    <section class="job-search" data-job-views="search" aria-labelledby="web-search-title">
+      <div class="card job-search-main">
+        <div class="job-heading">
+          <h2 id="web-search-title" tabindex="-1">Sua busca</h2>
+          <button type="button" class="btn btn-ghost" data-assistant-tab="preferences"><i data-icon="sliders-horizontal"></i>Editar preferências</button>
+        </div>
+        <dl id="job-criteria"></dl>
+        <div class="assistant-toolbar job-search-actions">
+          <button type="button" class="btn btn-primary" id="assistant-search-all"><i data-icon="search"></i>Buscar em várias fontes</button>
+          <button type="button" class="btn btn-ghost" id="assistant-search"><i data-icon="building-2"></i>Nas empresas cadastradas</button>
+          <button type="button" class="btn btn-ghost" id="assistant-web-search"><i data-icon="globe"></i>Buscar na web</button>
+        </div>
+        <div class="job-web-notice">
+          <span id="assistant-web-availability" hidden></span>
+          <button type="button" class="btn btn-ghost" id="assistant-web-settings" data-assistant-tab="settings" hidden>Configurar IA<i data-icon="arrow-right"></i></button>
+        </div>
+      </div>
+      <div class="card job-search-tools">
+        <details id="job-manual-search">
+          <summary><i data-icon="external-link"></i>Buscar em sites de vagas</summary>
+          <p id="job-manual-status" role="status"></p>
+          <div id="job-manual-links" class="assistant-toolbar"></div>
+        </details>
+        <details id="job-import-options">
+          <summary><i data-icon="mail"></i>Importar link ou alerta</summary>
+          <form id="job-import-link" class="job-inline-controls">
+            <label>Link do anúncio<input type="url" id="job-import-url" placeholder="https://" maxlength="2048" required></label>
+            <button type="submit" class="btn btn-ghost"><i data-icon="link"></i>Importar anúncio</button>
+          </form>
+          <form id="job-import-alert">
+            <label>Texto do alerta<textarea id="job-alert-text" rows="3" maxlength="100000" placeholder="Cole o e-mail com as vagas"></textarea></label>
+            <div class="job-inline-controls">
+              <label>Ou escolha um arquivo .eml<input type="file" id="job-alert-file" accept=".eml,message/rfc822"></label>
+              <button type="submit" class="btn btn-ghost"><i data-icon="mail"></i>Importar alerta</button>
+            </div>
+          </form>
+        </details>
+        <details id="job-companies">
+          <summary><i data-icon="building-2"></i>Empresas cadastradas</summary>
+          <div id="assistant-sources"></div>
+          <div class="job-inline-controls">
+            <label>Empresa<input id="source-name" placeholder="Nome da empresa"></label>
+            <label>Página no Greenhouse ou Lever<input id="source-url" type="url" placeholder="https://jobs.lever.co/empresa"></label>
+            <button class="btn btn-ghost" id="assistant-add-source"><i data-icon="plus"></i>Adicionar</button>
+          </div>
+          <details><summary>Editar identificadores</summary><div id="assistant-boards" class="assistant-grid"></div></details>
+          <button type="button" class="btn btn-ghost" data-assistant-tab="settings"><i data-icon="settings-2"></i>Configurar outras fontes</button>
+        </details>
+      </div>
+    </section>
+    {% include 'pasted_job.html' %}
+    <section class="job-list" data-job-views="results history" aria-labelledby="assistant-list-title" hidden>
+      <div class="card job-list-controls">
+        <div class="job-heading">
+          <h2 id="assistant-list-title" tabindex="-1">Resultados</h2>
+          <div id="assistant-history-tools" hidden>
+            <button class="btn btn-ghost" id="assistant-refresh"><i data-icon="refresh-cw"></i>Atualizar histórico</button>
+          </div>
+        </div>
+        <div data-job-views="history" hidden>
+          <section id="pasted-job-history" aria-label="Vagas coladas" hidden>
+            <h3>Vagas coladas</h3>
+            <ul id="pasted-history"></ul>
+          </section>
+        </div>
+        <details class="vacancy-filters" id="assistant-list-filters">
+          <summary><i data-icon="sliders-horizontal"></i>Filtrar e ordenar</summary>
+          <div class="assistant-grid">
+            <label>Cargo ou empresa<input id="assistant-filter" type="search" placeholder="Pesquisar"></label>
+            <label>Priorizar notas a partir de (%)<input id="assistant-min-score" type="number" min="0" max="100" value="0"></label>
+            <label>Cidade ou localidade<input id="job-filter-city" type="search"></label>
+            <label>Modalidade<select id="job-filter-mode"><option value="">Todas</option><option value="remote">Remoto</option><option value="hybrid">Híbrido</option><option value="on-site">Presencial</option></select></label>
+            <label>Origem<select id="job-filter-source"><option value="">Todas</option></select></label>
+            <label>Publicadas a partir de<input id="job-filter-published" type="date"></label>
+            <label>Estado da candidatura<select id="assistant-status-filter"><option value="">Todos</option></select></label>
+            <label>Preferência geográfica<select id="assistant-geography-filter">
+              <option value="">Todas</option><option value="direct">Localidade diretamente aceita</option><option value="remote">Remoto compatível</option>
+              <option value="relocation">Oportunidade com realocação</option><option value="review">Necessita revisão</option><option value="outside">Fora das preferências</option>
+            </select></label>
+            <label>Ordenar por<select id="assistant-sort"><option value="recommended">Compatibilidade e prioridade de país</option><option value="professional">Compatibilidade profissional</option><option value="country">Prioridade de país</option><option value="relocation">Necessidade de mudança</option></select></label>
+            <label id="assistant-closed-filter" hidden>Disponibilidade<select id="assistant-availability-filter"><option value="">Todas</option><option value="current">Em aberto ou a confirmar</option><option value="closed">Encerradas</option></select></label>
+          </div>
+        </details>
+        <div id="job-search-report" hidden></div>
+        <p id="assistant-result-warnings" class="text-dim" hidden></p>
+      </div>
+      <p id="assistant-results-summary" role="status"></p>
+      <div id="assistant-jobs"></div>
+    </section>
+  </div>
+  <dialog id="assistant-preview" aria-label="Visualização do currículo">
+    <div class="job-heading">
+      <h2>Currículo</h2>
+      <button id="assistant-close-preview" class="btn btn-ghost"><i data-icon="x"></i>Fechar visualização</button>
+    </div>
+    <iframe title="Currículo PDF" id="assistant-pdf-frame"></iframe>
+  </dialog>
+  <dialog id="chatgpt-welcome" aria-labelledby="chatgpt-welcome-title">
+    <div class="connection-success"><i data-icon="circle-check"></i></div>
+    <h2 id="chatgpt-welcome-title">ChatGPT conectado</h2>
+    <p>Seu plano já pode atender às solicitações de IA que você autorizar.</p>
+    <form method="dialog">
+      <button class="btn btn-primary">Entendi<i data-icon="arrow-right"></i></button>
+    </form>
+    <a class="profile-link" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Gerenciar uso no ChatGPT<i data-icon="external-link"></i></a>
+  </dialog>
+  <dialog id="assistant-import-review" aria-labelledby="assistant-import-review-title" aria-describedby="assistant-review-instructions">
+    <header class="review-header">
+      <i data-icon="clipboard-check"></i>
+      <div>
+        <h2 id="assistant-import-review-title">Revisar importação</h2>
+        <p id="assistant-import-summary" role="status"></p>
+      </div>
+      <button type="button" id="assistant-import-cancel" class="btn btn-ghost" aria-label="Cancelar" title="Cancelar"><i data-icon="x"></i></button>
+    </header>
+    <div class="review-content">
+      <p id="assistant-review-instructions">Marque o que deseja salvar. Itens sem confirmação ficam em rascunho.</p>
+      <p id="assistant-import-review-warnings" role="status"></p>
+      <div id="assistant-import-legacy"></div>
+      <div id="assistant-interview-saved"></div>
+      <div id="assistant-interview-preferences"></div>
+      <section id="assistant-import-contact-section" aria-label="Contatos" hidden>
+        <h3><i data-icon="contact"></i>Contato</h3>
+        <div id="assistant-import-review-contacts" class="assistant-grid"></div>
+        <p id="assistant-import-contact-notes"></p>
+      </section>
+      <div id="assistant-import-review-facts"></div>
+      <details class="review-disclosure"><summary><i data-icon="shield-check"></i>Restrições de divulgação</summary><ul id="assistant-import-review-constraints"></ul></details>
+    </div>
+    <footer class="review-actions">
+      <button type="button" id="assistant-import-apply" class="btn btn-ghost" title="Salvar os itens marcados, mantendo as confirmações individuais"><i data-icon="save"></i>Salvar</button>
+      <button type="button" id="assistant-import-confirm-apply" class="btn btn-primary" title="Confirmar e salvar todos os itens marcados"><i data-icon="check-check"></i>Confirmar e salvar</button>
+    </footer>
+  </dialog>
+</section>
