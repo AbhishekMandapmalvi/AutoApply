@@ -25,14 +25,16 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
 
   function updateVisibility() {
     const enabled = selected();
+    const usesApi = Boolean(provider.value) && !enabled;
     const pending = state?.status === 'pending';
     const connected = Boolean(state?.available);
     $('assistant-chatgpt').hidden = !enabled;
-    $('assistant-key-status').hidden = enabled;
-    $('assistant-remove-key').hidden = enabled;
-    model.closest('label').hidden = enabled;
-    $('ai-api_key').closest('label').hidden = enabled;
-    $('ai-advanced').hidden = enabled;
+    $('ai-connection-check').hidden = !provider.value;
+    $('assistant-key-status').hidden = !usesApi;
+    $('assistant-remove-key').hidden = !usesApi;
+    model.closest('label').hidden = !usesApi;
+    $('ai-api_key').closest('label').hidden = !usesApi;
+    $('ai-advanced').hidden = !usesApi;
     $('chatgpt-options').hidden = !connected && !state?.accounts?.length;
     $('chatgpt-account-field').hidden = !state?.accounts?.length;
     $('chatgpt-model-field').hidden = !connected;
@@ -57,7 +59,7 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
       new Option('Adicionar outra conta', ''));
     accounts.value = (lastChoice && Array.from(accounts.options).some(option => option.value === lastChoice))
       ? lastChoice : next.account_id || accounts.options[0]?.value || '';
-    signIn.textContent = next.available && accounts.value === next.account_id
+    signIn.querySelector('span').textContent = next.available && accounts.value === next.account_id
       ? 'Reconectar com ChatGPT' : 'Entrar com ChatGPT';
     statusText.textContent = next.message || '';
     updateVisibility();
@@ -161,7 +163,7 @@ export function bindChatGPT({beforeChange, onSessionChange}) {
     if (selected()) refresh();
   });
   accounts.addEventListener('change', () => {
-    signIn.textContent = state?.available && accounts.value === state.account_id
+    signIn.querySelector('span').textContent = state?.available && accounts.value === state.account_id
       ? 'Reconectar com ChatGPT' : 'Entrar com ChatGPT';
   });
   modelPicker.addEventListener('change', () => selectModel(modelPicker.value));

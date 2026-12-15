@@ -23,8 +23,13 @@ function collectDestinations(){
   document.querySelectorAll('[data-destination-country]').forEach(node=>destinations[Number(node.dataset.destinationCountry)].country=node.value.trim());
   document.querySelectorAll('[data-destination-priority]').forEach(node=>destinations[Number(node.dataset.destinationPriority)].priority=node.value||null);
 }
-function renderDestinations(){
-  $('mobility-destinations').innerHTML=destinations.map((d,i)=>`<div class="mobility-destination"><label>País de interesse<input data-destination-country="${i}" value="${esc(d.country)}"></label><label>Prioridade<select data-destination-priority="${i}">${tierOptions(d.priority||'')}</select></label><button type="button" class="btn btn-ghost" data-remove-destination="${i}">Remover país</button></div>`).join('')||'<p>Nenhum país de realocação selecionado. Cadastre seus destinos abaixo.</p>';
+function renderDestinations() {
+  $('mobility-destinations').innerHTML = destinations.map((destination, index) => `
+    <div class="profile-add-row country-entry">
+      <label>Destino<input data-destination-country="${index}" value="${esc(destination.country)}"></label>
+      <label>Prioridade<select data-destination-priority="${index}">${tierOptions(destination.priority || '')}</select></label>
+      <button type="button" class="btn btn-ghost" data-remove-destination="${index}"><i data-icon="trash-2"></i>Remover país</button>
+    </div>`).join('');
 }
 
 export function loadMobility(criteria,profile){

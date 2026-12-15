@@ -29,12 +29,12 @@ function renderRequirements(assessment) {
   const missingRequired = requirements.filter(item => item.priority === 'required' && item.status === 'no_evidence');
   get('gaps').textContent = missingRequired.length
     ? `Sem evidência para ${missingRequired.length} de ${requirements.filter(item => item.priority === 'required').length} requisitos obrigatórios.`
-    : 'Nenhuma lacuna obrigatória foi identificada na análise.';
+    : 'Nenhuma lacuna obrigatória identificada.';
   get('requirements').innerHTML = requirements.map(item => {
     const supported = item.status === 'supported';
     const missing = !supported && item.priority === 'required';
     return `<li class="pasted-requirement${missing ? ' pasted-missing' : ''}">
-      <strong>${priorities[item.priority] || priorities.unclear} · ${supported ? 'Evidência encontrada' : 'Sem evidência'}</strong>
+      <strong><i data-icon="${supported ? 'circle-check' : 'circle-alert'}"></i>${priorities[item.priority] || priorities.unclear} · ${supported ? 'Com evidência' : 'Sem evidência'}</strong>
       <p>${esc(item.text)}</p>
       ${supported ? details('Ver fatos de apoio', `<ul>${item.evidence.map(pastedEvidence).join('')}</ul>`) : ''}
     </li>`;
@@ -44,7 +44,7 @@ function renderRequirements(assessment) {
 function renderDraft(state) {
   const draft = state.draft;
   if (!draft) return;
-  get('draft-notice').textContent = `${screens[draft.content_language || draft.language] || ''}. Confira os trechos de origem e selecione os itens para exportar.`;
+  get('draft-notice').textContent = `${screens[draft.content_language || draft.language] || ''} · Selecione os itens para exportar.`;
   get('draft-header').innerHTML = `<p><strong>${esc(draft.name)}</strong></p><p>${draft.contacts.map(esc).join(' · ')}</p>`;
   const groups = new Map();
   draft.claims.forEach((claim, index) => {
@@ -79,10 +79,11 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, sta
   const analyzed = () => Boolean(state?.assessment) && matchesEditor() && !editing;
   const hasDraft = () => analyzed() && Boolean(state?.draft);
 
-  function message(text, inHistory = false) {
+  function message(text, inHistory = false, error = false) {
     get('message').textContent = step === 'resume' ? '' : text;
     get('draft-message').textContent = step === 'resume' ? text : '';
-    if (inHistory) announce(text);
+    get('job').toggleAttribute('data-error', error);
+    if (inHistory) announce(text, error);
   }
 
   function updateDownloads() {
@@ -141,7 +142,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, sta
     }
     get('versions').innerHTML = (state?.versions ?? []).map((version, index) => {
       const downloads = ['pdf', 'docx'].map(format => `<button class="btn btn-ghost" type="button"
-        data-version-token="${esc(version.token)}" data-version-format="${format}">${format.toUpperCase()}</button>`).join('');
+        data-version-token="${esc(version.token)}" data-version-format="${format}"><i data-icon="download"></i>${format.toUpperCase()}</button>`).join('');
       return `<li>Versão ${state.versions.length - index} · ${esc(new Date(version.created_at).toLocaleDateString('pt-BR'))}
         ${version.available ? downloads : '<small>Atualize o currículo para aplicar as restrições de divulgação atuais.</small>'}</li>`;
     }).join('');
@@ -153,8 +154,8 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, sta
     savedJobs = result.jobs;
     const standalone = savedJobs.filter(job => !job.application_id);
     get('history').innerHTML = standalone.map(job => `<li><button class="btn btn-ghost" type="button"
-      data-pasted-open="${job.id}">${esc([job.title, job.company].filter(Boolean).join(' · '))}</button>
-      <span>${esc(statusLabels[job.status] || job.status)}</span></li>`).join('');
+      data-pasted-open="${job.id}"><i data-icon="clipboard-paste"></i>${esc([job.title, job.company].filter(Boolean).join(' · '))}</button>
+      <span class="job-badge">${esc(statusLabels[job.status] || job.status)}</span></li>`).join('');
     get('job-history').hidden = !standalone.length;
     syncStep();
   }
@@ -219,7 +220,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, sta
     try {
       await operation();
     } catch (error) {
-      message(error.message, inHistory);
+      message(error.message, inHistory, true);
     } finally {
       busy = false;
       buttons.forEach(button => { button.disabled = false; });
@@ -237,7 +238,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, sta
     onNavigate('compare', { focus: false });
     editing = true;
     render();
-    message('Após editar o anúncio, analise esta versão antes de preparar o currículo.');
+    message('Analise novamente a vaga após editar.');
     focusEditor('description');
   };
   get('new').onclick = () => {
@@ -288,7 +289,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, sta
       await show(result.job_id);
       await refresh();
       onNavigate('compare');
-      message('Análise concluída. Confira os requisitos e as lacunas.');
+      message('Análise concluída.');
     });
   };
   function openSavedJob(id) {
@@ -333,7 +334,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, sta
       const result = await wait(await apiFetch(endpoint + '/' + state.job.id + '/draft', json({ force })));
       await show(result.job_id);
       onNavigate('resume');
-      message('Rascunho pronto. Revise os trechos de origem e escolha os itens para exportar.');
+      message('Rascunho pronto. Confira os trechos de origem.');
     });
   }
   get('prepare').onclick = () => prepareDraft();
@@ -364,7 +365,7 @@ export function bindPastedJobs({save, onNavigate, onState, onBusy, announce, sta
     });
   }
   get('downloads').onclick = event => {
-    const format = event.target.dataset.pastedDownload;
+    const format = event.target.closest('[data-pasted-download]')?.dataset.pastedDownload;
     if (format && hasDraft() && !get('downloads').hidden) return download('/download/' + format, format);
   };
   get('versions').onclick = event => {

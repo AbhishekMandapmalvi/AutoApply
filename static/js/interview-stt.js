@@ -24,6 +24,7 @@ export function bindInterviewDictation({answer, button, status}) {
   function reset(message = '') {
     active = undefined;
     stopping = false;
+    button.setAttribute('aria-pressed', 'false');
     button.textContent = 'Ditar resposta';
     status.textContent = message;
   }
@@ -85,6 +86,7 @@ export function bindInterviewDictation({answer, button, status}) {
     };
 
     active = recognition;
+    button.setAttribute('aria-pressed', 'true');
     button.textContent = 'Parar ditado';
     status.textContent = 'Iniciando o microfone…';
     recognition.start();

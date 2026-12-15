@@ -46,7 +46,7 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     view('submit').textContent = editingPrevious ? 'Salvar correção' : 'Responder';
     view('skip').textContent = editingPrevious ? 'Remover resposta' : 'Pular pergunta';
     view('skip').hidden = editingPrevious && !state.exchanges[historyIndex].answer;
-    view('pause').hidden = historyIndex !== null;
+
 
     const choices = prompt?.choices ?? [];
     view('choices').hidden = !choices.length;
@@ -94,7 +94,10 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
   }
 
   function renderNavigation() {
-    view('navigation').hidden = !(state?.exchanges.length);
+    const navigation = view('navigation');
+    navigation.hidden = !state?.exchanges.length;
+    const container = view('current').hidden ? view('log') : view('current');
+    if (navigation.parentElement !== container) container.prepend(navigation);
     view('previous').disabled = busy || historyIndex === 0;
     view('next').hidden = historyIndex === null;
     if (historyIndex !== null) {
@@ -109,8 +112,32 @@ export async function bindInterview({beforeStart, onImport, onReview, onApprove,
     const status = state?.status;
     const active = status === 'active';
     const reviewed = status === 'approved';
+    const showQuestion = active || historyIndex !== null;
+    view('hero').hidden = showQuestion;
+    view('shortcuts').hidden = showQuestion;
+    view('position').textContent = `Pergunta ${(historyIndex ?? state?.exchanges.length ?? 0) + 1}`;
+    view('empty-history').hidden = Boolean(state?.exchanges.length) || !showQuestion;
     view('start').hidden = Boolean(state);
-    view('current').hidden = !active && historyIndex === null;
+    view('pause').hidden = !active || historyIndex !== null;
+    if (state && !showQuestion) {
+      const paused = status === 'paused';
+      view('title').textContent = paused ? 'Vamos continuar?' : reviewed ? 'Perfil aprovado' : 'Revise seu perfil';
+      view('description').textContent = paused ? 'Retome a conversa de onde parou.'
+        : reviewed ? 'Explore vagas e prepare seu currículo para cada oportunidade.'
+        : 'Confira as informações da entrevista antes de aprovar.';
+    }
+    const finished = !showQuestion && (reviewed || status === 'review');
+    const tools = view('tools');
+    const actions = view('actions');
+    const reviewParent = finished ? actions : tools;
+    if (view('review').parentElement !== reviewParent) {
+      reviewParent.prepend(view('review'), view('approve'));
+    }
+    const importParent = showQuestion || finished ? tools : actions;
+    if (view('import').parentElement !== importParent) importParent.append(view('import'));
+    view('review').classList.toggle('btn-primary', finished && !state.prepared);
+    view('review').classList.toggle('btn-ghost', !finished || Boolean(state.prepared));
+    view('current').hidden = !showQuestion;
     view('resume').hidden = !state?.question || active || historyIndex !== null;
     view('review').hidden = !state || historyIndex !== null;
     view('review').textContent = reviewed ? 'Rever resumo' : 'Revisar resumo';

@@ -101,7 +101,7 @@ export function bindJobSources({run, beforeRequest, onImported, onVariants}) {
           + '<small class="text-dim" data-job-source-quota="' + id + '"' + (balance ? '' : ' hidden')
           + '>' + esc(balance) + '</small>'
           + (keyed.has(source.id) && source.has_key
-            ? '<button type="button" class="btn btn-ghost" data-drop-source-key="' + id + '">Remover chave</button>' : '')
+            ? '<button type="button" class="btn btn-ghost" data-drop-source-key="' + id + '"><i data-icon="trash-2"></i>Remover chave</button>' : '')
           + '</div>';
       }).join('');
       for (const name of boards) get('job-board-' + name).value = (result.boards?.[name] || []).join(', ');

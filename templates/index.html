@@ -7,34 +7,37 @@
   <title>AutoApply</title>
   <link rel="icon" href="{{ url_for('static', filename='icons/icon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  {% for sheet in ['icons', 'interview', 'profile', 'jobs', 'review'] %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ sheet ~ '.css') }}">
+  {% endfor %}
   <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
 <body>
   <a href="#app-screens" class="skip-link">Ir para o conteúdo</a>
   <nav id="navbar" aria-label="Navegação do AutoApply">
     <div class="nav-inner">
-    <span class="logo">Auto<span>Apply</span></span>
+    <span class="logo"><i data-icon="send" aria-hidden="true"></i>Auto<span>Apply</span></span>
     <ul class="nav-tabs" role="tablist" aria-label="Áreas do aplicativo">
       <li role="presentation">
         <a id="tab-conversation" role="tab" data-screen="conversation" data-page="conversation"
-           aria-controls="panel-conversation" aria-selected="true" tabindex="0">Conversa</a>
+           aria-controls="panel-conversation" aria-selected="true" tabindex="0"><i data-icon="messages-square" aria-hidden="true"></i>Conversa</a>
       </li>
       <li role="presentation">
         <a id="tab-profile" role="tab" data-screen="my-profile" data-page="profile"
-           aria-controls="panel-profile" aria-selected="false" tabindex="-1">Meu perfil</a>
+           aria-controls="panel-profile" aria-selected="false" tabindex="-1"><i data-icon="user-round" aria-hidden="true"></i>Meu perfil</a>
       </li>
       <li role="presentation">
         <a id="tab-preferences" role="tab" data-screen="preferences" data-page="preferences"
-           aria-controls="panel-preferences" aria-selected="false" tabindex="-1">Preferências</a>
+           aria-controls="panel-preferences" aria-selected="false" tabindex="-1"><i data-icon="sliders-horizontal" aria-hidden="true"></i>Preferências</a>
       </li>
       <li role="presentation">
         <a id="tab-jobs" role="tab" data-screen="assistant" data-page="jobs"
-           aria-controls="panel-jobs" aria-selected="false" tabindex="-1">Vagas</a>
+           aria-controls="panel-jobs" aria-selected="false" tabindex="-1"><i data-icon="briefcase-business" aria-hidden="true"></i>Vagas</a>
       </li>
       <li class="nav-settings" role="presentation">
         <a id="tab-settings" role="tab" data-screen="configuration" data-page="settings"
            aria-controls="panel-settings" aria-selected="false" tabindex="-1"
-           aria-label="Configurações" title="Configurações"><span class="nav-settings-icon" aria-hidden="true">⚙</span><span class="nav-settings-label" aria-hidden="true">Configurações</span></a>
+           aria-label="Configurações" title="Configurações"><i data-icon="settings" aria-hidden="true"></i><span class="nav-settings-label" aria-hidden="true">Configurações</span></a>
       </li>
     </ul>
     <span class="nav-ai" id="nav-ai-indicator" role="status"></span>

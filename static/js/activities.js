@@ -1,8 +1,8 @@
 import { escHtml as esc } from './api.js';
 
 export function activityEditor(activities, index, company) {
-  const labels={title:'Título / cliente ou projeto',text:'Descrição profissional autorizada',start_date:'Início (preserve aproximações)',end_date:'Fim',technologies:'Tecnologias (separadas por vírgula)'};
-  return `<section class="activity-editor"><h4>Atuações por cliente ou projeto</h4>
+  const labels={title:'Cliente ou projeto',text:'Descrição profissional autorizada',start_date:'Início',end_date:'Fim',technologies:'Tecnologias separadas por vírgula'};
+  return `<section class="activity-editor"><h4><i data-icon="folders"></i>Atuações por cliente ou projeto</h4>
     <p>Empresa do vínculo contratual: <strong>${esc(company || 'Informe a empresa acima')}</strong></p>
     ${activities.map((a, ai) => `<fieldset data-activity-card><legend>${esc(a.title || 'Nova atividade')}</legend>
       <div class="assistant-grid">${Object.entries(labels).map(([key,label]) => {
@@ -11,9 +11,9 @@ export function activityEditor(activities, index, company) {
         return `<label class="${['title','text','technologies'].includes(key)?'activity-wide':''}">${label}${key==='title'?`<input ${attrs} value="${value}">`:`<textarea rows="${key==='text'?4:2}" ${attrs}>${value}</textarea>`}</label>`;
       }).join('')}</div>
       ${a.date_notes?.length?`<p class="text-dim">Observações de datas: ${esc(a.date_notes.join(' · '))}</p>`:''}
-      <button type="button" class="btn btn-ghost" data-remove-activity="${index}:${ai}">Excluir atividade</button>
+      <button type="button" class="btn btn-ghost" data-remove-activity="${index}:${ai}"><i data-icon="trash-2"></i>Excluir atividade</button>
     </fieldset>`).join('')}
-    <button type="button" class="btn btn-ghost" data-add-activity="${index}">Adicionar atividade</button></section>`;
+    <button type="button" class="btn btn-ghost" data-add-activity="${index}"><i data-icon="plus"></i>Adicionar atividade</button></section>`;
 }
 
 export function collectActivities(root, entries) {
