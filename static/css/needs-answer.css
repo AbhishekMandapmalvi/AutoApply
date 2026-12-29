@@ -1,2 +1,36 @@
-/* needs-answer screen styles. Scaffold stub (#130); owned by #152.
-   Prefix classes with the area name and honour prefers-reduced-motion. */
+/* needs-answer screen styles (#152). */
+.needs-answer { display: flex; flex-direction: column; gap: 8px; max-width: 760px; margin-bottom: 24px; }
+.needs-answer-list { list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.needs-answer-item { display: flex; flex-direction: column; gap: 10px; }
+.needs-answer-item form { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.needs-answer-item form > div { align-self: stretch; }
+.needs-answer-question,
+.needs-answer-options legend { font-weight: 600; color: var(--text-bright); overflow-wrap: anywhere; }
+.needs-answer-item .form-group label { color: var(--text-bright); font-size: 1rem; }
+.needs-answer-options { border: 0; display: flex; flex-direction: column; gap: 4px; }
+.needs-answer-check { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.needs-answer-check input:focus-visible,
+.needs-answer-postings summary:focus-visible,
+.needs-answer h3:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.needs-answer-meta { color: var(--text-dim); font-size: .9rem; }
+.needs-answer-notice { color: var(--success); }
+.needs-answer-notice:empty { display: none; }
+.needs-answer-error { color: var(--danger); }
+.needs-answer-suggestion {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--info);
+  border-radius: var(--radius-sm);
+  background: var(--panel-alt);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.needs-answer-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.needs-answer-postings summary { cursor: pointer; color: var(--info); font-size: .9rem; }
+.needs-answer-postings ul { margin: 6px 0 0 20px; overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  .needs-answer * { transition: none !important; animation: none !important; }
+}
