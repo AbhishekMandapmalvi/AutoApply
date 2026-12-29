@@ -29,7 +29,10 @@ class AshbyApplier(BaseApplier):
     ) -> ApplyResult:
         logger.info("Ashby: applying to %s at %s", job.raw.title, job.raw.company)
         self._safe_goto(job.raw.apply_url)
-        self._random_pause(1, 3)
+        self._wait_for(
+            'a:has-text("Apply"), button:has-text("Apply"), '
+            'input[name="name"], input[type="email"]'
+        )
 
         if self._detect_captcha():
             return ApplyResult(
@@ -45,7 +48,7 @@ class AshbyApplier(BaseApplier):
             'button:has-text("Apply")',
             timeout=3000,
         )
-        self._random_pause(1, 2)
+        self._wait_for('input[name="name"], input[type="email"], input[name*="email"]')
 
         self._fill_form_fields(profile)
 
@@ -58,7 +61,6 @@ class AshbyApplier(BaseApplier):
 
         self._fill_cover_letter(cover_letter_text)
         self._answer_custom_questions(profile)
-        self._random_pause(0.5, 1)
 
         # Submit
         submit_btn = self._wait_and_query(
@@ -75,16 +77,15 @@ class AshbyApplier(BaseApplier):
             )
 
         submit_btn.click()
-        self._random_pause(2, 4)
 
         # Check for success
         success_el = self._wait_and_query(
-            'text="Your application has been submitted", '
-            'text="Application submitted", '
-            'text="Thank you", '
+            ':text("Your application has been submitted"), '
+            ':text("Application submitted"), '
+            ':text("Thank you"), '
             'h1:has-text("Thank"), '
             'h2:has-text("Thank")',
-            timeout=5000,
+            timeout=self.SUBMIT_TIMEOUT,
         )
         if success_el:
             return ApplyResult(success=True)
@@ -155,7 +156,6 @@ class AshbyApplier(BaseApplier):
         )
         if textarea and textarea.is_visible() and not textarea.input_value():
             textarea.fill(text)
-            self._random_pause(0.5, 1)
             return
 
         # Ashby sometimes uses a generic "Additional information" textarea
@@ -166,7 +166,6 @@ class AshbyApplier(BaseApplier):
         )
         if additional and additional.is_visible() and not additional.input_value():
             additional.fill(text)
-            self._random_pause(0.5, 1)
 
     def _answer_custom_questions(self, profile) -> None:
         """Attempt to answer Ashby custom questions from screening_answers."""
@@ -199,9 +198,6 @@ class AshbyApplier(BaseApplier):
                             tag = inp.evaluate("el => el.tagName.toLowerCase()")
                             if tag == "select":
                                 inp.select_option(label=value)
-                            elif tag == "textarea":
-                                inp.fill(value)
                             else:
-                                self._human_type(inp, value)
-                            self._random_pause(0.3, 0.6)
+                                inp.fill(value)
                     break

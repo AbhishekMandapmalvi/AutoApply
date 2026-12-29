@@ -312,17 +312,11 @@ class TestBrowserManagerPlaywrightStart:
     """Tests for the sync_playwright().start() path in get_page."""
 
     @patch("bot.browser._find_system_chrome", return_value=None)
-    def test_starts_playwright_on_first_call(self, mock_chrome):
+    def test_starts_playwright_with_default_automation_flags(self, mock_chrome):
         from bot.browser import BrowserManager
 
-        mock_sync_pw_func = MagicMock()
-        mock_pw_instance = MagicMock()
-        mock_sync_pw_func.return_value.start.return_value = mock_pw_instance
-
-        mock_context = MagicMock()
-        mock_page = MagicMock()
-        mock_context.new_page.return_value = mock_page
-        mock_pw_instance.chromium.launch_persistent_context.return_value = mock_context
+        mock_pw_module = MagicMock()
+        mock_pw = mock_pw_module.sync_playwright.return_value.start.return_value
 
         bm = BrowserManager.__new__(BrowserManager)
         bm._page = None
@@ -331,28 +325,13 @@ class TestBrowserManagerPlaywrightStart:
         bm.headless = True
         bm.profile_dir = MagicMock()
 
-        with patch.dict("sys.modules", {"playwright": MagicMock(), "playwright.sync_api": MagicMock()}):
-            with patch("bot.browser.sync_playwright", mock_sync_pw_func, create=True):
-                def patched_get_page(self):
-                    if self._page and not self._page.is_closed():
-                        return self._page
-                    # Skip the import, go straight to playwright start
-                    if self._playwright is None:
-                        self._playwright = mock_sync_pw_func().start()
-                    self._context = self._playwright.chromium.launch_persistent_context(
-                        user_data_dir=str(self.profile_dir),
-                        headless=self.headless,
-                        viewport={"width": 1280, "height": 800},
-                        args=[], ignore_default_args=["--enable-automation"],
-                    )
-                    self._page = self._context.new_page()
-                    return self._page
+        with patch.dict("sys.modules", {"playwright": MagicMock(), "playwright.sync_api": mock_pw_module}):
+            bm.get_page()
 
-                with patch.object(BrowserManager, "get_page", patched_get_page):
-                    result = bm.get_page()
-
-        assert result is mock_page
-        assert bm._playwright is mock_pw_instance
+        assert bm._playwright is mock_pw
+        kwargs = mock_pw.chromium.launch_persistent_context.call_args.kwargs
+        assert "ignore_default_args" not in kwargs
+        assert not any("AutomationControlled" in arg for arg in kwargs["args"])
 
     def test_get_page_reuses_when_closed(self):
         """When page.is_closed() returns True, a new page is created."""

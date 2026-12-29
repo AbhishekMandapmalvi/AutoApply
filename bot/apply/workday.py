@@ -33,7 +33,11 @@ class WorkdayApplier(BaseApplier):
     ) -> ApplyResult:
         logger.info("Workday: applying to %s at %s", job.raw.title, job.raw.company)
         self._safe_goto(job.raw.apply_url)
-        self._random_pause(2, 4)
+        self._wait_for(
+            '[data-automation-id="adventureButton"], '
+            '[data-automation-id="applyManually"], '
+            '[data-automation-id="jobPostingApplyButton"]'
+        )
 
         if self._detect_captcha():
             return ApplyResult(
@@ -48,7 +52,12 @@ class WorkdayApplier(BaseApplier):
                 error_message="Workday Apply button not found",
             )
 
-        self._random_pause(2, 4)
+        self._wait_for(
+            '[data-automation-id="createAccountLink"], '
+            '[data-automation-id="email"], '
+            '[data-automation-id="signIn-email"], '
+            '[data-automation-id="bottom-navigation-next-button"]'
+        )
 
         # Handle account creation / sign-in page if present
         self._handle_auth_page(profile)
@@ -56,7 +65,11 @@ class WorkdayApplier(BaseApplier):
         # Process the multi-step application form
         max_steps = 12
         for step in range(max_steps):
-            self._random_pause(1, 2)
+            self._wait_for(
+                '[data-automation-id="bottom-navigation-next-button"], '
+                '[data-automation-id="submit-button"], '
+                '[data-automation-id="thankYouMessage"]'
+            )
 
             if self._detect_captcha():
                 return ApplyResult(
@@ -84,12 +97,15 @@ class WorkdayApplier(BaseApplier):
             if not self._click_next_or_submit():
                 # Maybe we're on the final review page — try submit
                 if self._click_submit():
-                    self._random_pause(3, 5)
+                    self._wait_for(
+                        '[data-automation-id="thankYouMessage"], '
+                        ':text("Thank you"), :text("Application submitted"), '
+                        ':text("Your application has been submitted")',
+                        timeout=self.SUBMIT_TIMEOUT,
+                    )
                     if self._is_submitted():
                         return ApplyResult(success=True)
                 break
-
-            self._random_pause(1, 3)
 
         # Final check
         if self._is_submitted():
@@ -141,7 +157,6 @@ class WorkdayApplier(BaseApplier):
         Otherwise, attempt to create an account with email/password or sign in.
         """
         page = self.page
-        self._random_pause(1, 2)
 
         # Check if we're on a sign-in page
         create_link = page.query_selector(
@@ -158,8 +173,7 @@ class WorkdayApplier(BaseApplier):
 
         # Fill email
         if email_input and not email_input.input_value():
-            self._human_type(email_input, profile.email)
-            self._random_pause(0.5, 1)
+            email_input.fill(profile.email)
 
         # Fill password from screening_answers if available
         password = profile.screening_answers.get("workday_password", "")
@@ -169,8 +183,7 @@ class WorkdayApplier(BaseApplier):
                 '[data-automation-id="signIn-password"]'
             )
             if pw_input:
-                self._human_type(pw_input, password)
-                self._random_pause(0.5, 1)
+                pw_input.fill(password)
 
         # Try sign in
         signin_btn = page.query_selector(
@@ -179,7 +192,6 @@ class WorkdayApplier(BaseApplier):
         )
         if signin_btn and signin_btn.is_visible():
             signin_btn.click()
-            self._random_pause(2, 4)
 
     # ------------------------------------------------------------------
     # My Information
@@ -240,7 +252,6 @@ class WorkdayApplier(BaseApplier):
                 if cover_letter_text:
                     ta.fill(cover_letter_text)
                     cover_letter_text = ""  # Only fill once
-                    self._random_pause(0.5, 1)
 
         # Try to answer common screening questions from screening_answers
         self._answer_screening_questions(profile)
@@ -287,8 +298,7 @@ class WorkdayApplier(BaseApplier):
                 if label_for:
                     inp = page.query_selector(f"#{label_for}")
                     if inp and inp.is_visible() and not inp.input_value():
-                        self._human_type(inp, answer)
-                        self._random_pause(0.3, 0.6)
+                        inp.fill(answer)
 
     # ------------------------------------------------------------------
     # Voluntary Disclosures & Self-Identification
@@ -328,13 +338,13 @@ class WorkdayApplier(BaseApplier):
             '[data-automation-id="bottom-navigation-next-button"]'
         )
         if next_btn and next_btn.is_visible():
-            next_btn.click()
+            self._click_and_wait_for_change(next_btn)
             return True
 
         # Fallback: any button with "Next" text
         next_el = page.query_selector('button:has-text("Next")')
         if next_el and next_el.is_visible():
-            next_el.click()
+            self._click_and_wait_for_change(next_el)
             return True
 
         return False
@@ -413,7 +423,6 @@ class WorkdayApplier(BaseApplier):
             return
 
         dropdown_btn.click()
-        self._random_pause(0.5, 1)
 
         # Wait briefly for the listbox to appear, then select matching option
         try:
@@ -428,4 +437,4 @@ class WorkdayApplier(BaseApplier):
         )
         if option and option.is_visible():
             option.click()
-            self._random_pause(0.3, 0.6)
+            self._wait_for('[role="listbox"]', timeout=3000, state="hidden")

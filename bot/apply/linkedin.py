@@ -23,7 +23,11 @@ class LinkedInApplier(BaseApplier):
         # Skip navigation if _apply_to_job already navigated to this page
         if not self.page.url.startswith(job.raw.apply_url.rstrip("/")):
             self._safe_goto(job.raw.apply_url)
-            self._random_pause(1, 3)
+            self._wait_for(
+                "button.jobs-apply-button, a.jobs-apply-button, "
+                "button[aria-label*='Easy Apply'], button[aria-label*='Apply now']",
+                timeout=8000,
+            )
 
         if self._detect_captcha():
             return ApplyResult(
@@ -64,8 +68,7 @@ class LinkedInApplier(BaseApplier):
                 error_message="Easy Apply button not found — external application required",
             )
 
-        easy_apply_btn.click()
-        self._random_pause(1, 2)
+        self._click_and_wait_for_change(easy_apply_btn)
 
         # Process multi-step Easy Apply modal
         max_steps = 10
@@ -92,25 +95,22 @@ class LinkedInApplier(BaseApplier):
                 "button[aria-label*='Submit']",
                 timeout=2000,
             ):
-                self._random_pause(2, 4)
-
                 # Close confirmation modal if present
                 self._safe_click(
                     "button[aria-label*='Dismiss'], "
                     "[data-test-modal-close-btn]",
-                    timeout=3000,
+                    timeout=self.SUBMIT_TIMEOUT,
                 )
                 return ApplyResult(success=True)
 
             # Click "Next" or "Review" to advance
-            if self._safe_click(
+            if not self._safe_click(
                 "button[aria-label*='Continue'], "
                 "button[aria-label*='Next'], "
                 "button[aria-label*='Review']",
                 timeout=2000,
+                wait_for_change=True,
             ):
-                self._random_pause(1, 2)
-            else:
                 break
 
         return ApplyResult(
@@ -136,4 +136,3 @@ class LinkedInApplier(BaseApplier):
         )
         if textarea and textarea.is_visible() and not textarea.input_value():
             textarea.fill(text)
-            self._random_pause(0.5, 1)
