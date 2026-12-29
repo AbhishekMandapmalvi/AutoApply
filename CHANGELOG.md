@@ -31,6 +31,8 @@ unverified.
   from which most other answers are worked out. Each one can be changed. (#229)
 - One place for each thing: your details and answers on Stored info, which jobs match on Postings, and only
   the app's own settings on Settings. The experience level boxes, which had no effect, are gone. (#231)
+- More wordings are answered from stored info: where you live, permission to work with sponsorship, moving
+  for an office job, years of experience and degrees, if exactly one choice fits. (#233)
 - Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
 - Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or

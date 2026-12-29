@@ -90,7 +90,18 @@ each form, if exactly one choice there means the same:
 
 Fill in the rows on **Stored info** and press **Save** on one, or **Save all** at the bottom of the page.
 
-If a form has no choice that clearly fits, you are asked in that form's words.
+Facts are also combined where the result is certain:
+
+- **Where you live**: your state or city in a list, or city, state and ZIP code in one field. If a list has
+  both a state and an area of it, only a city named there is chosen.
+- **Permission to work and sponsorship in one choice**: from your U.S. status or citizenship.
+- **Moving and working from the office**: "Yes" only if you agreed to both.
+- **Experience in one kind of professional work**: never longer than your total. "3+ years of Go in
+  production" gets "No" if you have worked for 2 years in total; otherwise you are asked.
+- **A degree "or higher"**: from your highest education.
+
+If a form has no choice that clearly fits, you are asked in that form's words. Whole years can fall between
+choices such as "More than 3 but less than 5"; store 3.5 instead of 3 if that is closer.
 
 A question such as "If yes, please explain" waits until the question before it is answered. If it
 then does not apply, a required field gets "N/A".
