@@ -181,6 +181,7 @@
   },
 
   "applications": {
+    "download_resume_for": "Download resume for {title}",
     "at": "at",
     "no_results": "No applications found.",
     "load_error": "Could not load applications.",
@@ -425,6 +426,7 @@
   },
 
   "resumes": {
+    "pdf_preview_title": "Resume PDF preview",
     "title": "Resume Library",
     "search_placeholder": "Search by company or job title...",
     "empty": "No resume versions yet. Resumes are generated automatically when you apply to jobs.",

@@ -12,7 +12,7 @@ import { initTagInputs, addTag, addTagFromInput, removeTag } from './tag-input.j
 import { initFileUpload } from './file-upload.js';
 import { initNavTabs, showApp, switchScreen, initScreens } from './navigation.js';
 import { showWizard, setWizardStep, wizardNext, wizardPrev, wizardFinish, wizardRefreshFiles } from './wizard.js';
-import { debounceSearch, loadApplications, goAppPage, updateAppStatus, updateAppNotes, viewCoverLetter, viewApplicationDetail, updateDetailStatus, saveDetailNotes, exportCSV } from './applications.js';
+import { debounceSearch, loadApplications, goAppPage, updateAppStatus, updateAppNotes, viewCoverLetter, viewApplicationDetail, updateDetailStatus, saveDetailNotes, exportCSV, downloadApplicationResume, toggleDescription } from './applications.js';
 import { loadProfileFiles, showFileModal, editFile, saveFile, confirmDeleteFile } from './profile.js';
 import { loadSettings, saveSettings, uploadDefaultResume, removeDefaultResume, loadDefaultResume, onLLMProviderChange, validateLLMKey, onLocaleChange } from './settings.js';
 import { closeModal } from './modals.js';
@@ -114,6 +114,12 @@ function initAccessibility() {
     // Cover letter view in table
     const coverBtn = e.target.closest('[data-cover-id]');
     if (coverBtn) { viewCoverLetter(coverBtn.dataset.coverId); return; }
+
+    // Saved resume and job description
+    const resumeBtn = e.target.closest('[data-resume-id]');
+    if (resumeBtn) { downloadApplicationResume(resumeBtn); return; }
+    const descriptionBtn = e.target.closest('[data-description-id]');
+    if (descriptionBtn) { toggleDescription(descriptionBtn); return; }
 
     // Pagination
     const pageBtn = e.target.closest('[data-page]');

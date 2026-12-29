@@ -282,4 +282,7 @@ def get_job_description(app_id: int):
     desc_path = application.description_path
     if not desc_path or not _is_safe_path(desc_path):
         return jsonify({"error": t("errors.description_not_found")}), 404
-    return send_file(desc_path, mimetype="text/html")
+    response = send_file(desc_path, mimetype="text/html")
+    # The saved page comes from outside: never run it as part of the app.
+    response.headers["Content-Security-Policy"] = "sandbox"
+    return response
