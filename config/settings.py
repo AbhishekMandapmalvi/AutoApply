@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -182,6 +184,12 @@ class MonitorConfig(BaseModel):
     jitter_minutes: int = Field(default=15, ge=0, le=60)
 
 
+# How the owner applies on a platform (#203). Platforms not listed here or in the
+# saved config use the owner's own browser.
+ApplyMethod = Literal["own_browser", "app_browser"]
+_DEFAULT_APPLY_METHODS: dict[str, ApplyMethod] = {"greenhouse": "app_browser"}
+
+
 class AppConfig(BaseModel):
     profile: UserProfile
     search_criteria: SearchCriteria
@@ -191,7 +199,34 @@ class AppConfig(BaseModel):
     latex: LatexConfig = LatexConfig()
     monitor: MonitorConfig = MonitorConfig()
     company_blacklist: list[str] = []
+    apply_methods: dict[str, ApplyMethod] = {}       # platform -> the owner's choice
+    app_browser_explained: list[str] = []            # platforms whose risk was shown
     version: str = "2.0"
+
+
+def apply_method(config: AppConfig | None, platform: str) -> ApplyMethod:
+    chosen = config.apply_methods.get(platform) if config else None
+    return chosen or _DEFAULT_APPLY_METHODS.get(platform, "own_browser")
+
+
+# Some employers redirect the hosted board to their own site, where the form
+# cannot be filled (frames from /embed/ are disallowed by Greenhouse's rules).
+_GREENHOUSE_HOSTS = frozenset({
+    "job-boards.greenhouse.io", "boards.greenhouse.io",
+    "job-boards.eu.greenhouse.io", "boards.eu.greenhouse.io",
+})
+
+
+def app_can_fill(platform: str, apply_url: str) -> bool:
+    """False: this posting is applied to in the owner's browser whatever the setting."""
+    if platform != "greenhouse":
+        return True
+    try:
+        host = urlsplit(apply_url).hostname
+    except ValueError:
+        _logger.info("A posting address could not be parsed")
+        return False
+    return host in _GREENHOUSE_HOSTS
 
 
 def get_data_dir() -> Path:

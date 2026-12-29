@@ -54,5 +54,47 @@
     "page_link": "Confirmation page",
     "show_screenshot": "Show screenshot",
     "screenshot_alt": "Screenshot of the confirmation"
+  },
+  "sheet": {
+    "employer_hosted": "This employer hosts the form on its own site, so you apply in your own browser.",
+    "try_own": "The app could not use this page. You can apply in your own browser instead.",
+    "apply_own": "Apply in my browser",
+    "open_app": "Open in the app's browser",
+    "show": "Answer sheet",
+    "title": "Answer sheet",
+    "settings": "Where to apply, per platform",
+    "settings_hint": "Your own browser: you apply there and copy the answers from here. App's browser: the app fills the form and you press Submit.",
+    "method": {
+      "own_browser": "My own browser",
+      "app_browser": "The app's browser"
+    },
+    "risk": "For {platform}, the app would control the browser window. Some sites check for automated browsers and may mark your application as spam or reject it, even though you press Submit yourself. The app does not hide this. Applying in your own browser avoids it. Use the app's browser?",
+    "unknown_questions": "The questions of this form could not be read ahead. These are your stored profile and standing answers; check the form for anything else.",
+    "resume": "Resume file",
+    "no_resume": "No usable default resume is set.",
+    "show_folder": "Show in folder",
+    "copy": "Copy",
+    "copied": "Copied.",
+    "copy_failed": "Could not copy. Select the text and copy it yourself.",
+    "reveal": "Show value",
+    "required": "Required",
+    "unanswered": "No stored answer. Answer this on the form.",
+    "unanswered_required": "Unanswered and required. You must fill this in yourself.",
+    "tick": "Tick this box",
+    "no_tick": "Leave this box unticked",
+    "legal": "Legal texts",
+    "approval": {
+      "approved": "You approved this text.",
+      "pending": "Not approved. Read it before accepting.",
+      "withdrawn": "You withdrew your approval."
+    },
+    "asking": "Did you apply?",
+    "not_said": "You have not said whether you applied.",
+    "yes_applied": "Yes, I applied",
+    "not_applied": "No, I did not",
+    "later": "Ask me later",
+    "recorded": "Recorded as applied on your word: {title} at {company}.",
+    "nothing_recorded": "Nothing was recorded. It stays in the queue.",
+    "only_own": "The waiting applications are set to your own browser. Use their own button."
   }
 }

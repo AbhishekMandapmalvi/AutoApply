@@ -62,7 +62,8 @@ _AUTO_DISMISSED = ("posting_closed", "posting_dismissed")
 
 
 class QueueError(Exception):
-    """code: queue_empty | queue_busy | item_awaiting_owner | unsupported_platform"""
+    """code: queue_empty | queue_busy | item_awaiting_owner | unsupported_platform |
+    employer_hosted"""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -87,6 +88,8 @@ class QueueService:
         preparers: Mapping[str, FormPreparer], gate: SubmitGate, bus: EventBus,
         clock: Clock, needs_signin=None,
         human_check: Callable[[object], str | None] | None = None,
+        apply_method: Callable[[str], str] | None = None,
+        app_can_fill: Callable[[str, str], bool] | None = None,
     ) -> None:
         self.store: QueueStore = store
         self.postings = postings
@@ -106,6 +109,10 @@ class QueueService:
         self.clock = clock
         self.needs_signin = needs_signin
         self.human_check = human_check
+        # "own_browser" | "app_browser" per platform (#203).
+        self.apply_method = apply_method or (lambda platform: "app_browser")
+        # False for a posting whose form the app window cannot fill (platform, address).
+        self.app_can_fill = app_can_fill or (lambda platform, url: True)
         self._jobs: queue.Queue[tuple[int, bool] | None] = queue.Queue()
         self._approved: deque[int] = deque()
         self._watch: _Watch | None = None
@@ -117,19 +124,27 @@ class QueueService:
     # -- called by routes and workers (database only) -------------------------
 
     def refresh(self) -> int:
-        """Enqueue actionable postings with 'complete' coverage, a preparer and no
-        earlier application; dismiss prepared items whose posting closed
+        """Enqueue actionable postings with no earlier application that either have
+        'complete' coverage and a preparer, or are applied to in the owner's own
+        browser (#203: no preparer needed, and 'unknown' coverage counts, because
+        those platforms' questions cannot be read ahead); dismiss prepared items whose posting closed
         ('posting_closed'), was dismissed or applied by hand. Returns added."""
         added = 0
         changed = False
+        methods: dict[str, str] = {}      # the setting is read from disk once each
         with self._lock:
             for posting in self.postings.list_actionable():
                 record = posting.record
                 platform = str(record.platform)
-                if platform not in self.preparers:
+                if platform not in methods:
+                    methods[platform] = self.apply_method(platform)
+                own = (methods[platform] == "own_browser"
+                       or not self.app_can_fill(platform, record.apply_url))
+                if not own and platform not in self.preparers:
                     continue
                 coverage = self.coverage_store.get(posting.id)
-                if coverage is None or coverage.status != "complete":
+                ready = ("complete", "unknown") if own else ("complete",)
+                if coverage is None or coverage.status not in ready:
                     continue
                 if self.applications.is_applied(platform, record.posting_id):
                     continue
@@ -170,6 +185,8 @@ class QueueService:
             item = self.store.get(item_id)
             if item.platform not in self.preparers:
                 raise QueueError("unsupported_platform")
+            if not self.app_can_fill(item.platform, item.apply_url):
+                raise QueueError("employer_hosted")
             self._check_free(item_id)
             if item.state != ItemState.PREPARED:
                 raise InvalidTransition(f"{item.state} -> preparing")
@@ -182,7 +199,8 @@ class QueueService:
     def open_next(self, *, auto_advance: bool = True) -> QueueItem:
         with self._lock:
             self._check_free(None)
-            item = self.store.next_prepared()
+            # Own-browser items are opened by their own button, never from here.
+            item = self.store.next_prepared(self._uses_app_browser)
             if item is None:
                 raise QueueError("queue_empty")
             return self.open(item.id, auto_advance=auto_advance)
@@ -218,6 +236,17 @@ class QueueService:
                 return self._apply(item, proof)
             return self._end(item, target, detail=note)
 
+    def applied_in_own_browser(self, item_id: int) -> QueueItem:
+        """The owner says they applied outside the app window (#203). An item the app
+        never opened is recorded like an application entered by hand: the proof is the
+        owner's statement and the item leaves the queue."""
+        with self._lock:
+            item = self.store.get(item_id)
+            if item.state not in (ItemState.PREPARED, ItemState.NEEDS_SIGNIN):
+                return self.record_outcome(item_id, "applied")
+            self._honour(item, self.evidence.add_owner_statement(queue_id=item_id))
+            return self.store.get(item_id)
+
     def retry(self, item_id: int) -> QueueItem:          # -> prepared
         return self._move(item_id, ItemState.PREPARED, _RETRYABLE, unfilled=())
 
@@ -248,6 +277,7 @@ class QueueService:
         possible = self._gate_can_allow()
         for item in self.store.list_items([ItemState.PREPARED]):
             candidate = (possible and self._opted_in(item)
+                         and self._uses_app_browser(item)
                          and self._coverage_complete(item))
             (unattended if candidate else one_click).append(item.id)
         return unattended, one_click
@@ -516,6 +546,11 @@ class QueueService:
             logger.info("Approved queue item %s skipped: %s", item_id, e)
 
     # -- helpers --------------------------------------------------------------
+
+    def _uses_app_browser(self, item: QueueItem) -> bool:
+        return (item.platform in self.preparers
+                and self.app_can_fill(item.platform, item.apply_url)
+                and self.apply_method(item.platform) == "app_browser")
 
     def _check_free(self, item_id: int | None) -> None:
         """Refuse to take the browser from another item."""

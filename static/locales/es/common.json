@@ -9,6 +9,9 @@
   },
   "approve_all": "Aprobar todo",
   "errors": {
+    "employer_hosted": "Esta empresa aloja el formulario en su propio sitio. Postula en tu navegador.",
+    "browser_not_opened": "No se pudo abrir tu navegador.",
+    "folder_not_opened": "No se pudo abrir la carpeta.",
     "request_body_json": "El cuerpo de la solicitud debe ser JSON válido.",
     "not_found": "No encontrado.",
     "request_failed": "La solicitud falló.",

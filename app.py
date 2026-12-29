@@ -295,6 +295,7 @@ def create_app() -> tuple[Flask, SocketIO]:
 
     # Register blueprints
     from routes.analytics import analytics_bp
+    from routes.answer_sheet import answer_sheet_bp
     from routes.answers import answers_bp
     from routes.applications import applications_bp
     from routes.bot import bot_bp, init_scheduler
@@ -327,7 +328,7 @@ def create_app() -> tuple[Flask, SocketIO]:
     flask_app.register_blueprint(lifecycle_bp)
     for blueprint in (
         watchlist_bp, postings_bp, monitor_bp, reports_bp, answers_bp,
-        needs_answer_bp, legal_bp, queue_bp, signin_bp,
+        needs_answer_bp, legal_bp, queue_bp, signin_bp, answer_sheet_bp,
     ):
         flask_app.register_blueprint(blueprint)
 

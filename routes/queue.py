@@ -11,6 +11,7 @@ from answers.resume_file import ResumeError
 from applyflow.models import Evidence, ItemState, QueueItem
 from applyflow.queue_service import QueueError
 from applyflow.states import EvidenceRequired, InvalidTransition
+from config.settings import app_can_fill
 from core.i18n import t
 from db.errors import NotFound
 from routes.common import api_error, json_body, page_args, services
@@ -44,6 +45,10 @@ def _item(item: QueueItem) -> dict:
         "title": item.title,
         "platform": item.platform,
         "apply_url": item.apply_url,
+        "employer_hosted": not app_can_fill(item.platform, item.apply_url),
+        # The app window could not use this page: offer the owner's browser (#203).
+        "own_browser_suggested": item.state == ItemState.FAILED and (
+            code == "disallowed_by_rules" or item.reason_detail == "form_not_found"),
         "state": str(item.state),
         "reason_code": code,
         "reason": t(f"common.reason.{code}") if code else None,

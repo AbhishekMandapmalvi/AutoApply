@@ -9,6 +9,9 @@
   },
   "approve_all": "Approve all",
   "errors": {
+    "employer_hosted": "This employer hosts the form on its own site. Apply in your own browser.",
+    "browser_not_opened": "Your browser could not be opened.",
+    "folder_not_opened": "The folder could not be opened.",
     "request_body_json": "The request body must be valid JSON.",
     "not_found": "Not found.",
     "request_failed": "The request failed.",
