@@ -14,8 +14,6 @@ export function showLoginGateModal(ctx) {
     link.textContent = ctx.url;
     link.parentElement.classList.remove('hidden');
   }
-  document.getElementById('login-gate-username').value = '';
-  document.getElementById('login-gate-password').value = '';
   modal.classList.remove('hidden');
 }
 
@@ -25,18 +23,11 @@ export function hideLoginGateModal() {
 }
 
 export async function loginGateDone() {
-  const username = document.getElementById('login-gate-username').value.trim();
-  const password = document.getElementById('login-gate-password').value;
-  const body = { decision: 'done' };
-  if (username && password) {
-    body.username = username;
-    body.password = password;
-  }
   try {
     await fetch('/api/portal-auth/login-decision', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ decision: 'done' }),
     });
     hideLoginGateModal();
   } catch (e) {

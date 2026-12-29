@@ -425,37 +425,32 @@ class TestWorkdayAuth:
     """FR-070: Workday auth page handling."""
 
     @patch("bot.apply.base.time.sleep")
-    def test_handle_auth_with_email(self, _sleep):
+    def test_sign_in_page_is_reported_not_filled(self, _sleep):
         page = _make_page()
-        email_input = MagicMock()
-        email_input.input_value.return_value = ""
-        signin_btn = MagicMock()
-        signin_btn.is_visible.return_value = True
-
-        def qs(selector):
-            if "createAccountLink" in selector:
-                return MagicMock()
-            # The actual selector is: '[data-automation-id="email"], [data-automation-id="signIn-email"]'
-            if 'data-automation-id="email"' in selector:
-                return email_input
-            if "signInSubmitButton" in selector or "createAccountSubmitButton" in selector:
-                return signin_btn
-            return None
-
-        page.query_selector.side_effect = qs
-        profile = _make_profile(email="test@corp.com", screening_answers={})
+        field = MagicMock()
+        field.is_visible.return_value = True
+        page.query_selector.return_value = field
         applier = WorkdayApplier(page)
-        applier._handle_auth_page(profile)
 
-        assert email_input.type.call_count == len("test@corp.com")
-        signin_btn.click.assert_called_once()
+        with patch.object(applier, "_detect_captcha", return_value=False):
+            result = applier.apply(
+                _make_scored_job(), None, "",
+                _make_profile(screening_answers={"workday_password": "s3cret"}),
+            )
+
+        assert result.login_required is True
+        assert result.manual_required is True
+        assert result.login_portal_type == "workday"
+        assert result.attempts == 1
+        field.type.assert_not_called()
+        field.fill.assert_not_called()
+        field.click.assert_called_once()  # the job page's Apply button only
 
     @patch("bot.apply.base.time.sleep")
-    def test_handle_auth_already_signed_in(self, _sleep):
+    def test_no_sign_in_page(self, _sleep):
         page = _make_page()
         page.query_selector.return_value = None
-        applier = WorkdayApplier(page)
-        applier._handle_auth_page(_make_profile())
+        assert WorkdayApplier(page)._needs_sign_in() is False
 
 
 class TestWorkdayVoluntaryDisclosures:
@@ -553,6 +548,8 @@ class TestWorkdayCoverageGaps:
         step = {"n": 0}
 
         def qs(selector):
+            if "createAccountLink" in selector:  # no sign-in page
+                return None
             if "adventureButton" in selector or "applyManually" in selector:
                 btn = MagicMock()
                 btn.is_visible.return_value = True
@@ -651,36 +648,6 @@ class TestWorkdayCoverageGaps:
         applier = WorkdayApplier(page)
         result = applier.apply(_make_scored_job(), None, "", _make_profile())
         assert result.success is True
-
-    @patch("bot.apply.base.time.sleep")
-    def test_auth_page_fills_password(self, _sleep):
-        """Lines 193-199: password fill from screening_answers."""
-        page = _make_page()
-        email_input = MagicMock()
-        email_input.input_value.return_value = ""
-        pw_input = MagicMock()
-        signin_btn = MagicMock()
-        signin_btn.is_visible.return_value = True
-
-        def qs(selector):
-            if "createAccountLink" in selector:
-                return MagicMock()
-            if 'data-automation-id="email"' in selector:
-                return email_input
-            if "password" in selector:
-                return pw_input
-            if "signInSubmitButton" in selector or "createAccountSubmitButton" in selector:
-                return signin_btn
-            return None
-
-        page.query_selector.side_effect = qs
-        profile = _make_profile(
-            email="test@corp.com",
-            screening_answers={"workday_password": "s3cret"}
-        )
-        applier = WorkdayApplier(page)
-        applier._handle_auth_page(profile)
-        assert pw_input.type.call_count == len("s3cret")
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_my_information_skips_empty_value(self, _sleep):

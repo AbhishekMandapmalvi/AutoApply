@@ -63,6 +63,14 @@ def _make_config(enabled_platforms=None, apply_mode="full_auto", max_per_day=50,
     return cfg
 
 
+def _open_page():
+    """A page with no login wall."""
+    page = MagicMock()
+    page.url = "https://example.com/apply"
+    page.query_selector.return_value = None
+    return page
+
+
 # ===================================================================
 # run_bot — browser crash
 # ===================================================================
@@ -488,7 +496,7 @@ class TestApplyToJobRouting:
         mock_applier_cls.return_value = mock_instance
 
         with patch("bot.bot.APPLIERS", {"greenhouse": mock_applier_cls}):
-            result = _apply_to_job(scored, "/r.pdf", "cover", _make_config(), MagicMock())
+            result = _apply_to_job(scored, "/r.pdf", "cover", _make_config(), _open_page())
 
         assert result.success is True
         mock_applier_cls.assert_called_once()
@@ -508,6 +516,6 @@ class TestApplyToJobRouting:
         mock_applier_cls.return_value = mock_instance
 
         with patch("bot.bot.APPLIERS", {"linkedin": mock_applier_cls}):
-            result = _apply_to_job(scored, "/r.pdf", "cover", _make_config(), MagicMock())
+            result = _apply_to_job(scored, "/r.pdf", "cover", _make_config(), _open_page())
 
         assert result.success is True
