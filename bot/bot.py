@@ -71,21 +71,25 @@ def run_bot(
     def emit(event_type: str, **kwargs):
         """Emit a feed event via SocketIO and save to DB."""
         data = {"type": event_type, **kwargs}
-        if emit_func:
-            try:
-                emit_func("feed_event", data)
-            except Exception as e:
-                logger.debug("Failed to emit feed event via SocketIO: %s", e)
+        # Save first so the socket payload carries the row id: the dashboard
+        # uses it to drop items it also received by polling /api/feed.
         try:
-            db.save_feed_event(
+            event_id = db.save_feed_event(
                 event_type=event_type,
                 job_title=kwargs.get("job_title"),
                 company=kwargs.get("company"),
                 platform=kwargs.get("platform"),
                 message=kwargs.get("message"),
             )
+            if isinstance(event_id, int):
+                data["id"] = event_id
         except Exception as e:
             logger.warning("Failed to save feed event to DB: %s", e)
+        if emit_func:
+            try:
+                emit_func("feed_event", data)
+            except Exception as e:
+                logger.debug("Failed to emit feed event via SocketIO: %s", e)
 
     try:
         browser = BrowserManager(config)
@@ -166,18 +170,24 @@ def run_bot(
 
                         # Review gate — pause for user approval in review/watch modes
                         if config.bot.apply_mode in ("review", "watch"):
+                            review = {
+                                "job_title": raw_job.title,
+                                "company": raw_job.company,
+                                "platform": raw_job.platform,
+                                "match_score": scored.score,
+                                "cover_letter": cover_letter_text,
+                                "apply_url": raw_job.apply_url,
+                            }
+                            # Arm the gate before emitting, so the status that
+                            # follows the event already reports it as pending.
+                            state.begin_review(review)
                             emit(
                                 "REVIEW",
-                                job_title=raw_job.title,
-                                company=raw_job.company,
-                                platform=raw_job.platform,
-                                match_score=scored.score,
-                                cover_letter=cover_letter_text,
-                                apply_url=raw_job.apply_url,
+                                **review,
                                 message=f"Review: {raw_job.title} at {raw_job.company} (score {scored.score})",
                             )
 
-                            decision, edited_cl = _wait_for_review(state)
+                            decision, edited_cl = _wait_for_review(state, begun=True)
                             if decision == "stop":
                                 break
                             if decision == "skip":
@@ -231,6 +241,9 @@ def run_bot(
                         if result.login_required:
                             domain = result.login_domain or "unknown"
                             portal_type = result.login_portal_type or "generic"
+                            state.begin_login_gate(
+                                domain, portal_type, raw_job.apply_url,
+                            )
                             emit(
                                 "LOGIN_REQUIRED",
                                 job_title=raw_job.title,
@@ -238,12 +251,10 @@ def run_bot(
                                 platform=raw_job.platform,
                                 domain=domain,
                                 portal_type=portal_type,
+                                apply_url=raw_job.apply_url,
                                 message=f"Login required at {domain} — please log in manually",
                             )
 
-                            state.begin_login_gate(
-                                domain, portal_type, raw_job.apply_url,
-                            )
                             login_decision = state.wait_for_login()
 
                             if login_decision == "stop":
@@ -352,14 +363,16 @@ def _interruptible_sleep(state: "BotState", seconds: int) -> None:
         time.sleep(1)
 
 
-def _wait_for_review(state: "BotState") -> tuple[str, str | None]:
+def _wait_for_review(state: "BotState", begun: bool = False) -> tuple[str, str | None]:
     """Block the bot thread until the user makes a review decision.
 
     Returns:
         (decision, edited_cover_letter) where decision is
         "approve", "skip", "edit", or "stop".
     """
-    state.begin_review()
+    # Arming again would discard a decision made since the gate was armed
+    if not begun:
+        state.begin_review()
     return state.wait_for_review()
 
 

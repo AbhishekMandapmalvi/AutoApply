@@ -175,6 +175,7 @@ class TestGetStatusDict:
         "start_time",
         "uptime_seconds",
         "awaiting_review",
+        "review_context",
         "awaiting_login",
         "login_context",
     }

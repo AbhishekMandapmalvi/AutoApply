@@ -6,7 +6,11 @@ import { t } from './i18n.js';
 
 export async function botControl(action) {
   try {
-    await fetch(`/api/bot/${action}`, { method: 'POST' });
+    const res = await fetch(`/api/bot/${action}`, { method: 'POST' });
+    if (!res.ok) {
+      console.warn(`Bot ${action} rejected:`, res.status);
+      return;
+    }
     updateBotUI(action === 'start' ? 'running' : action === 'pause' ? 'paused' : 'stopped');
   } catch (e) {
     console.warn('Bot control error:', e);
