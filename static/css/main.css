@@ -1469,3 +1469,9 @@ tr.clickable-row:focus-visible { outline: 2px solid var(--info); outline-offset:
 @media (prefers-reduced-motion: reduce) {
   .rb-kb-entry, .rb-drop-zone, .rb-selected-entry { transition: none; }
 }
+
+/* Files fetched with the API token (static/js/files.js) */
+.saved-page-frame { width: 100%; height: 420px; margin-top: 12px; background: #fff;
+  border: 1px solid var(--border); border-radius: 8px; }
+.resume-pdf-frame { width: 100%; height: 600px; border: 1px solid var(--border); border-radius: 8px; }
+.file-error { margin-left: 8px; font-size: .85rem; }

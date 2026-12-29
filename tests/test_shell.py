@@ -329,6 +329,24 @@ class TestMainModule:
 
         assert exc_info.value.code == 1
 
+    def test_launch_gui_allows_downloads(self):
+        """PyWebView cancels every download unless this is set (#205)."""
+        webview = MagicMock()
+        webview.settings = {"ALLOW_DOWNLOADS": False}
+        with (
+            patch.dict("sys.modules", {"webview": webview}),
+            patch("shell.single_instance.acquire_lock", return_value=True),
+            patch("shell.tray.create_tray"),
+            patch("shell.main._start_flask_thread"),
+            patch("shell.main._wait_for_health", return_value=False),
+            patch("shell.main._shutdown"),
+        ):
+            from shell.main import launch_gui
+
+            launch_gui()
+
+        assert webview.settings["ALLOW_DOWNLOADS"] is True
+
 
 # ===================================================================
 # FR-095 — Port Detection (run.py)

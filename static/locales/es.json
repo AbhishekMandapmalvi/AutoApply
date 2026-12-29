@@ -181,6 +181,7 @@
   },
 
   "applications": {
+    "download_resume_for": "Descargar el currículum de {title}",
     "at": "en",
     "no_results": "No se encontraron solicitudes.",
     "load_error": "No se pudieron cargar las solicitudes.",
@@ -433,6 +434,7 @@
   },
 
   "resumes": {
+    "pdf_preview_title": "Vista previa del currículum en PDF",
     "title": "Biblioteca de CVs",
     "search_placeholder": "Buscar por empresa o título del puesto...",
     "empty": "No hay versiones de CV aún. Los CVs se generan automáticamente cuando te postulas a empleos.",

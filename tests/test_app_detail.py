@@ -317,6 +317,8 @@ class TestJobDescriptionEndpoint:
         res = client.get(f"/api/applications/{app_id}/description")
         assert res.status_code == 200
         assert b"Job Description" in res.data
+        # The saved page comes from outside: it must not run as the app (#205).
+        assert res.headers["Content-Security-Policy"] == "sandbox"
 
     def test_get_description_returns_404_when_no_path(self, app_client):
         """Returns 404 when description_path is None."""
