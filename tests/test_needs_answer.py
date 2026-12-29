@@ -47,6 +47,9 @@ class FakeAnswers:
         self.rows[answer.id] = answer
         return answer
 
+    def list_all(self):
+        return list(self.rows.values())
+
     def get(self, answer_id):
         if answer_id not in self.rows:
             raise NotFound(str(answer_id))
@@ -92,6 +95,7 @@ class FakeCoverageStore:
     def __init__(self):
         self.postings: dict[int, tuple[str, str]] = {}
         self.coverage: dict[int, Coverage] = {}
+        self.forms: dict[str, list[dict]] = {}
 
     def add(self, posting_id, company, *gaps, legal=()):
         self.postings[posting_id] = (company, f"Role {posting_id}")
@@ -104,6 +108,9 @@ class FakeCoverageStore:
 
     def save(self, coverage):
         self.coverage[coverage.posting_id] = coverage
+
+    def asked_by_company(self):
+        return self.forms
 
     def postings_for(self, key):
         return [p for p, c in self.coverage.items() if any(g.question_key == key for g in c.gaps)]
@@ -377,6 +384,48 @@ def test_deleted_suggestion_is_dropped_and_confirm_errors(client, world):
     assert client.post("/api/needs-answer/confirm", data="x").status_code == 400
 
 
+def test_question_says_whether_it_suits_every_company(client, world):
+    several, one = gap("Preferred office?"), gap("Why us?", field="q2")
+    known = gap("Are you legally authorized to work in the United States?",
+                FieldType.SINGLE_SELECT, field="q3", options=(("Yes", "1"), ("No", "0")),
+                category=Category.ELIGIBILITY)
+    world.coverage_store.add(1, "Acme", several, one, known)
+    world.coverage_store.add(2, "Globex", several)
+
+    common = {i["question"]: i["common"] for i in listing(client)["items"]}
+
+    assert common == {several.question: True, one.question: False, known.question: True}
+
+
+def test_saved_answers_are_listed_by_company(client, world):
+    def field(label, *options):
+        return {"label": label, "field_type": "single_select" if options else "text",
+                "options": [{"label": o, "value": o} for o in options]}
+
+    world.coverage_store.forms = {
+        "Acme": [field("Team?", "Red", "Blue"), field("Preferred office?")],
+        "Globex": [field("Preferred office?"), field("Gender?")]}
+    stored_answer(world, "team?", "Red")                       # only Acme asks it
+    stored_answer(world, "Preferred office?", "Berlin")        # two companies ask it
+    stored_answer(world, "Never asked", "x")
+    world.answers.add(SimpleNamespace(
+        kind="standing", key=None, question="Gender?", value="x", value_type="text",
+        category=Category.DEMOGRAPHIC, company="Globex", source="manual"))
+    world.answers.add(SimpleNamespace(
+        kind="essay", key=None, question="Why us?", value="Because", value_type="text",
+        category=Category.GENERAL, company="Initech", source="manual"))
+
+    companies = client.get("/api/needs-answer/saved").get_json()["companies"]
+
+    assert [(c["company"], [a["question"] for a in c["answers"]]) for c in companies] == [
+        ("Acme", ["team?"]), ("Globex", ["Gender?"]), ("Initech", ["Why us?"])]
+    acme, globex, initech = (c["answers"][0] for c in companies)
+    assert (acme["options"], acme["field_type"], acme["sensitive"]) == (
+        ["Red", "Blue"], "single_select", False)
+    assert globex["sensitive"] is True
+    assert (initech["field_type"], initech["options"]) == (None, [])     # its form is gone
+
+
 # ---------------------------------------------------------------------------
 # Screen
 # ---------------------------------------------------------------------------
@@ -415,7 +464,8 @@ def test_screen_is_labelled_keyboard_operable_and_keeps_typed_text(ui_page):
     ui_page.keyboard.press("Enter")
     ui_page.wait_for_selector("text=Preferred office?", state="detached")
 
-    body = {"question_key": "a", "value": "Berlin"}
+    # Only Acme asks it, so the answer is kept for Acme unless the owner says otherwise.
+    body = {"question_key": "a", "value": "Berlin", "company": "Acme"}
     assert ("POST", "/api/needs-answer/answer", body) in calls
     status = ui_page.locator("#screen-needs-answer-status")
     assert "Answer saved" in status.text_content()
@@ -423,10 +473,10 @@ def test_screen_is_labelled_keyboard_operable_and_keeps_typed_text(ui_page):
     assert ui_page.evaluate("() => document.activeElement.value") == "1"
 
     ui_page.keyboard.press("Space")
-    ui_page.get_by_label("Use this answer only for Acme").check()
+    ui_page.get_by_label("Use this answer only for Acme").uncheck()
     ui_page.get_by_role("button", name="Save answer").click()
     ui_page.wait_for_timeout(300)
-    body = {"question_key": "b", "value": ["1"], "company": "Acme"}
+    body = {"question_key": "b", "value": ["1"]}
     assert ("POST", "/api/needs-answer/answer", body) in calls
 
 
@@ -468,7 +518,7 @@ def test_screen_controls_errors_and_empty_state(ui_page):
     ui_page.get_by_label("Ready?").select_option("true")
     ui_page.get_by_role("button", name="Save answer").first.click()
     ui_page.locator(".needs-answer-error", has_text="Invalid value.").wait_for()
-    assert ("POST", "/api/needs-answer/answer", {"question_key": "a", "value": True}) in calls
+    assert ("POST", "/api/needs-answer/answer", {"question_key": "a", "value": True, "company": "Acme"}) in calls
 
     api["GET /api/needs-answer"] = payload()
     emit(ui_page, "answers_changed", {})
@@ -502,3 +552,78 @@ def test_screen_is_translated(ui_page):
     show_screen(ui_page, "needs-answer")
     ui_page.get_by_text("Preguntas sin respuesta").wait_for()
     assert ui_page.get_by_role("button", name="Guardar respuesta").count() == 1
+
+
+def at(company, entry, *ids, common=False):
+    return {**entry, "common": common, "posting_count": len(ids),
+            "postings": [{"id": i, "company_name": company, "title": f"Role {i}"} for i in ids]}
+
+
+def saved(answer_id, question, value, **extra):
+    return {"id": answer_id, "question": question, "value": value, "value_type": "text",
+            "category": "general", "sensitive": False, "field_type": "text", "options": [],
+            **extra}
+
+
+def test_screen_has_a_section_per_company_and_saves_it_at_once(ui_page):
+    api = {"GET /api/needs-answer": payload(
+               at("Globex", item("g", "Why Globex?"), 9),
+               at("Acme", item("a", "Why Acme?"), 1, 2), at("Acme", item("b", "Team?"), 2, 3),
+               at("Acme", item("c", "Pets?"), 1),
+               at("Acme", item("z", "Preferred office?"), 1, common=True)),
+           "GET /api/needs-answer/saved": {"companies": [
+               {"company": "Initech", "answers": [saved(5, "Shift?", "Day")]}]},
+           "POST /api/needs-answer/answer": {"answer_id": 1, "cleared_postings": 1}}
+    calls = open_ui(ui_page, api)
+    show_screen(ui_page, "needs-answer")
+    ui_page.locator(".needs-answer-group").nth(3).wait_for()
+
+    heads = ui_page.locator(".needs-answer-group > summary").all_inner_texts()
+    assert [h.split(" ")[0] for h in heads] == ["For", "Acme", "Globex", "Initech"]
+    assert "Open: 3. Jobs waiting: 3. Saved: 0." in heads[1]
+    assert "Nothing open. Saved: 1." in heads[3]
+
+    acme = ui_page.locator('.needs-answer-group[data-company="Acme"]')
+    acme.locator("summary").first.click()
+    ui_page.get_by_label("Why Acme?").fill("Rockets")
+    ui_page.get_by_label("Team?").fill("Red")
+    acme.get_by_role("button", name="Save all answers of this section").click()
+    ui_page.wait_for_function(
+        "document.getElementById('screen-needs-answer-status').textContent.includes('2')")
+
+    posts = [body for method, _, body in calls if method == "POST"]
+    assert posts == [{"question_key": "a", "value": "Rockets", "company": "Acme"},
+                     {"question_key": "b", "value": "Red", "company": "Acme"}]
+
+
+def test_saved_answers_can_be_revealed_changed_and_deleted(ui_page):
+    api = {"GET /api/needs-answer": payload(),
+           "GET /api/needs-answer/saved": {"companies": [{"company": "Acme", "answers": [
+               saved(1, "Team?", "Red", value_type="choice", field_type="single_select",
+                     options=["Red", "Blue"]),
+               saved(2, "Secret?", "hush", sensitive=True)]}]},
+           "PATCH /api/answers/1": {}, "DELETE /api/answers/2": {"success": True}}
+    calls = open_ui(ui_page, api)
+    show_screen(ui_page, "needs-answer")
+    secret = ui_page.locator('[data-answer="2"]')
+    secret.wait_for()
+
+    assert "hush" not in ui_page.locator("#needs-answer-root").inner_text()
+    secret.get_by_role("button", name="Reveal").click()
+    assert "hush" in secret.inner_text()
+
+    ui_page.locator('[data-answer="1"]').get_by_role("button", name="Change").click()
+    field = ui_page.get_by_label("Team?")
+    assert field.input_value() == "Red"
+    emit(ui_page, "coverage_updated", {"postings": 1})      # a refresh leaves the form open
+    ui_page.wait_for_timeout(300)
+    field.select_option("Blue")
+    ui_page.locator('[data-answer="1"]').get_by_role("button", name="Save answer").click()
+    ui_page.locator('[data-answer="1"]').get_by_role("button", name="Change").wait_for()
+    assert ("PATCH", "/api/answers/1", {"value": "Blue"}) in calls
+
+    ui_page.on("dialog", lambda d: d.accept())
+    secret.get_by_role("button", name="Delete").click()
+    ui_page.wait_for_function("document.getElementById('screen-needs-answer-status')"
+                              ".textContent === 'Answer deleted.'")
+    assert ("DELETE", "/api/answers/2", None) in calls

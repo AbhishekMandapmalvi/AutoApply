@@ -336,6 +336,8 @@ class CoverageService:
     def _resolve(self, question: Question, company: str,
                  answers: Sequence[Answer]) -> MatchResult:
         question = _classified(question)
+        if shared.differs_per_job(question):
+            return MatchResult(MatchStatus.NEEDS_ANSWER, "protected")
         if _is_acknowledgement(question):
             if self.legal.is_approved(company, _legal_text(question)):
                 value = (True if question.field_type == FieldType.BOOLEAN
@@ -435,6 +437,8 @@ class CoverageService:
         for question in found.questions:
             if not question.required:
                 continue
+            if shared.differs_per_job(question):
+                continue        # no stored answer can fit: left to the owner on the form
             total += 1
             question = _classified(question)
             suggestion: MatchResult | None = None

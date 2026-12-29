@@ -1,6 +1,6 @@
 {
   "title": "Preguntas sin respuesta",
-  "intro": "Cada pregunta aparece una sola vez. Su respuesta se guarda y se usa en todas las ofertas que la hacen.",
+  "intro": "Las preguntas están agrupadas por empresa. Cada respuesta se guarda y se usa en todos los empleos de esa empresa que la piden.",
   "coverage": "Ofertas: {postings}. Respondidas por completo: {complete}. Pendientes de respuestas: {with_gaps}. Sin revisar: {unknown}.",
   "empty": "No hay preguntas pendientes de respuesta.",
   "asked_one": "La hace {count} oferta",
@@ -22,5 +22,20 @@
   "accepted": "Respuesta reutilizada. Ofertas que ya no esperan esta pregunta: {count}.",
   "rejected": "Anotado. Estas dos preguntas no volverán a emparejarse.",
   "showing": "Se muestran {shown} de {total} preguntas.",
-  "facts_first": "Sin responder en Sobre usted, en Datos guardados: {count}. Respóndalas primero; de ahí se deduce la mayoría de estas preguntas."
+  "facts_first": "Sin responder en Sobre usted, en Datos guardados: {count}. Respóndalas primero; de ahí se deduce la mayoría de estas preguntas.",
+  "every_company": "Para todas las empresas",
+  "group_open": "Sin responder: {questions}. Empleos en espera: {jobs}. Guardadas: {saved}.",
+  "group_done": "Nada pendiente. Guardadas: {saved}.",
+  "save_all": "Guardar todas las respuestas de esta sección",
+  "saved_many": "Respuestas guardadas: {count}.",
+  "saved_title": "Respuestas guardadas",
+  "change": "Cambiar",
+  "delete": "Eliminar",
+  "cancel": "Cancelar",
+  "reveal": "Mostrar",
+  "hide": "Ocultar",
+  "hidden_value": "Oculto",
+  "confirm_delete": "¿Eliminar esta respuesta guardada? Se le volverá a preguntar.",
+  "changed": "Respuesta cambiada.",
+  "deleted": "Respuesta eliminada."
 }

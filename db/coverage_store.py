@@ -172,6 +172,24 @@ class CoverageStore:
         return sorted(items.values(),
                       key=lambda i: (-i["posting_count"], i["question"].casefold()))
 
+    def asked_by_company(self) -> dict[str, list[dict]]:
+        """Company name -> the questions of its saved forms, as stored (dicts with
+        'label', 'field_type' and 'options'). Closed postings are left out."""
+        with connect(self.db_path) as conn:
+            rows = conn.execute(
+                "SELECT w.name AS company_name, q.questions_json AS questions"
+                " FROM posting_questions q JOIN postings p ON p.id = q.posting_id"
+                " JOIN watched_companies w ON w.id = p.company_id"
+                " WHERE p.state <> 'closed'").fetchall()
+        found: dict[str, list[dict]] = {}
+        for row in rows:
+            try:
+                found.setdefault(row["company_name"], []).extend(
+                    json.loads(row["questions"])["questions"])
+            except (ValueError, KeyError, TypeError) as e:
+                logger.warning("Saved questions are unreadable: %s", type(e).__name__)
+        return found
+
     def postings_for(self, question_key: str) -> list[int]:
         with connect(self.db_path) as conn:
             rows = conn.execute(

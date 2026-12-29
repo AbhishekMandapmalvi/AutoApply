@@ -539,3 +539,25 @@ def test_a_recheck_uses_only_saved_questions_and_asks_what_now_applies():
     assert (after.status, [g.question for g in after.gaps]) == ("gaps", [KIND + HERE])
     assert service.store.saved[1] == after
     assert reader.calls == 1
+
+
+@pytest.mark.parametrize("label, per_job", [
+    ("Please indicate the job code number in the job posting here.", True),
+    ("Requisition ID", True),
+    ("Job title", False),
+    ("What is your current position?", False),
+])
+def test_a_question_about_the_posting_itself_is_left_to_the_owner(label, per_job):
+    question = Question("q1", label, FieldType.TEXT, True)
+    known = Known(normalise_question(label), MatchResult(MatchStatus.FILLED, "exact", 1.0, "R-1"))
+    service = CoverageService(
+        Postings(posting()), Store(), {Platform.GREENHOUSE: Reader(QuestionSet(
+            "greenhouse", "board", "1", (question, Question("n", "Name", FieldType.TEXT, True))))},
+        SimpleNamespace(list_all=list), FakeMatcher(), Legal(),
+        SimpleNamespace(available=lambda: True), EventBus())
+
+    # Never filled with an answer stored for another job, and it does not hold the job back.
+    found = service.resolve(question, "Acme", stored=[known])
+    assert (found.status == MatchStatus.FILLED) is not per_job
+    asked = [g.question for g in service.refresh_posting(1).gaps]
+    assert asked == (["Name"] if per_job else [label, "Name"])

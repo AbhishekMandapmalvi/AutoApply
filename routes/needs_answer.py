@@ -20,6 +20,8 @@ from answers import shared
 from answers.coverage import COVERAGE_LOCK
 from answers.models import (
     FIELD_KEY_MAP,
+    SENSITIVE_CATEGORIES,
+    SENSITIVE_KEYS,
     Category,
     FieldType,
     NewAnswer,
@@ -81,8 +83,41 @@ def list_needs_answer():
             "question_key", "question", "field_type", "category", "options",
             "postings", "posting_count")}
         item["suggestion"] = _suggestion(gap)
+        # An answer that suits every company; others are saved for the one that asks.
+        item["common"] = _shared_key(gap) is not None or len(
+            {p["company_name"] for p in gap["postings"]}) > 1
         items.append(item)
     return jsonify({"items": items, "total": len(gaps), "coverage": store.summary()})
+
+
+@needs_answer_bp.route("/api/needs-answer/saved", methods=["GET"])
+def list_saved():
+    """Answers that belong to one company: saved for it, or in the words of a question
+    that only its forms ask. With the form's choices, so that they can be changed."""
+    asked: dict[str, dict[str, dict]] = {}         # question -> company -> the form's field
+    for company, questions in services().coverage_store.asked_by_company().items():
+        for question in questions:
+            asked.setdefault(normalise_question(question["label"]), {})[company] = question
+    companies: dict[str, list[dict]] = {}
+    for answer in services().answers.list_all():
+        fields = asked.get(normalise_question(answer.question), {})
+        company = answer.company
+        if company is None and answer.key is None and len(fields) == 1:
+            company = next(iter(fields))
+        if company is None:
+            continue
+        field = next((f for name, f in fields.items()
+                      if normalise_question(name) == normalise_question(company)), None)
+        companies.setdefault(company, []).append({
+            "id": answer.id, "question": answer.question, "value": answer.value,
+            "value_type": answer.value_type, "category": str(answer.category),
+            "sensitive": answer.category in SENSITIVE_CATEGORIES or answer.key in SENSITIVE_KEYS,
+            "field_type": field["field_type"] if field else None,
+            "options": [o["label"] for o in field["options"]] if field else [],
+        })
+    return jsonify({"companies": [
+        {"company": name, "answers": sorted(found, key=lambda a: a["question"].casefold())}
+        for name, found in sorted(companies.items(), key=lambda c: c[0].casefold())]})
 
 
 def _option_label(value: object, options: list[dict]) -> str:

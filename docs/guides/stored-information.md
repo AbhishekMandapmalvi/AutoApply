@@ -39,7 +39,10 @@ store. It skips empty fields and anything that looks like a password.
 - **Add** or **Add answer** creates one. An answer has a question, an answer type (text, single or
   multiple choice, yes or no, number, date), a category and optionally one **company** it applies
   to. A company answer wins over a general one.
-- **Needs answers** saves what you type there.
+- **Needs answers** saves what you type there. It has a section per company. An answer to a question
+  that only one company asks is saved for that company, unless you untick **Use this answer only for**.
+  Its other jobs then use the same answer. **Saved answers** in each section can be changed or deleted
+  at any time. Questions that suit every company are in the first section.
 - **Export** downloads all answers and approvals as a file. It contains your sensitive values.
 - **Delete all** removes every answer and legal approval.
 
@@ -123,6 +126,8 @@ are never guessed: no near matches and no defaults.
   citizenship are asked in the form's own words.
 - The imported answers "Work Authorization" and "Visa Sponsorship Needed?" count for the country in your
   stored profile, and for no other. **Stored info** shows them with that country's name.
+
+A question about the job itself, such as its job code, is never stored. Fill it in on the form.
 
 A legal answer given on **Needs answers** applies to one company only.
 
