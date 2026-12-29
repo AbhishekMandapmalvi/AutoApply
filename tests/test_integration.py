@@ -30,7 +30,7 @@ from db.database import Database
 
 
 @pytest.fixture
-def env(tmp_path, monkeypatch):
+def env(tmp_path, monkeypatch, idle_bot):
     """Full integration environment with Flask client, real DB, and real filesystem."""
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
