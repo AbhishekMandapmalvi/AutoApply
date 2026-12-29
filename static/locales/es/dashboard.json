@@ -18,5 +18,6 @@
     "label": "Filtrar por fecha",
     "any": "Cualquier fecha",
     "week": "Últimos 7 días"
-  }
+  },
+  "platform_manual": "Añadidas a mano"
 }

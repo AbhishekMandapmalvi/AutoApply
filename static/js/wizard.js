@@ -24,14 +24,13 @@ export function showWizard(setupData) {
   // Build progress dots
   const prog = document.getElementById('wizard-progress');
   prog.innerHTML = '';
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 6; i++) {
     const d = document.createElement('div');
     d.className = 'step-dot' + (i === 0 ? ' active' : '');
     prog.appendChild(d);
   }
 
   setWizardStep(0);
-  wizardRefreshFiles();
 }
 
 export function setWizardStep(n) {
@@ -48,23 +47,15 @@ export function setWizardStep(n) {
   });
 
   // Build summary on last step
-  if (n === 6) buildWizardSummary();
+  if (n === 5) buildWizardSummary();
 }
 
 export function wizardNext() {
-  if (state.wizardStep < 6) setWizardStep(state.wizardStep + 1);
+  if (state.wizardStep < 5) setWizardStep(state.wizardStep + 1);
 }
 
 export function wizardPrev() {
   if (state.wizardStep > 0) setWizardStep(state.wizardStep - 1);
-}
-
-export async function wizardRefreshFiles() {
-  try {
-    const res = await fetch('/api/profile/status');
-    const data = await res.json();
-    document.getElementById('wizard-file-count').textContent = data.file_count || 0;
-  } catch { }
 }
 
 function buildWizardSummary() {

@@ -16,8 +16,6 @@ On first start the wizard asks for:
 - your resume, PDF or DOCX up to 5 MB (**Fallback Resume**). This is the file attached to every
   application.
 
-The wizard's **Experience Folder** step is used only by frozen features; skip past it.
-
 ## 2. Add your resume, if you skipped it
 
 On the **Dashboard**, next to **Default Resume**, choose **Upload**. Without a resume the app

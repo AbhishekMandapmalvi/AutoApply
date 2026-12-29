@@ -18,5 +18,6 @@
     "label": "Filter by date",
     "any": "Any date",
     "week": "Last 7 days"
-  }
+  },
+  "platform_manual": "Added by hand"
 }
