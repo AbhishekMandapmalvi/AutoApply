@@ -1,6 +1,6 @@
 {
-  "intro": "Ofertas abiertas que coinciden con tus preferencias, las publicadas más recientemente primero.",
-  "list_label": "Ofertas coincidentes",
+  "intro": "Ofertas abiertas de las empresas que sigues, las publicadas más recientemente primero.",
+  "list_label": "Ofertas",
   "summary": "Mostrando {shown} de {total} ofertas, {new} nuevas.",
   "empty": "No hay ofertas coincidentes por revisar.",
   "load_more": "Ver más",
@@ -22,5 +22,8 @@
   "restored": "La oferta vuelve a estar en la lista.",
   "limit_reached": "Se alcanzó el límite de solicitudes de esta empresa. La próxima posible: {when}.",
   "confirm_limit": "Se alcanzó el límite de solicitudes de {company}; la próxima solicitud es posible el {when}. ¿Abrir la oferta de todos modos?",
-  "new_only": "Solo las nuevas"
+  "new_only": "Solo las nuevas",
+  "empty_filtered": "Ninguna oferta cumple estos filtros. Borra o cambia un filtro para ver más.",
+  "visa_refused": "Dice que no patrocina visados",
+  "visa_offered": "Dice que patrocina visados"
 }

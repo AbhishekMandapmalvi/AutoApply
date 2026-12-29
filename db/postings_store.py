@@ -16,6 +16,7 @@ from typing import Any
 
 from db.connection import connect
 from db.errors import NotFound
+from db.postings_search import JobFilter, PostingsSearch
 from monitor.models import (
     FeedResult,
     Platform,
@@ -74,6 +75,7 @@ class PostingsStore:
         # Queues this process's writers instead of leaving them to SQLite's
         # busy-wait, which can starve one of many threads.
         self._lock = threading.Lock()
+        self._search = PostingsSearch(db_path)
 
     @contextmanager
     def _write(self) -> Iterator[sqlite3.Connection]:
@@ -260,19 +262,14 @@ class PostingsStore:
 
     def list_page(self, *, state: str | None = None, decision: str | None = None,
              matching: bool | None = None, company_id: int | None = None,
+             ids: list[int] | None = None, wanted: JobFilter | None = None,
              limit: int = 50, offset: int = 0) -> tuple[list[Posting], int]:
         """Newest publication first (first seen if unpublished). `state` may also be
-        'open': new or seen."""
-        filters: list[tuple[str, Any]] = [
-            ("p.state<>?" if state == "open" else "p.state=?",
-             "closed" if state == "open" else state),
-            ("p.decision=?", decision),
-            ("p.matches=?", None if matching is None else int(matching)),
-            ("p.company_id=?", company_id),
-        ]
-        used = [(clause, value) for clause, value in filters if value is not None]
-        where = " WHERE " + " AND ".join(c for c, _ in used) if used else ""
-        params = [value for _, value in used]
+        'open': new or seen. `ids` keeps only those rows; `wanted` filters by content."""
+        where, params = self._where(state, decision, matching, company_id, ids)
+        if wanted is not None and wanted.active:
+            found = self._search.ids(where, params, NEWEST_FIRST, wanted)
+            return self._by_ids(found[offset:offset + limit]), len(found)
         with connect(self.db_path) as conn:
             conn.execute("BEGIN")       # one snapshot for the count and the page
             total = conn.execute(
@@ -283,6 +280,39 @@ class PostingsStore:
                 [*params, limit, min(offset, _MAX_ID)],
             ).fetchall()
         return [_posting(row) for row in rows], total
+
+    def filter_options(self, *, state: str | None = None, decision: str | None = None,
+                       matching: bool | None = None, company_id: int | None = None,
+                       ids: list[int] | None = None,
+                       wanted: JobFilter | None = None) -> dict[str, Any]:
+        """What the filters can be set to, with counts, within the given postings."""
+        where, params = self._where(state, decision, matching, company_id, ids)
+        return self._search.options(where, params, wanted or JobFilter())
+
+    def _by_ids(self, ids: list[int]) -> list[Posting]:
+        """In the order of `ids`. One page at most, so below the parameter limit."""
+        with connect(self.db_path) as conn:
+            rows = {row["id"]: row for row in conn.execute(
+                f"{_SELECT} WHERE p.id IN ({', '.join('?' * len(ids))})", ids)}
+        return [_posting(rows[i]) for i in ids if i in rows]
+
+    @staticmethod
+    def _where(state: str | None, decision: str | None, matching: bool | None,
+               company_id: int | None, ids: list[int] | None) -> tuple[str, list[Any]]:
+        filters: list[tuple[str, Any]] = [
+            ("p.state<>?" if state == "open" else "p.state=?",
+             "closed" if state == "open" else state),
+            ("p.decision=?", decision),
+            ("p.matches=?", None if matching is None else int(matching)),
+            ("p.company_id=?", company_id),
+        ]
+        used = [(clause, value) for clause, value in filters if value is not None]
+        clauses = [clause for clause, _ in used]
+        params = [value for _, value in used]
+        if ids is not None:
+            clauses.append(f"p.id IN ({', '.join('?' * len(ids))})")
+            params += ids
+        return (" WHERE " + " AND ".join(clauses) if clauses else ""), params
 
     def list_actionable(self) -> list[Posting]:
         """matches, not closed, decision 'none'."""

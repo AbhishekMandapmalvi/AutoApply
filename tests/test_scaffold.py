@@ -33,7 +33,7 @@ from tests.ui_harness import (
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "static" / "locales"
 AREAS = (
-    "common", "watchlist", "postings", "monitor", "reports", "needs-answer",
+    "common", "watchlist", "postings", "postings-filters", "monitor", "reports", "needs-answer",
     "stored-info", "legal", "ready-queue", "signin",
     "dashboard",
 )
