@@ -16,6 +16,7 @@ from urllib.parse import quote, urlsplit
 
 from playwright.sync_api import Error as PlaywrightError
 
+from answers.coverage import LOCATION_QUALIFIER
 from answers.matching import classify_category
 from answers.models import Category, FieldType, MatchStatus, Option, Question, normalise_question
 from applyflow.models import Page, PrepareOutcome, PrepareRequest, PrepareResult, QueueItem
@@ -383,6 +384,11 @@ class GreenhousePreparer:
             Category.DEMOGRAPHIC if demographic else Category.GENERAL
         )
         label = dom["label"] or (listed.label if listed else name)
+        # Coverage adds the job's location to questions such as "authorized to work
+        # in the country of this role?". Ask with that wording: the page's own would
+        # be refused, because an answer for one place must not fill another.
+        if listed and _words(listed.label).startswith(_words(label) + LOCATION_QUALIFIER):
+            label = listed.label
         return Question(
             field_name=name,
             label=label,

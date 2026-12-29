@@ -39,7 +39,7 @@ _SELECTS = (FieldType.SINGLE_SELECT, FieldType.MULTI_SELECT)
 # A question about "the country of this role" means something else on each
 # posting: its label gets the posting's location, so that an answer is stored and
 # reused per location.
-_QUALIFIER = " (job location: "
+LOCATION_QUALIFIER = " (job location: "
 _PLACE = r"(?:countr\w+|location\w*|jurisdiction\w*|region|office)"
 _HERE = r"(?:appl\w+|this (?:role|job|position)|posted|posting|based|located|selected|listed)"
 _UNNAMED_PLACE = re.compile(
@@ -96,7 +96,7 @@ def _depends_on_location(question: Question) -> bool:
 
 def _suffix(posting: Posting) -> str:
     location = " ".join(posting.record.location.split())
-    return f"{_QUALIFIER}{location or f'unknown location, posting {posting.id}'})"
+    return f"{LOCATION_QUALIFIER}{location or f'unknown location, posting {posting.id}'})"
 
 
 def _qualified(found: QuestionSet, posting: Posting) -> QuestionSet:
@@ -110,7 +110,7 @@ def _qualified(found: QuestionSet, posting: Posting) -> QuestionSet:
 def _outdated(found: QuestionSet, posting: Posting) -> bool:
     """Saved for a location the posting no longer has."""
     suffix = _suffix(posting)
-    return any(_QUALIFIER in q.label and not q.label.endswith(suffix)
+    return any(LOCATION_QUALIFIER in q.label and not q.label.endswith(suffix)
                for q in found.questions)
 
 
@@ -194,7 +194,7 @@ class CoverageService:
                          else question.options[0].value)
                 return MatchResult(MatchStatus.FILLED, "exact", 1.0, value)
             return MatchResult(MatchStatus.NEEDS_ANSWER, "protected")
-        if _QUALIFIER not in question.label and _depends_on_location(question):
+        if LOCATION_QUALIFIER not in question.label and _depends_on_location(question):
             return MatchResult(MatchStatus.NEEDS_ANSWER, "protected")
         answers = self.answers.list_all()
         if question.category == Category.LEGAL and question.field_type in _SELECTS:
