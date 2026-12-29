@@ -4,10 +4,17 @@
 on your computer. Eligibility, legal and demographic answers, and salary expectation, are hidden
 until you choose **Reveal**.
 
+## Your profile fills itself in
+
+The app copies your profile and the application answers from Settings into the store when it
+starts and whenever you save them. It skips empty fields and anything that looks like a password.
+
+- An answer you edited here is never overwritten. One you have not edited follows the profile.
+- An answer you deleted is not copied again. **Import existing answers** brings it back.
+
 ## Adding answers
 
-- **Import existing answers** copies your profile and the application answers from Settings. It
-  never overwrites, skips anything that looks like a password, and can be run again.
+- **Import existing answers** runs the same copy now, including answers you deleted.
 - **Add** or **Add answer** creates one. An answer has a question, an answer type (text, single or
   multiple choice, yes or no, number, date), a category and optionally one **company** it applies
   to. A company answer wins over a general one.

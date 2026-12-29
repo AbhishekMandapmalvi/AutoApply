@@ -19,11 +19,10 @@ The wizard's **Experience Folder** step is used only by frozen features; skip pa
 On the **Dashboard**, next to **Default Resume**, choose **Upload**. Without a resume the app
 cannot prepare an application.
 
-## 3. Import your profile into stored information
+## 3. Check your stored information
 
-Open **Stored info** and choose **Import existing answers**. It copies your profile and
-application answers into the store. It only adds; it never overwrites. Check the values, and use
-**Add** for anything marked **Not set**.
+Open **Stored info**. Your profile and application answers are already there. Check the values,
+and use **Add** for anything marked **Not set**.
 
 ## 4. Add companies
 

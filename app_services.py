@@ -88,6 +88,15 @@ class Services:
     rescorer: Rescorer
     _stop: threading.Event = field(default_factory=threading.Event)
 
+    def import_profile(self) -> None:
+        """Keep the stored answers in step with the saved profile (local only)."""
+        try:
+            if self.importer.run(automatic=True).imported:
+                self.bus.publish("answers_changed", {})
+        except Exception as e:
+            # The error may quote a stored value: only its type is logged.
+            logger.warning("Profile import failed: %s", type(e).__name__)
+
     def start(self, socketio: Any) -> None:
         """Call once, on the serving thread, just before socketio.run()."""
         socketio.start_background_task(self.bus.pump, socketio.emit, socketio.sleep, self._stop)
@@ -97,6 +106,7 @@ class Services:
                 part.start()
             except NotImplementedError:
                 logger.warning("Not built yet: %s", type(part).__name__)
+        self.import_profile()
         self.resolve_worker.poke()
         self.rescorer.request()     # config.json may have been edited while closed
 

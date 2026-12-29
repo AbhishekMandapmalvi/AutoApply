@@ -30,6 +30,9 @@ MAX_TEXT = 10_000          # answers and questions
 MAX_NAME = 200             # company names and keys
 MAX_NUMBER = 10**15
 
+# app_kv: what the profile import has already handled, so it never comes back.
+_IMPORTED_KEY = "answers.imported"
+
 
 class AnswersStore:
     def __init__(self, db_path: Path) -> None:
@@ -89,8 +92,10 @@ class AnswersStore:
 
     def update(self, answer_id: int, *, question: str | None = None, value: Any = None,
                value_type: str | None = None, category: str | None = None,
-               company: str | None = None) -> Answer:
-        """None leaves a field unchanged; company "" applies the answer to every company."""
+               company: str | None = None, source: str = "manual") -> Answer:
+        """None leaves a field unchanged; company "" applies the answer to every company.
+        An answer whose question or value was changed gets `source`, so that the
+        profile import leaves what the owner edited alone."""
         with self._db() as conn:
             old = _load(conn, answer_id)
             new_type = old.value_type if value_type is None else value_type
@@ -101,11 +106,15 @@ class AnswersStore:
             text, norm = _question(old.question if question is None else question)
             value_json = _encode(old.value if value is None else value, new_type)
             new_company = old.company if company is None else _optional_name(company)
+            if source not in SOURCES:
+                raise ValueError("invalid_value")
+            edited = text != old.question or json.loads(value_json) != old.value
             conn.execute(
                 "UPDATE answers SET question = ?, question_norm = ?, value_json = ?, "
-                "value_type = ?, category = ?, company = ?, updated_at = ? WHERE id = ?",
-                (text, norm, value_json, new_type, new_category, new_company, utcnow(),
-                 answer_id),
+                "value_type = ?, category = ?, company = ?, source = ?, updated_at = ? "
+                "WHERE id = ?",
+                (text, norm, value_json, new_type, new_category, new_company,
+                 source if edited else old.source, utcnow(), answer_id),
             )
             answer = _load(conn, answer_id)
         logger.info("Stored answer %d updated", answer_id)
@@ -138,6 +147,26 @@ class AnswersStore:
                 (answer_id, norm, int(accepted), utcnow()),
             )
         logger.info("Alias recorded for stored answer %d", answer_id)
+
+    def imported_markers(self) -> set[str]:
+        """What the profile import has handled before (opaque markers)."""
+        with self._db() as conn:
+            row = conn.execute(
+                "SELECT value FROM app_kv WHERE key = ?", (_IMPORTED_KEY,)).fetchone()
+        return set() if row is None else set(json.loads(row["value"]))
+
+    def add_imported_markers(self, markers: set[str]) -> None:
+        with self._db() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT value FROM app_kv WHERE key = ?", (_IMPORTED_KEY,)).fetchone()
+            known = set() if row is None else set(json.loads(row["value"]))
+            if markers <= known:
+                return
+            conn.execute(
+                "INSERT INTO app_kv (key, value) VALUES (?, ?) "
+                "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                (_IMPORTED_KEY, json.dumps(sorted(known | markers))))
 
     @contextmanager
     def _db(self) -> Iterator[sqlite3.Connection]:
