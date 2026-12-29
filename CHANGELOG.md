@@ -4,6 +4,12 @@ All notable changes to AutoApply are documented in this file.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Security
+- **Stored portal passwords removed (TASK-032)**: AutoApply no longer stores or types job-portal passwords and no longer creates portal accounts. On first start, saved portal credentials are deleted from the database and the OS keyring, and `workday_password` is dropped from screening answers. If the keyring cannot be reached, removal is retried on the next start. When a portal needs a sign-in, the bot says so and waits for you to sign in yourself. (#122)
+- The portal credential API and the password fields in the dashboard are gone. Passwords may still exist in your own backups of the data folder; change any password you reused.
+
 ## [2.4.1] - 2026-03-13
 
 ### Changed
