@@ -138,6 +138,16 @@ chore: pin playwright to 1.58.0
 
 ---
 
+### Real-run evidence (TASK-032)
+
+Tests against mock pages do not count as evidence for TASK-032 exit checks. A
+milestone is done only when its exit check has been run for real, and the pull
+request records it under **Real-run evidence**. Automated tests for feeds, bot
+rules and application pages use the saved real responses in
+[`tests/fixtures/real/`](tests/fixtures/real/README.md).
+
+---
+
 ## What NOT to do
 
 - Don't push directly to `master` (use PRs)
