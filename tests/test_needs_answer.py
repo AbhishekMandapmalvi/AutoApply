@@ -61,8 +61,23 @@ class FakeAnswers:
 class FakeCoverageService:
     """Exact question or accepted alias fills; company answers stay in their company."""
 
-    def __init__(self, answers):
+    def __init__(self, answers, store):
         self.answers = answers
+        self.store = store
+
+    def recheck(self, posting_id):
+        coverage, company = self.store.get(posting_id), self.store.postings[posting_id][0]
+        rejected = {r for a in self.answers.rows.values() for r in a.rejected}
+        gaps = tuple(replace(g, suggestion_answer_id=None, suggestion_confidence=None)
+                     if normalise_question(g.question) in rejected else g
+                     for g in coverage.gaps if self.resolve(
+            SimpleNamespace(label=g.question), company).status != MatchStatus.FILLED)
+        after = replace(
+            coverage, gaps=gaps,
+            status="gaps" if gaps or coverage.legal_pending else "complete",
+            required_filled=coverage.required_filled + len(coverage.gaps) - len(gaps))
+        self.store.save(after)
+        return after
 
     def resolve(self, question, company):
         norm = normalise_question(question.label)
@@ -128,8 +143,9 @@ def gap(label, field_type=FieldType.TEXT, *, field="q1", options=(),
 @pytest.fixture
 def world():
     answers = FakeAnswers()
-    return SimpleNamespace(answers=answers, coverage_store=FakeCoverageStore(),
-                           coverage=FakeCoverageService(answers), bus=EventBus())
+    store = FakeCoverageStore()
+    return SimpleNamespace(answers=answers, coverage_store=store,
+                           coverage=FakeCoverageService(answers, store), bus=EventBus())
 
 
 @pytest.fixture

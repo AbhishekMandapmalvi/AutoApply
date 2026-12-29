@@ -31,8 +31,9 @@ The app fills a question by itself only in these cases:
 2. **The same question.** Capital letters, punctuation and "(optional)" or "(required)" are
    ignored.
 3. **A wording you accepted** earlier as the same question.
+4. **A question many employers ask in their own words**, see below.
 
-A very similar question is never filled. **Needs answers** asks "Is it the same question?" once.
+Any other similar question is never filled. **Needs answers** asks "Is it the same question?" once.
 
 Examples, with "How did you hear about this job?" stored as "A friend":
 
@@ -43,6 +44,21 @@ Examples, with "How did you hear about this job?" stored as "A friend":
 
 With "Years of C experience" stored, "Years of C++ experience" is only ever a suggestion: symbols
 change the meaning.
+
+## Asked once, used everywhere
+
+Employers word some questions differently. **Needs answers** asks these once, in one wording, and
+uses the answer on every form where exactly one choice means the same:
+
+- permission to work, and need for visa sponsorship: once per country
+- whether you worked at the company before: only a "No" is reused, and never for your current company
+- how you heard about the job, highest education, current company
+- gender, race or ethnicity, veteran status, disability, sexual orientation
+
+If a form has no choice that clearly fits, you are asked in that form's words.
+
+A question such as "If yes, please explain" waits until the question before it is answered. If it
+then does not apply, a required field gets "N/A".
 
 ## Choices
 
@@ -55,12 +71,12 @@ A choice answer must equal exactly one of the offered options. A stored "Yes" fi
 Work authorization, sponsorship, visa, clearance, age, citizenship, consent and similar questions
 are never guessed: no near matches and no defaults.
 
-- With "Are you authorized to work in the United States?" answered, the same wording is filled.
-  "Are you authorized to work in the US?" is asked again.
-- "Are you authorized to work in the country of this role?" means something different for each
-  job, so the app adds the job's location to the question and stores the answer per location.
+- "Are you authorized to work in the country of this role?" is answered for the job's country. If the
+  job lists several countries, or an unknown one, its location is added to the question instead.
+- Combined questions, such as "authorized to work without sponsorship", and questions about
+  citizenship are asked in the form's own words.
 - The imported answers "Work Authorization" and "Visa Sponsorship Needed?" fill a form only if
-  it asks in those words. Expect to answer each new wording once.
+  it asks in those words, because they do not say which country they are about.
 
 A legal answer given on **Needs answers** applies to one company only.
 

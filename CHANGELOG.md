@@ -21,6 +21,8 @@ unverified.
 - Hide jobs that are open only to US citizens, to citizens and permanent residents, or to people with a
   security clearance; postings show such rules. One group of checkboxes hides these and jobs that do not
   sponsor visas. (#216, #218)
+- Common questions are asked once instead of once per employer's wording or city; follow-ups wait for
+  the question they depend on. (#220)
 - Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
 - Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or

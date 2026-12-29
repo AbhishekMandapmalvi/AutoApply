@@ -93,6 +93,8 @@ def _items(world) -> list[dict]:
 def _value(item: dict):
     """What the owner types or picks for one listed question."""
     options = [o["value"] for o in item["options"]]
+    if item["question"].startswith("Have you ever worked for any company"):
+        return "No"             # a "Yes" is asked again for each company
     if item["field_type"] == "single_select":
         return options[0]
     if item["field_type"] == "multi_select":
@@ -144,8 +146,10 @@ def test_every_required_question_is_answered_or_listed(world):
     for key, (_board, _company, _job, _location, questions) in _postings().items():
         coverage = world.coverage()[ids[key]]
         assert coverage.required_total == _required(questions), key
-        assert coverage.required_total == (
+        # Less than all where one entry stands for two fields or a follow-up waits (#220).
+        assert coverage.required_total >= (
             coverage.required_filled + len(coverage.gaps) + len(coverage.legal_pending)), key
+        assert coverage.gaps or coverage.required_filled == coverage.required_total, key
         assert {(coverage.posting_id, g.question_key) for g in coverage.gaps} <= listed, key
     assert world.coverage()[ids["anthropic"]].legal_pending
 
@@ -157,7 +161,6 @@ def test_answers_and_approvals_complete_the_postings(world):
         "kind": "standing", "question": "How did you hear about this role?",
         "value": "A friend", "value_type": "text", "category": "general"}, 201)
 
-    # Place-dependent: one entry per location, whatever the number of companies.
     def near():
         return next((i for i in _items(world)
                      if i["question"] == "How did you hear about this job?"
@@ -172,11 +175,10 @@ def test_answers_and_approvals_complete_the_postings(world):
     assert _filled(world)[ids["databricks"]] > before
 
     authorized = {i["question"]: i for i in _items(world)
-                  if i["question"].startswith(
-                      "Are you authorized to work in the country for which you applied?")}
-    assert sorted(authorized) == [
-        f"Are you authorized to work in the country for which you applied? "
-        f"(job location: {place})" for place in (PARIS, SF)]
+                  if i["question"].startswith("Are you legally authorized to work in")}
+    # One entry per country, whatever the number of cities, companies and wordings.
+    assert {"Are you legally authorized to work in France?",
+            "Are you legally authorized to work in the United States?"} <= set(authorized)
 
     opt_in = [i for i in _items(world) if "WhatsApp" in i["question"]]
     assert len(opt_in) == 1 and opt_in[0]["category"] == "legal"
@@ -230,10 +232,10 @@ def test_a_check_running_while_the_owner_answers_does_not_undo_the_answer(world)
         target=world.services.coverage.refresh_posting, args=(ids["databricks"],))
     check.start()
     assert reading.wait(30)
-    item = next(i for i in _items(world) if i["question"] == "How did you hear about this job?")
+    item = next(i for i in _items(world) if i["question"].startswith("How did you hear about"))
     threading.Timer(0.5, answered.set).start()
     world.post("/api/needs-answer/answer",
-               {"question_key": item["question_key"], "value": "A friend"})
+               {"question_key": item["question_key"], "value": "Someone I know"})
     answered.set()
     check.join(30)
 
