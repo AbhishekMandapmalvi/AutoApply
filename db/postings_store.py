@@ -242,9 +242,9 @@ class PostingsStore:
 
     def new_count(self) -> int:
         with connect(self.db_path) as conn:
-            return conn.execute(
+            return int(conn.execute(
                 "SELECT COUNT(*) FROM postings WHERE state='new' AND decision='none'"
-            ).fetchone()[0]
+            ).fetchone()[0])
 
     # -- owner actions ------------------------------------------------------
 
