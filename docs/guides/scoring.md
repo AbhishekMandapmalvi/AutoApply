@@ -14,7 +14,7 @@ location match therefore scores 100.
 
 | Criterion | Weight | Counted when | Points earned |
 |---|---|---|---|
-| Title | 35 | you listed job titles | 35 if the title contains one of yours as a phrase; 20 if it shares at least half of its main words |
+| Title | 35 | you listed job titles | 35 if the title contains one of yours as a phrase; 20 if it shares at least half of its main words, and not only a general one such as "manager" or "engineer" |
 | Location | 20 | you listed locations or chose remote only, and the posting says where it is | 20 on a match |
 | Salary | 20 | you set a minimum salary and the posting's salary can be read | 20 if the low end of its range is at least your minimum |
 | Keywords | 25 | you listed include-keywords and the posting has a description | 25 x hits / n, where n is the number of keywords, at most 5 |

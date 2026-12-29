@@ -47,6 +47,14 @@ _WORD = re.compile(r"(?:(?<![^\W_])\.)?[^\W_]+[+#]*")
 _WORD_ALIASES = {"sr": "senior", "jr": "junior"}
 _MINOR_WORDS = frozenset({"a", "an", "and", "at", "for", "in", "of", "on", "the", "to"})
 
+# Say what kind of post it is, not what the work is about: "Engineering Manager" is no
+# partial match for "Program Manager", but "Program Coordinator" is.
+_GENERIC_TITLE_WORDS = frozenset(
+    "administrator advisor analyst architect assistant associate consultant coordinator "
+    "designer developer director engineer executive head intern junior lead leader manager "
+    "officer owner partner principal representative senior specialist staff supervisor vp".split()
+)
+
 _US_STATES = dict(
     pair.split(":") for pair in (
         "al:alabama,ak:alaska,az:arizona,ar:arkansas,ca:california,co:colorado,"
@@ -120,7 +128,12 @@ def _title_points(title: str, targets: list[str]) -> int:
         if _has_phrase(title_words, wanted):
             return _TITLE_WEIGHT
         major = set(wanted) - _MINOR_WORDS
-        if major and len(major & set(title_words)) * 2 >= len(major):
+        shared = major & set(title_words)
+        if major <= _GENERIC_TITLE_WORDS:
+            enough = shared == major
+        else:
+            enough = bool(shared - _GENERIC_TITLE_WORDS) and len(shared) * 2 >= len(major)
+        if major and enough:
             best = _TITLE_PARTIAL
     return best
 

@@ -334,9 +334,8 @@ def test_postings_screen_warns_before_opening(ui_page):
     posting = {"id": 1, "title": "Engineer", "company_name": "Acme", "location": "",
                "state": "seen", "score": 50, "first_seen_at": "2026-01-01T00:00:00Z",
                "apply_url": "https://example.com/j/1", "limit_until": "2030-01-02T00:00:00Z"}
-    base = "GET /api/postings?matching=true&decision=none&state="
-    api = {f"{base}seen&limit=50&offset=0": {"items": [posting], "total": 1},
-           f"{base}new&limit=50&offset=0": {"items": [], "total": 0}}
+    api = {"GET /api/postings?matching=true&decision=none&state=open&limit=50&offset=0":
+           {"items": [posting], "total": 1}}
     open_ui(ui_page, api)
     show_screen(ui_page, "postings")
     ui_page.wait_for_selector(".postings-limit:visible")

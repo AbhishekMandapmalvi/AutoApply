@@ -13,6 +13,7 @@ import pytest
 
 from core.filter import (
     _extract_salary_number,
+    _title_points,
     same_place,
     score_posting,
 )
@@ -123,12 +124,12 @@ class TestScorePostingFormula:
         assert (result.score, result.skip_reason) == (0, "below_threshold")
 
     def test_partial_title_earns_20_of_35(self):
-        result = _score(_make_config(), title="Data Engineer")
+        result = _score(_make_config(), title="Software Developer")
         assert result.score == round(100 * 40 / 55)
 
     @pytest.mark.parametrize(("threshold", "matches"), [(73, True), (74, False)])
     def test_threshold_boundary(self, threshold, matches):
-        result = _score(_make_config(min_match_score=threshold), title="Data Engineer")
+        result = _score(_make_config(min_match_score=threshold), title="Software Developer")
         assert result.matches is matches
 
     @pytest.mark.parametrize(("salary", "score"), [
@@ -172,7 +173,7 @@ class TestScorePostingWholeWords:
         ("Software Engineer", "Senior Software Engineer - Developer Experience", 35),
         ("Software Engineer", "Software Engineering Manager", 20),
         ("Senior Engineer", "Sr. Engineer", 35),
-        ("Head of Sales", "Head of Marketing", 20),
+        ("Head of Sales", "Head of Marketing", 0),
         ("Director of Sales", "Head of Marketing", 0),
         ("C++ Developer", "C++ Developer", 35),
     ])
@@ -292,3 +293,17 @@ class TestScorePostingRealFixtures:
 ])
 def test_same_place(stored, offered, same):
     assert same_place(stored, offered) is same
+
+
+@pytest.mark.parametrize(("title", "wanted", "points"), [
+    ("Senior Technical Program Manager", "Program Manager", 35),
+    ("Engineering Manager", "Program Manager", 0),
+    ("Growth Marketing Manager", "Project Manager", 0),
+    ("Program Coordinator", "Program Manager", 20),
+    ("Software Developer", "Software Engineer", 20),
+    ("Web Design Engineer", "Software Engineer", 0),
+    ("Associate Director", "Director", 35),
+    ("Lead, Staff Engineering", "Staff Lead", 20),
+])
+def test_a_shared_general_word_is_no_partial_match(title, wanted, points):
+    assert _title_points(title, [wanted]) == points
