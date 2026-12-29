@@ -37,5 +37,7 @@
   "hidden_value": "Hidden",
   "confirm_delete": "Delete this saved answer? You will be asked again.",
   "changed": "Answer changed.",
-  "deleted": "Answer deleted."
+  "deleted": "Answer deleted.",
+  "apply_first": "Fill in the rest on one application",
+  "first_added": "“{title}” at {company} is now in the Apply queue. Open it there, complete the form and submit it. In the app's browser, what you fill in is kept for {company} once it is submitted. In your own browser, save the answers on the answer sheet."
 }

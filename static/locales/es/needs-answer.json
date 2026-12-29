@@ -37,5 +37,7 @@
   "hidden_value": "Oculto",
   "confirm_delete": "¿Eliminar esta respuesta guardada? Se le volverá a preguntar.",
   "changed": "Respuesta cambiada.",
-  "deleted": "Respuesta eliminada."
+  "deleted": "Respuesta eliminada.",
+  "apply_first": "Completar el resto en una solicitud",
+  "first_added": "«{title}» de {company} está ahora en la cola de solicitudes. Ábrala allí, complete el formulario y envíelo. En el navegador de la aplicación, lo que escriba se guarda para {company} una vez enviada. En su propio navegador, guarde las respuestas en la hoja de respuestas."
 }

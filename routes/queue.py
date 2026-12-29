@@ -144,6 +144,15 @@ def refresh_queue():
     return jsonify({"added": services().queue.refresh()})
 
 
+@queue_bp.route("/api/queue/first-application", methods=["POST"])
+def first_application():
+    """Queue one job of a company whose questions are still open (#236)."""
+    company = (json_body() or {}).get("company")
+    if not isinstance(company, str) or not company.strip():
+        return api_error("invalid_value", 400)
+    return jsonify(_item(services().queue.add_first(company)))
+
+
 @queue_bp.route("/api/queue/open-next", methods=["POST"])
 def open_next():
     auto = _auto_advance()

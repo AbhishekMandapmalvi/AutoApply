@@ -99,7 +99,12 @@
     "later": "Preguntar más tarde",
     "recorded": "Registrada como enviada según tu palabra: {title} en {company}.",
     "nothing_recorded": "No se ha registrado nada. Sigue en la cola.",
-    "only_own": "Las solicitudes pendientes están configuradas para tu navegador. Usa su propio botón."
+    "only_own": "Las solicitudes pendientes están configuradas para tu navegador. Usa su propio botón.",
+    "save": "Guardar para esta empresa",
+    "saved": "Guardado. Los demás empleos de esta empresa también lo usan.",
+    "other": "¿El formulario preguntó algo más? Guárdelo para el próximo empleo de esta empresa.",
+    "other_question": "Pregunta, tal como aparece en el formulario",
+    "other_answer": "Su respuesta"
   },
   "limit": {
     "reached": "{company}: {used} de {count} solicitudes usadas en {days} días. La próxima posible: {when}.",

@@ -181,7 +181,8 @@ class FakePostings:
             updated_at=None)
         self.rows[row_id] = SimpleNamespace(
             id=row_id, company_id=7, company_name="Acme", record=record,
-            closed_at=closed_at, decision=decision, matches=True, fits=True, first_seen_at="t")
+            closed_at=closed_at, decision=decision, matches=True, fits=True, first_seen_at="t",
+            score=80)
 
     def get(self, posting_id):
         if posting_id not in self.rows:
@@ -776,3 +777,75 @@ def test_thanks_on_another_page_is_not_proof(svc):
     svc.clock.advance(LAPSE_SECONDS)
     look(svc, PageSignal.CONFIRMED, "Thank you for applying")
     assert (state(svc), reason(svc)) == (S.UNKNOWN, "no_confirmation")
+
+
+# -- what the owner filled in (#236) --------------------------------------------
+
+def learning(svc, *looks):
+    """The page shows `looks`, one per look; the last one stays. Returns what is kept."""
+    kept, looks = [], list(looks)
+    svc.learn = lambda company, typed: kept.append((company, typed))
+    preparer(svc).result = PrepareResult(
+        PrepareOutcome.INCOMPLETE,
+        typed=lambda: looks.pop(0) if len(looks) > 1 else looks[0])
+    ready(svc, auto_advance=False)
+    return kept
+
+
+def test_entries_are_kept_once_the_application_is_confirmed(svc):
+    kept = learning(svc, [("q", "dr")], [("q", "draft two")], None)
+    for _ in range(3):
+        look(svc, PageSignal.FORM_OPEN)
+    assert kept == []
+    look(svc, PageSignal.CONFIRMED, "Thank you")
+    assert state(svc) == S.APPLIED
+    assert kept == [(svc.store.get(1).company, [("q", "draft two")])]
+
+
+def test_entries_are_kept_on_the_owners_statement_after_the_page_closed(svc):
+    kept = learning(svc, [("q", "x")])
+    look(svc, PageSignal.FORM_OPEN)
+    svc.browser.fail = BrowserClosed()
+    svc.run_once()
+    assert (state(svc), kept) == (S.UNKNOWN, [])
+    svc.record_outcome(1, "applied")
+    assert len(kept) == 1
+
+
+def test_entries_of_an_application_not_sent_are_dropped(svc):
+    kept = learning(svc, [("q", "x")])
+    look(svc, PageSignal.FORM_OPEN)
+    svc.dismiss(1)
+    svc.retry(1)
+    svc.applied_in_own_browser(1)
+    assert kept == []
+
+
+def test_trouble_with_entries_never_undoes_an_application(svc, caplog):
+    def fail(company, typed):
+        raise RuntimeError("secret value")
+
+    learning(svc, [("q", "x")])
+    look(svc, PageSignal.FORM_OPEN)
+    svc.learn = fail
+    look(svc, PageSignal.CONFIRMED, "Thank you")
+    assert state(svc) == S.APPLIED
+    assert "secret" not in caplog.text
+
+
+def test_a_company_can_be_started_with_open_questions(tmp_path):
+    svc = build(tmp_path)
+    company = svc.postings.get(1).company_name
+    for posting_id, gaps in ((1, 1), (2, 3), (3, 2)):
+        svc.coverage_store.rows[posting_id] = SimpleNamespace(
+            status="gaps", gaps=("g",) * gaps, legal_pending=())
+    assert svc.refresh() == 0
+    with pytest.raises(QueueError, match="no_job_to_add"):
+        svc.add_first("Nobody")
+
+    item = svc.add_first(company)
+
+    assert (item.posting_id, item.state) == (2, S.PREPARED)
+    assert svc.add_first(company).id == item.id         # once is enough
+    assert svc.refresh() == 0
+    assert svc.store.get(item.id).state == S.PREPARED   # the refresh leaves it there

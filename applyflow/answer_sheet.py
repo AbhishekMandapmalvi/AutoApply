@@ -15,13 +15,17 @@ import subprocess
 import sys
 import webbrowser
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from answers import shared
 
 # The rules coverage applies, reused so that the sheet cannot drift from them.
 from answers.coverage import (
     LOCATION_QUALIFIER,
     _classified,
+    _depends_on_location,
     _is_acknowledgement,
     _is_resume,
     _legal_text,
@@ -38,6 +42,7 @@ from answers.models import (
     FieldType,
     MatchResult,
     MatchStatus,
+    NewAnswer,
     Question,
     QuestionSet,
     normalise_question,
@@ -159,6 +164,45 @@ class AnswerSheetService:
             "resume": resume,
         }
 
+    def question(self, item_id: int, field_name: str) -> Question | None:
+        """The question of this item's form, if its answer can be stored. NotFound."""
+        found = self._questions(self._posting(self.store.get(item_id)))
+        question = next((q for q in found.questions if q.field_name == field_name),
+                        None) if found else None
+        return question if question and _can_store(_classified(question)) else None
+
+    def remember(self, item_id: int, question: Question, value: object,
+                 value_type: str) -> dict:
+        """Store the owner's answer for this item's company and return its entry. An
+        answer of that company to the same question is changed. NotFound, ValueError."""
+        item = self.store.get(item_id)
+        posting = self._posting(item)
+        question = _classified(question)
+        if not _can_store(question):
+            raise ValueError("invalid_value")
+        if LOCATION_QUALIFIER not in question.label and _depends_on_location(question):
+            here = _suffixes(posting) if posting else ()
+            if not here:
+                raise ValueError("invalid_value")       # the answer holds for one place
+            question = replace(question, label=question.label + here[0])
+        norm, company = normalise_question(question.label), normalise_question(item.company)
+        old = next((a for a in self.answers.list_all()
+                    if a.company and normalise_question(a.company) == company
+                    and normalise_question(a.question) == norm), None)
+        if old is not None:
+            self.answers.update(old.id, value=value, value_type=value_type)
+        else:
+            # An unread form shows standing answers only, so an essay is kept as one there.
+            essay = question.field_name and question.field_type == FieldType.LONG_TEXT
+            self.answers.add(NewAnswer(
+                kind="essay" if essay else "standing", question=question.label, value=value,
+                value_type=value_type, category=question.category, company=item.company,
+                source="needs_answer"))
+        shown = [value] if not isinstance(value, list) else value
+        text = _display(question, value) if isinstance(value, bool) else ", ".join(map(str, shown))
+        return _entry(question.label, text, required=question.required,
+                      sensitive=question.category in SENSITIVE_CATEGORIES)
+
     # -- helpers --------------------------------------------------------------
 
     def _posting(self, item: QueueItem) -> Posting | None:
@@ -206,6 +250,10 @@ class AnswerSheetService:
         if _is_acknowledgement(question):
             record = self._legal_entry(company, _legal_text(question), question.required)
             entry.update(approval=record["status"], text=record["text"])
+        elif value is None and _can_store(question):
+            entry.update(field_name=question.field_name, field_type=str(question.field_type),
+                         options=[{"label": o.label, "value": o.value}
+                                  for o in question.options])
         return entry
 
     def _legal_entry(self, company: str, text: str, required: bool) -> dict:
@@ -263,6 +311,11 @@ class AnswerSheetService:
                 entries.setdefault(normalise_question(wording), _entry(
                     wording, value, required=False, sensitive=_is_sensitive(answer)))
         return list(entries.values())
+
+
+def _can_store(question: Question) -> bool:
+    return (question.field_type not in (FieldType.FILE, FieldType.UNSUPPORTED)
+            and not _is_acknowledgement(question) and not shared.differs_per_job(question))
 
 
 def _yes_no(value) -> str:

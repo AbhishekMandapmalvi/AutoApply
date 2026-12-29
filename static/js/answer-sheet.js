@@ -2,9 +2,10 @@
    Used by ready-queue.js: the per-platform setting, the answers to copy, and the
    question asked afterwards. The app cannot see that browser, so nothing is
    recorded unless the owner says so. Sensitive values are kept out of the page
-   until revealed. */
+   until revealed. An answer typed here is kept for the company's other jobs (#236). */
 import { t } from './i18n.js';
 import { apiJson } from './live.js';
+import { buildControl } from './needs-answer.js';
 
 const ASKED_KEY = 'autoapply_own_browser_asked';
 const MASK = '••••••••';
@@ -284,6 +285,7 @@ function render(id, data) {
   const list = el('ul', 'answer-sheet-list');
   list.append(...(data.entries || []).map((entry, i) => entryRow(id, entry, i)));
   panel.append(list);
+  if (!data.questions_known) panel.append(otherAnswer(id, list));
 
   if ((data.legal_texts || []).length) {
     panel.append(translated('h6', 'answer-sheet-title', 'ready-queue.sheet.legal'));
@@ -301,6 +303,75 @@ function approval(status) {
     `ready-queue.sheet.approval.${status}`);
 }
 
+/** Send one answer; the saved entry, or null after showing why it failed. */
+async function save(id, body, announced) {
+  host.showError('');
+  try {
+    const entry = await apiJson(`/api/queue/${id}/answer-sheet/answer`, { method: 'POST', body });
+    host.announce(t(announced));
+    return entry;
+  } catch (e) {
+    host.showError(e.message);
+    return null;
+  }
+}
+
+function answerForm(id, entry, index, row) {
+  const control = buildControl({ ...entry, question: entry.label }, `answer-sheet-input-${id}-${index}`);
+  const form = el('form', 'answer-sheet-form');
+  form.noValidate = true;
+  const submit = button('sheet-save', 'ready-queue.sheet.save');
+  submit.type = 'submit';
+  form.append(control.node, submit);
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const value = control.read();
+    if (value === undefined) {
+      host.showError(t('needs-answer.enter_answer'));
+      return;
+    }
+    const saved = await save(id, { field_name: entry.field_name, value }, 'ready-queue.sheet.saved');
+    if (!saved) return;
+    const next = entryRow(id, saved, index);
+    row.replaceWith(next);
+    next.querySelector('button')?.focus();
+  });
+  return form;
+}
+
+/** For a form that could not be read: a question copied from it, and its answer. */
+function otherAnswer(id, list) {
+  const field = (key, type) => {
+    const label = translated('label', '', key);
+    const input = el(type, 'form-control');
+    input.id = label.htmlFor = `answer-sheet-${key.split('.').pop()}-${id}`;
+    input.maxLength = 10000;
+    return [label, input];
+  };
+  const [questionLabel, question] = field('ready-queue.sheet.other_question', 'input');
+  const [answerLabel, answer] = field('ready-queue.sheet.other_answer', 'textarea');
+  const submit = button('sheet-save', 'ready-queue.sheet.save');
+  submit.type = 'submit';
+  const form = el('form', 'answer-sheet-form');
+  form.noValidate = true;
+  form.append(translated('p', 'answer-sheet-label', 'ready-queue.sheet.other'),
+    questionLabel, question, answerLabel, answer, submit);
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!question.value.trim() || !answer.value.trim()) {
+      host.showError(t('needs-answer.enter_answer'));
+      return;
+    }
+    const saved = await save(id, { question: question.value, value: answer.value },
+      'ready-queue.sheet.saved');
+    if (!saved) return;
+    list.append(entryRow(id, saved, list.children.length));
+    question.value = answer.value = '';
+    question.focus();
+  });
+  return form;
+}
+
 function entryRow(id, entry, index) {
   const row = el('li', 'answer-sheet-entry');
   const label = el('p', 'answer-sheet-label', entry.label);
@@ -314,6 +385,10 @@ function entryRow(id, entry, index) {
     if (entry.required) row.classList.add('answer-sheet-unanswered');
     row.append(translated('p', 'answer-sheet-missing', entry.required
       ? 'ready-queue.sheet.unanswered_required' : 'ready-queue.sheet.unanswered'));
+    if (entry.field_name) {
+      label.remove();               // the control has its own
+      row.append(answerForm(id, entry, index, row));
+    }
     return row;
   }
   const value = el('p', 'answer-sheet-value', entry.sensitive ? MASK : entry.value);

@@ -20,5 +20,7 @@
 .answer-sheet-required { font-size: .8rem; color: var(--text-dim); }
 .answer-sheet-missing { color: var(--warning); }
 .answer-sheet-unanswered { border-left: 3px solid var(--warning); padding-left: 8px; }
+.answer-sheet-form { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.answer-sheet-form > div, .answer-sheet-form > .form-control { align-self: stretch; }
 .answer-sheet-approval { color: var(--warning); }
 .answer-sheet-approval-approved { color: var(--success); }

@@ -13,10 +13,10 @@ import logging
 import queue
 import threading
 from collections import deque
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from answers.resume_file import ResumeError
 from applyflow.browser_session import BrowserBusy, BrowserClosed, BrowserError
@@ -66,7 +66,7 @@ _AUTO_DISMISSED = ("posting_closed", "posting_dismissed", "posting_unmatched",
 
 class QueueError(Exception):
     """code: queue_empty | queue_busy | item_awaiting_owner | unsupported_platform |
-    employer_hosted | signin_in_progress | company_limit"""
+    employer_hosted | signin_in_progress | company_limit | no_job_to_add"""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -82,6 +82,7 @@ class _Watch:
     item_id: int
     auto_advance: bool
     lapsed_since: float | None = None
+    typed: Callable[[], list | None] | None = None      # PrepareResult.typed
 
 
 class QueueService:
@@ -96,6 +97,7 @@ class QueueService:
         has_question_reader: Callable[[str], bool] | None = None,
         signing_in: Callable[[], bool] | None = None,
         limits: ApplicationLimits | None = None,
+        learn: Callable[[str, Sequence], int] | None = None,
     ) -> None:
         self.store: QueueStore = store
         self.postings = postings
@@ -123,6 +125,9 @@ class QueueService:
         # True while the owner signs in: no form is opened or brought forward then.
         self.signing_in = signing_in or (lambda: False)
         self.limits = limits            # employers' application limits (#207)
+        # Keeps what the owner filled in, for the company's other jobs (#236).
+        self.learn = learn
+        self._typed: dict[int, list[tuple[Any, Any]]] = {}    # item id; memory only
         # Automatic steps a sign-in held back (queue thread only).
         self._deferred: tuple[int, bool] | None = None
         self._advance_pending = False
@@ -171,22 +176,9 @@ class QueueService:
                     continue
                 if not self._board_trusted(posting):
                     continue
-                item, created = self.store.enqueue(NewQueueItem(
-                    posting_id=posting.id, company_id=posting.company_id,
-                    platform=platform, board_id=record.board_id,
-                    external_id=record.posting_id, company=posting.company_name,
-                    title=record.title, apply_url=record.apply_url,
-                ))
-                if created:
-                    added += 1
-                elif (item.state == ItemState.DISMISSED
-                      and item.reason_code in _AUTO_DISMISSED):
-                    # The posting came back after the app dismissed the item itself.
-                    try:
-                        self.store.transition(item.id, ItemState.PREPARED, unfilled=())
-                        changed = True
-                    except InvalidTransition as e:
-                        logger.info("Queue item %s stays dismissed: %s", item.id, e)
+                _, created, restored = self._enqueue(posting)
+                added += created
+                changed = changed or restored
             for item in self.store.list_items(
                     [ItemState.PREPARED, ItemState.NEEDS_SIGNIN]):
                 reason = self._dismissal_reason(item)
@@ -205,6 +197,52 @@ class QueueService:
             logger.info("Queue refreshed: %s added", added)
             self._publish(None)
         return added
+
+    def _enqueue(self, posting) -> tuple[QueueItem, bool, bool]:
+        """(item, whether it is new, whether it came back)."""
+        record = posting.record
+        item, created = self.store.enqueue(NewQueueItem(
+            posting_id=posting.id, company_id=posting.company_id,
+            platform=str(record.platform), board_id=record.board_id,
+            external_id=record.posting_id, company=posting.company_name,
+            title=record.title, apply_url=record.apply_url,
+        ))
+        if (not created and item.state == ItemState.DISMISSED
+                and item.reason_code in _AUTO_DISMISSED):
+            # The posting came back after the app dismissed the item itself.
+            try:
+                return self.store.transition(item.id, ItemState.PREPARED, unfilled=()), False, True
+            except InvalidTransition as e:
+                logger.info("Queue item %s stays dismissed: %s", item.id, e)
+        return item, created, False
+
+    def add_first(self, company: str) -> QueueItem:
+        """Queue one job of this company although questions are open: the owner answers
+        them on the form, which serves the company's other jobs. The job with the most
+        open questions, then the best score. QueueError: no_job_to_add."""
+        with self._lock:
+            waiting = []
+            for posting in self.postings.list_actionable():
+                coverage = self.coverage_store.get(posting.id)
+                if (posting.company_name == company and coverage is not None
+                        and coverage.status == "gaps"):
+                    waiting.append((-len(coverage.gaps), -posting.score, posting))
+            for _, _, posting in sorted(waiting, key=lambda w: w[:2]):
+                record = posting.record
+                platform = str(record.platform)
+                own = (self.apply_method(platform) == "own_browser"
+                       or not self.app_can_fill(platform, record.apply_url))
+                if (not (own or platform in self.preparers)
+                        or self.applications.is_applied(platform, record.posting_id)
+                        or not self._board_trusted(posting)):
+                    continue
+                item, _, _ = self._enqueue(posting)
+                if item.state == ItemState.PREPARED:
+                    break
+            else:
+                raise QueueError("no_job_to_add")
+        self._publish(item)
+        return item
 
     def _board_trusted(self, posting) -> bool:
         """The posting is from the company's current board, and that board was not
@@ -311,6 +349,7 @@ class QueueService:
         return self._move(item_id, ItemState.PREPARED, _RETRYABLE, unfilled=())
 
     def dismiss(self, item_id: int) -> QueueItem:
+        self._typed.pop(item_id, None)
         return self._move(item_id, ItemState.DISMISSED, None)
 
     def evidence_for(self, item_id: int) -> list[Evidence]:
@@ -431,6 +470,7 @@ class QueueService:
         if item.state != ItemState.PREPARING:
             return
         self._watch = None
+        self._typed.pop(item_id, None)
         try:
             proofs = self.evidence.for_queue(item_id)
             if proofs:      # confirmed while this item was being reopened
@@ -517,7 +557,7 @@ class QueueService:
                     for q in result.unfilled_required]
         item = self.store.transition(item.id, ItemState.READY, reason_code=reason,
                                      unfilled=unfilled, human_check=check)
-        self._watch = _Watch(item.id, auto_advance)
+        self._watch = _Watch(item.id, auto_advance, typed=result.typed)
         self._publish(item)
         logger.info("Queue item %s is ready: %s fields filled, %s left",
                     item.id, len(result.filled), len(unfilled))
@@ -547,6 +587,8 @@ class QueueService:
                 detection = Detection(PageSignal.FORM_GONE, url=detection.url)
             if detection.signal == PageSignal.CONFIRMED:
                 proof = self.evidence.capture(page, item.id, detection)
+            elif detection.signal != PageSignal.FORM_GONE:
+                self._read_typed(watch)
             return detection, proof
 
         try:
@@ -578,6 +620,30 @@ class QueueService:
                 if item.state in (ItemState.READY, ItemState.SUBMITTED):
                     self._end(self._submitted(item), ItemState.FAILED,
                               reason="validation_error", detail=detection.text)
+
+    def _read_typed(self, watch: _Watch) -> None:
+        """Remember what the owner has filled in so far. Never stops the watching."""
+        if watch.typed is None or self.learn is None:
+            return
+        try:
+            typed = watch.typed()
+        except Exception as e:
+            # The page may be navigating. The message could quote the page: leave it out.
+            logger.debug("The owner's entries could not be read: %s", type(e).__name__)
+            return
+        if typed is not None:
+            self._typed[watch.item_id] = typed
+
+    def _keep_typed(self, item: QueueItem) -> None:
+        """The application was sent: what the owner filled in serves the next one."""
+        typed = self._typed.pop(item.id, None)
+        if not typed or self.learn is None:
+            return
+        try:
+            self.learn(item.company, typed)
+        except Exception as e:
+            # The application is recorded; losing the answers must not undo that.
+            logger.error("Entries of queue item %s not kept: %s", item.id, type(e).__name__)
 
     def _lapsed(self, watch: _Watch) -> bool:
         now = self.clock.monotonic()
@@ -728,6 +794,7 @@ class QueueService:
                 self.postings.set_decision(item.posting_id, "applied")
             except NotFound:
                 logger.info("Posting of queue item %s no longer exists", item.id)
+        self._keep_typed(item)
         return application_id
 
     def _record_application(self, item: QueueItem, status: str) -> int | None:

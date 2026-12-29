@@ -10,6 +10,7 @@ from typing import Any
 
 from answers.coverage import CoverageService
 from answers.importer import AnswersImporter
+from answers.learning import FirstAnswers
 from answers.legal import LegalApprovals
 from answers.matching import Matcher
 from answers.resume_file import ResumeFile
@@ -179,6 +180,7 @@ def build_services() -> Services:
         has_question_reader=lambda platform: platform in coverage.question_readers,
         signing_in=sessions.signing_in,
         limits=ApplicationLimits(db_path),
+        learn=FirstAnswers(answers, coverage, bus).save,
     )
     answer_sheet = AnswerSheetService(
         store=queue_store, postings=postings, coverage_store=coverage_store,

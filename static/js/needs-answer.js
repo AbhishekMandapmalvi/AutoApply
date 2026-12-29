@@ -334,12 +334,32 @@ function createGroup(name) {
   group.list = el('ul', { class: 'needs-answer-list' });
   group.all = tr('button', 'needs-answer.save_all', { type: 'button', class: 'btn btn-sm btn-primary hidden' });
   group.all.addEventListener('click', () => saveGroup(group));
+  group.first = tr('button', 'needs-answer.apply_first', { type: 'button', class: 'btn btn-sm btn-ghost hidden' });
+  group.first.addEventListener('click', () => applyFirst(group));
+  group.note = el('p', { class: 'needs-answer-meta hidden', role: 'status' });
   group.savedTitle = tr('h4', 'needs-answer.saved_title', { class: 'hidden' });
   group.savedList = el('ul', { class: 'needs-answer-saved' });
   group.node = el('details', { class: 'needs-answer-group', 'data-company': name },
     el('summary', {}, group.title, ' ', group.count),
-    group.list, group.all, group.savedTitle, group.savedList);
+    group.list, el('div', { class: 'needs-answer-buttons' }, group.all, group.first), group.note,
+    group.savedTitle, group.savedList);
   return group;
+}
+
+/** Queue one job of the company as it is: what the owner fills in there is kept. */
+async function applyFirst(group) {
+  group.first.disabled = true;
+  try {
+    const item = await apiJson('/api/queue/first-application',
+      { method: 'POST', body: { company: group.name } });
+    setText(group.note, t('needs-answer.first_added', { title: item.title, company: item.company }));
+  } catch (e) {
+    console.warn('[needs-answer] No job queued:', e.code);
+    setText(group.note, e.message);
+  } finally {
+    group.first.disabled = false;
+  }
+  show(group.note, true);
 }
 
 /** Which section a question is in: its company's, or '' for what suits every company. */
@@ -390,6 +410,7 @@ function finishGroups({ waiting, kept }) {
     setText(group.count, t(open.length ? 'needs-answer.group_open' : 'needs-answer.group_done',
       { questions: open.length, jobs: waiting(name), saved: answers.length }));
     show(group.all, open.filter(row => row.control).length > 1);
+    show(group.first, Boolean(name) && open.length > 0);
     show(group.savedTitle, answers.length > 0);
     renderSaved(group, answers);
   }

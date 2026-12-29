@@ -153,6 +153,7 @@ its form is gone), `options` (labels). Change or delete it with `/api/answers/<i
 |---|---|---|
 | GET `/api/queue` (newest publication first; applied by when applied) | `state` (repeatable), `limit`, `offset` | `{"items", "total", "counts", "active_id"}` |
 | POST `/api/queue/refresh` | | `{"added"}` |
+| POST `/api/queue/first-application` | `company` | Item: one of its jobs with open questions, now queued; 409 `no_job_to_add` |
 | POST `/api/queue/open-next` | `{"auto_advance"?: bool}` | 202 Item |
 | POST `/api/queue/<id>/open` | `{"auto_advance"?: bool}` | 202 Item |
 | POST `/api/queue/<id>/override-limit` | `confirm: true` | Item | 400 `confirm_required`; 404, 409 `invalid_transition` |
@@ -179,11 +180,13 @@ Errors: 404 `not_found`; 409 `queue_empty`, `queue_busy`, `item_awaiting_owner`,
 | POST `/api/apply-methods/<platform>/explained` | | same |
 | GET `/api/queue/<id>/answer-sheet` | | `item_id`, `apply_url`, `questions_known`, `entries`, `legal_texts`, `resume` (`path`, `name`, or null) |
 | POST `/api/queue/<id>/answer-sheet/open` | | `{"opened": true}`; 409 `invalid_url`, `browser_not_opened`, `invalid_transition` |
+| POST `/api/queue/<id>/answer-sheet/answer` | `value`, and `field_name` (a question of the form) or `question` (free text) | the saved entry; stored for the item's company; 400 `invalid_value` |
 | POST `/api/queue/<id>/answer-sheet/applied` | | `{"id", "state"}` |
 | POST `/api/answer-sheet/resume/show` | | `{"shown": true}`; 409 `folder_not_opened`, `resume_not_set` |
 
 An entry: `label`, `value`, `answered`, `required`, `sensitive`, and for a legal acknowledgement
-`approval` and `text`. A legal text: `text`, `required`, `status`.
+`approval` and `text`. An unanswered one that can be stored also has `field_name`, `field_type` and
+`options`. A legal text: `text`, `required`, `status`.
 
 ## Sign-ins
 

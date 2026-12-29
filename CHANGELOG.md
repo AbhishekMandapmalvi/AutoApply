@@ -36,6 +36,9 @@ unverified.
 - Needs answers has a section per company with its open questions and its saved answers, which can be
   changed or deleted there. An answer to one company's own question is saved for that company. A question
   about the job's own code is left for the form. (#235)
+- What you fill in yourself on the first application at a company is saved for its other jobs: from the
+  app's browser on Greenhouse once it was submitted, or from the answer sheet. Such an application can be
+  started while questions are open. (#236)
 - Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
 - Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or

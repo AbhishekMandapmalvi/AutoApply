@@ -78,6 +78,7 @@ ENDPOINTS = [
     ("GET", "/api/apply-methods"), ("PUT", "/api/apply-methods/ashby"),
     ("POST", "/api/apply-methods/ashby/explained"), ("GET", "/api/queue/1/answer-sheet"),
     ("POST", "/api/queue/1/answer-sheet/open"), ("POST", "/api/queue/1/answer-sheet/applied"),
+    ("POST", "/api/queue/1/answer-sheet/answer"), ("POST", "/api/queue/first-application"),
     ("POST", "/api/answer-sheet/resume/show"),
 ]
 

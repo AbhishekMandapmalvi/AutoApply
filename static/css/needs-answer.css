@@ -36,7 +36,7 @@
 .needs-answer-group > summary { cursor: pointer; }
 .needs-answer-group > summary:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 .needs-answer-group[open] > summary { margin-bottom: 12px; }
-.needs-answer-group > .btn { margin-top: 12px; }
+.needs-answer-group > .needs-answer-buttons { margin-top: 12px; }
 .needs-answer-company { font-weight: 600; color: var(--text-bright); }
 .needs-answer-group h4 { margin: 16px 0 6px; }
 .needs-answer-saved { list-style: none; display: flex; flex-direction: column; }

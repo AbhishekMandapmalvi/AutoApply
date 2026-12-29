@@ -60,7 +60,8 @@
     "page_closed": "Se cerró la página de la solicitud.",
     "internal_error": "Error interno del servidor.",
     "not_implemented": "Esta función aún no está disponible.",
-    "company_limit": "Se alcanzó el límite de solicitudes de esta empresa. Continúa con una oferta concreta desde la cola de solicitudes."
+    "company_limit": "Se alcanzó el límite de solicitudes de esta empresa. Continúa con una oferta concreta desde la cola de solicitudes.",
+    "no_job_to_add": "No se puede añadir a la cola ningún empleo de esta empresa."
   },
   "reason": {
     "workday_from_m6": "La compatibilidad con Workday está prevista para una versión posterior.",
