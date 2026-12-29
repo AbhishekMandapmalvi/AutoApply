@@ -84,7 +84,13 @@ The app reads these from what each posting says and does not guess:
 - **Level:** taken from the title. "Program Manager" names no level and is under **Not stated**, so
   tick that too when you look for entry or mid-level jobs.
 - **Visa sponsorship:** most postings do not mention it. **Hide jobs that say no** keeps those that
-  say nothing; ask the employer. Rules such as "US citizens only" are not detected.
+  say nothing; ask the employer.
+- **Hide jobs open only to:** tick the groups you do not belong to. The app reads rules such as "must
+  be a U.S. citizen", "US persons" (citizens, permanent residents, refugees and asylees) and required
+  security clearances, also where being able to get one is enough. US clearances normally need US
+  citizenship. Jobs that state no rule stay, and so do those where a clearance is only a plus or listed
+  under a heading such as "What we value". Read the posting before you apply: unusual wording can
+  be missed, and an application form may ask about this although the posting does not.
 
 A job matches when its score reaches your **Minimum Match Score** (default 75). Companies on
 **Companies to Skip** and jobs with an excluded keyword never match. See [Scoring](scoring.md).

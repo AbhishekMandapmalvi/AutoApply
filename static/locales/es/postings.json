@@ -25,5 +25,8 @@
   "new_only": "Solo las nuevas",
   "empty_filtered": "Ninguna oferta cumple estos filtros. Borra o cambia un filtro para ver más.",
   "visa_refused": "Dice que no patrocina visados",
-  "visa_offered": "Dice que patrocina visados"
+  "visa_offered": "Dice que patrocina visados",
+  "only_citizen": "Solo para ciudadanos de EE. UU.",
+  "only_resident": "Solo para ciudadanos y residentes permanentes de EE. UU.",
+  "only_clearance": "Exige una autorización de seguridad o poder obtenerla"
 }

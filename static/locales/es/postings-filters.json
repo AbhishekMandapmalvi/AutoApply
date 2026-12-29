@@ -31,5 +31,9 @@
   "remove": "Quitar {name}",
   "search": "Buscar en esta lista",
   "chosen": "{first} y {more} más",
-  "no_choice": "No hay nada que elegir."
+  "no_choice": "No hay nada que elegir.",
+  "limits": "Ocultar los empleos solo para",
+  "limit_citizen": "Ciudadanos de EE. UU.",
+  "limit_resident": "Ciudadanos y residentes permanentes de EE. UU.",
+  "limit_clearance": "Personas que tienen o pueden obtener una autorización de seguridad"
 }

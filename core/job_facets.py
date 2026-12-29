@@ -1,4 +1,4 @@
-"""What a posting says about place, level and visa sponsorship (#210).
+"""What a posting says about place, level, visa sponsorship and who may apply (#210, #216).
 
 Job boards publish free text: "Remote - US", "US-CA-Menlo Park", "New York, NY / Bellevue, WA".
 Everything here is read from that text. What a posting does not say stays unstated; it is
@@ -16,6 +16,9 @@ from core.filter import _US_STATES, _fold
 
 LEVELS = ("intern", "entry", "senior", "staff", "director", "unstated")
 SPONSORSHIP = ("offered", "refused", "unstated")
+# Who a job is limited to: US citizens; US citizens and permanent residents ("US persons");
+# people who hold or can get a security clearance.
+LIMITS = ("citizen", "resident", "clearance")
 WORKPLACES = ("remote", "unstated")
 
 _COUNTRY_NAMES = {
@@ -110,6 +113,7 @@ class Facets:
     remote: bool
     level: str
     sponsorship: str
+    limits: frozenset[str] = frozenset()         # of LIMITS
 
 
 def _title(name: str) -> str:
@@ -290,10 +294,100 @@ def _sentences(text: str) -> Iterable[tuple[str, int]]:
     yield text[start:], start
 
 
+_US = r"(?:US|United States|American)"
+_DOTTED_US = re.compile(r"\bU\. ?S\.(?: ?A\.)?")
+_ABBREVIATION = re.compile(r"\b(i|e)\. ?(e|g)\.", re.I)
+# Looked for first: most postings have none of these, and it is much faster than a pattern.
+_LIMIT_WORDS = ("us citizen", "s. citizen", "states citizen", "american citizen", "green card",
+                "permanent residen", "clearance", "sf-86", "sf86", "us person", "s. person",
+                "states person")
+_MUST = re.compile(r"\bmust\b", re.I)              # a rule even below a list of wishes
+_LOWEST_LEVEL = re.compile(r"\([^)]*\bminimum\b[^)]*\)", re.I)      # "(Secret minimum, TS preferred)"
+_CITIZEN = re.compile(rf"\b{_US} citizen(?:s|ship)?\b", re.I)
+_RESIDENT = re.compile(
+    rf"\b{_US} persons?\b|\bgreen card\b(?! sponsor)|(?<!non-)\bpermanent residen(?:ts?|cy)\b", re.I)
+_LIMITS_WHO = re.compile(
+    r"\bmust\b|\brequire[sd]?\b|\brequirements?\b|\brestricted to\b|\blimited to\b|\bonly\b|"
+    r"\bopen to\b|\bestablishing\b|citizenship and\b|citizens? with an?\b|^\W*" + _US +
+    r" (?:citizen(?:ship)?|persons?)\W*$", re.I)
+_NOT_A_LIMIT = re.compile(
+    r"\bno (?:US )?citizenship\b|\bmay also\b|\bregardless\b|discriminat|equal opportunity|without regard|"
+    r"\bnot (?:be )?(?:required|necessary|needed)\b", re.I)
+# Being a US person is then one way of several, so nobody is ruled out.
+_OTHER_WAY = re.compile(r"export\s+(?:control\s+)?(?:authori[sz]ation|licen[cs]e)", re.I)
+_CLEARANCE = re.compile(
+    r"(?:security|secret|\bSCI|\bTS|government|federal|DoD|poly(?:graph)?|\bUS|active|current)\b"
+    r"[^.;\n]{0,40}\bclearances?\b|\bSF-?86\b", re.I)
+_HOLDS = re.compile(
+    r"\b(?:active|current(?:ly)?|hold|possess|have|obtain\w*|maintain\w*|eligib\w+|ability|able|must|"
+    r"required?|minimum|or above|level|proof)\b|clearance\W*$", re.I)
+_OPTIONAL = re.compile(
+    r"\ba (?:big |strong |huge )?plus\b|\bpreferred\b|\bbeneficial\b|\bnice[- ]to[- ]have\b|\bdesir(?:ed|able)\b|"
+    r"\bbonus\b|\bideally\b|\bhelpful\b|\ban advantage\b|\bdifferential\b|"
+    r"\bnot (?:be )?(?:required|necessary|needed)\b", re.I)
+_FOR_SOME = re.compile(r"^\W*for (?!this\b|the position)[^:]{1,30}:", re.I)       # "For USG: ..."
+_OPTIONAL_HEADING = re.compile(
+    r"^\W*(?:what we value\b|(?:strongly )?preferred\b|nice[- ]to[- ]have|bonus\b|desir(?:ed|able)\b|"
+    r"extra credit\b|(?:an )?ideal(?:ly)? candidate also|not a must\b|while not required)|"
+    r"\((?:nice|preferred|the \"good)[^)]*\)\W*$", re.I)
+_HEADING = re.compile(
+    r"^\W*(?:what (?:we|you)\b|who you\b|(?:\w+ ){0,2}(?:requirements?|qualifications?|skills)\b|required\b|"
+    r"must[- ]have|you have\b|salary\b|compensation\b|benefits\b|life at\b)", re.I)
+_CLAUSES = re.compile(r"(?<=[.!?;])\s+")
+
+
+def _heading(line: str) -> bool | None:
+    """True for a heading above wishes, False for any other heading, None for other lines."""
+    if len(line) >= 80 or not line.strip():
+        return None
+    if _OPTIONAL_HEADING.search(line):
+        return True
+    return False if _HEADING.search(line) or line.rstrip().endswith(":") else None
+
+
+def read_limits(title: str, description: str) -> frozenset[str]:
+    """Who may apply, where the posting says so: LIMITS. A wish ("a plus", or a line below
+    "Preferred qualifications") is not a limit, nor is a rule for some of the roles only."""
+    found: set[str] = set()
+    if re.search(r"\bclear(?:ance|ed)\b|\bTS/SCI\b", title, re.I):
+        found.add("clearance")
+    lowered = description.lower()
+    if not any(word in lowered for word in _LIMIT_WORDS):
+        return frozenset(found)
+    lines = description.split("\n")
+    optional, checked = False, 0         # below a heading above wishes; lines looked at for it
+    for number, line in enumerate(lines):
+        lowered = line.lower()
+        if not any(word in lowered for word in _LIMIT_WORDS) or _FOR_SOME.search(line):
+            continue
+        line = _ABBREVIATION.sub(r"\1\2", _DOTTED_US.sub("US", line))
+        for above in lines[checked:number + 1]:
+            if (kind := _heading(above)) is not None:
+                optional = kind
+        checked = number + 1
+        for clause in _CLAUSES.split(line):
+            if optional and not _MUST.search(clause):
+                continue
+            wish = _OPTIONAL.search(_LOWEST_LEVEL.sub("", clause))
+            if _CLEARANCE.search(clause) and _HOLDS.search(clause) and not wish:
+                found.add("clearance")
+            if _NOT_A_LIMIT.search(clause) or wish or not _LIMITS_WHO.search(clause):
+                continue
+            if _RESIDENT.search(clause):
+                if not _OTHER_WAY.search("\n".join(lines[number:number + 10])[:900]):
+                    found.add("resident")
+            elif _CITIZEN.search(clause):
+                found.add("citizen")
+    if "citizen" in found:
+        found.discard("resident")                # the stricter one counts
+    return frozenset(found)
+
+
 def read_facets(title: str, location: str, remote: bool | None, description: str) -> Facets:
     return Facets(
         places=read_places(location or ""),
         remote=bool(remote) or bool(_REMOTE.search(location or "")),
         level=read_level(title),
         sponsorship=read_sponsorship(description or ""),
+        limits=read_limits(title, description or ""),
     )

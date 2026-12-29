@@ -7,7 +7,14 @@ import time
 
 import pytest
 
-from core.job_facets import Place, read_facets, read_level, read_places, read_sponsorship
+from core.job_facets import (
+    Place,
+    read_facets,
+    read_level,
+    read_limits,
+    read_places,
+    read_sponsorship,
+)
 
 NY = Place("US", "New York", "New York")
 SF = Place("US", "California", "San Francisco")
@@ -152,4 +159,68 @@ def test_long_text_without_breaks_is_read_quickly():
     started = time.perf_counter()
     read_sponsorship("sponsor visa candidates not " * 4000)
     read_places("a - " * 2000)
+    assert time.perf_counter() - started < 5
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Must be a U.S. Citizen.", {"citizen"}),
+    ("U.S. citizenship is required for this role.", {"citizen"}),
+    ("This role requires US Citizenship", {"citizen"}),
+    ("U.S. Citizenship: Required due to federal law", {"citizen"}),
+    ("Applicants must be U.S. citizens physically located on U.S. soil.", {"citizen"}),
+    ("You must be a United States Citizen (a citizen by law, birth, or naturalization)", {"citizen"}),
+    ("This position is restricted to US citizens or lawful permanent residents", {"resident"}),
+    ("Must be a US citizen or green card holder", {"resident"}),
+    ("What We Require\nU.S. Person Required", {"resident"}),
+    ("Must be a U.S. Person (i.e. U.S. citizen, U.S. national, or refugee). This position may also"
+     " perform work that can only be performed by a U.S. citizen.", {"resident"}),
+    ("Active US Security clearance, or eligibility and willingness to obtain one", {"clearance"}),
+    ("What We Require\nA US security clearance at the Secret designation or above.", {"clearance"}),
+    ("Must be able to complete an SF-86 background investigation.", {"clearance"}),
+    ("Active UK Security Clearance (SC level minimum, DV preferred)", {"clearance"}),
+    ("U.S. Citizenship and an active Top Secret clearance", {"citizen", "clearance"}),
+    # The stricter rule counts.
+    ("Must be a U.S. person.\nMust be a U.S. citizen.", {"citizen"}),
+    # A rule stays one below a list of wishes; the next heading ends the wishes.
+    ("Nice to have:\nCobol\nYou must be a U.S. citizen", {"citizen"}),
+    ("What We Value\nCuriosity\nWhat We Require\nActive Secret clearance", {"clearance"}),
+])
+def test_who_a_job_is_limited_to(text, expected):
+    assert read_limits("Engineer", text) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "", "We build things for citizens.",
+    "All applicants are considered regardless of race, citizenship or US citizenship status.",
+    "We do not discriminate on the basis of US citizenship; this is required by law.",
+    "There is no citizenship requirement. The employee must be on US soil.",
+    "Tables must be first-class citizens.",
+    "We encourage Singapore citizens to apply; you must have a right to work there.",
+    "Active US Security clearance is beneficial, but not necessary.",
+    "TS/SCI security clearance is a plus, but not a requirement.",
+    "Willingness to obtain a U.S. security clearance preferred.",
+    "What We Value\nCuriosity\n\nActive US Security clearance, or eligibility to obtain one",
+    "Preferred Qualifications\nActive Secret clearance",
+    "For USG: An active U.S. security clearance is required\n"
+    "For all other roles: An active U.S. security clearance is a plus but not required",
+    "This position is eligible for a government clearance differential.",
+    "Must handle tax clearances and customs clearance.",
+    "Applicant must either be (A) a U.S. person,\ndefined as a U.S. citizen or national, or (B)"
+    "\neligible to obtain the required export authorization.",
+    "Able to work in South Korea with valid visa or Permanent Resident in South Korea",
+    "You must have managed H-1B transfers and green card sponsorship.",
+])
+def test_no_limit_is_read_where_none_is_stated(text):
+    assert read_limits("Engineer", text) == set()
+
+
+def test_a_title_can_name_the_clearance():
+    assert read_limits("Consultant (Top Secret Clearance)", "") == {"clearance"}
+    assert read_limits("Engineer (TS/SCI)", "") == {"clearance"}
+
+
+def test_limits_of_a_long_text_are_read_quickly():
+    started = time.perf_counter()
+    read_limits("A", "US citizen clearance security must " * 4000)
+    read_limits("A", "Must be a US citizen\n" * 3000)
     assert time.perf_counter() - started < 5

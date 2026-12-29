@@ -211,6 +211,7 @@ function createRow(id) {
   const published = el('span', 'postings-published', meta);
   const score = el('span', 'postings-score', meta);
   const visa = el('span', 'postings-visa hidden', meta);
+  const only = el('span', 'postings-visa hidden', meta);
   const limit = el('p', 'alert-warning postings-limit hidden', node);
   limit.id = `postings-limit-${id}`;
   const actions = el('div', 'postings-actions', node);
@@ -224,7 +225,7 @@ function createRow(id) {
       company: row.posting.company_name, when: formatTime(row.posting.limit_until),
     }))) event.preventDefault();
   });
-  const row = { node, title, newBadge, company, location, published, score, visa, limit, link, posting: null };
+  const row = { node, title, newBadge, company, location, published, score, visa, only, limit, link, posting: null };
   row.applied = button('btn btn-success btn-sm', null, actions, () => markApplied(row.posting));
   row.applied.dataset.role = 'applied';
   row.dismiss = button('btn btn-ghost btn-sm', null, actions, () => dismiss(row.posting));
@@ -267,6 +268,14 @@ function updateRow(row, p) {
   const visa = { refused: t('postings.visa_refused'), offered: t('postings.visa_offered') }[p.sponsorship];
   setText(row.visa, visa || '');
   row.visa.classList.toggle('hidden', !visa);
+  const limits = {
+    citizen: t('postings.only_citizen'),
+    resident: t('postings.only_resident'),
+    clearance: t('postings.only_clearance'),
+  };
+  const only = (p.limited_to || []).map(limit => limits[limit]).filter(Boolean).join('. ');
+  setText(row.only, only);
+  row.only.classList.toggle('hidden', !only);
 
   const until = p.limit_until ? formatTime(p.limit_until) : null;
   setText(row.limit, until ? t('postings.limit_reached', { when: until }) : '');

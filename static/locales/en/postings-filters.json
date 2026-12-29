@@ -31,5 +31,9 @@
   "remove": "Remove {name}",
   "search": "Search this list",
   "chosen": "{first} and {more} more",
-  "no_choice": "Nothing to choose."
+  "no_choice": "Nothing to choose.",
+  "limits": "Hide jobs open only to",
+  "limit_citizen": "US citizens",
+  "limit_resident": "US citizens and permanent residents",
+  "limit_clearance": "People who have or can get a security clearance"
 }

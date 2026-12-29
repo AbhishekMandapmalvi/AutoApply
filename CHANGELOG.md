@@ -18,6 +18,8 @@ unverified.
   remote, over matching jobs or all jobs at watched companies. They also decide which jobs get questions
   and a place in the apply queue. (#210, #212)
 - Several role names, countries, states, cities and companies in one filter. (#214)
+- Hide jobs that are open only to US citizens, to citizens and permanent residents, or to people with a
+  security clearance; postings show such rules. (#216)
 - Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
 - Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or

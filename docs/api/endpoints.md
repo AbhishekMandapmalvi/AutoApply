@@ -64,8 +64,8 @@ A company also has `limit_count` and `limit_days` (default 5 in 30). A queue ite
 | Method and path | Body or query | Response |
 |---|---|---|
 | GET `/api/postings` (newest publication first) | `state` (also `open`: new or seen), `decision`, `matching=true\|false`, `company_id`, `ids` (up to 200, comma-separated), the content filters below, `limit`, `offset` | `{"items": [Posting], "total", "new_count"}`; 400 `invalid_filter` |
-| GET `/api/postings/filters` | Same query as the list, without `limit` and `offset` | What each filter can be set to, as `{"value", "count"}` lists: `countries`, `regions` and `cities` (once a country is given), `levels`, `sponsorship`, `companies` (also `label`); `remote` is a number |
-| GET `/api/postings/saved-filter` | | `{"filter"}`: null, or `q`, `country`, `region`, `city`, `level`, `company_id` (lists), `sponsorship`, `remote` |
+| GET `/api/postings/filters` | Same query as the list, without `limit` and `offset` | What each filter can be set to, as `{"value", "count"}` lists: `countries`, `regions` and `cities` (once a country is given), `levels`, `sponsorship`, `limits`, `companies` (also `label`); `remote` is a number |
+| GET `/api/postings/saved-filter` | | `{"filter"}`: null, or `q`, `country`, `region`, `city`, `level`, `company_id`, `hide` (lists), `sponsorship`, `remote` |
 | PUT `/api/postings/saved-filter` | Those fields; a missing one does not filter | `{"filter"}`. Only matching postings that fit get questions and a place in the queue; 400 `invalid_filter` |
 | GET `/api/postings/<id>` | | Posting plus `description_text`; 404 |
 | POST `/api/postings/seen` | `ids` (up to 200 integers) | `{"updated"}`; 400 `invalid_ids` |
@@ -78,8 +78,11 @@ title. `country`: ISO code or `unstated`. `region`: `US/New York`. `city`: `US/N
 `DE//Berlin` without a region. A region or city brings its country and narrows only that country or
 region; all three must fit one same place. `level` (comma-separated:
 `intern`, `entry`, `senior`, `staff`, `director`, `unstated`), `sponsorship` (`offered`, `refused`,
-`unstated`, `not_refused`), `remote=true`. They are read from the posting's text. In the list, a
-posting that says something about visas also has `sponsorship`.
+`unstated`, `not_refused`), `remote=true`, `hide` (comma-separated: `citizen`, `resident`,
+`clearance`; leaves out jobs open only to US citizens, to citizens and permanent residents, or to
+people with a clearance). They are read from the posting's text. In the list, a posting that says
+something about visas also has `sponsorship`, and one that says who may apply has `limited_to`
+(a list of the `hide` values).
 
 ## Reports
 
