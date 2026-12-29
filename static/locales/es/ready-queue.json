@@ -1,1 +1,58 @@
-{}
+{
+  "open_next": "Abrir la siguiente",
+  "check_new": "Buscar nuevas",
+  "auto_advance": "Abrir la siguiente después de un envío",
+  "empty": "Todavía no hay nada en la cola.",
+  "more": "Mostrando {shown} de {total}.",
+  "posting_link": "Ver oferta",
+  "hint_ready": "El formulario está abierto en la ventana del navegador. Revísalo y pulsa Enviar allí.",
+  "hint_submitted": "Esperando la confirmación del sitio.",
+  "human_check": "Verificación humana en la página: {name}",
+  "unfilled": "Falta por rellenar:",
+  "section": {
+    "current": "Solicitud actual",
+    "prepared": "Listas para abrir",
+    "attention": "Requieren tu atención",
+    "applied": "Enviadas recientemente"
+  },
+  "state": {
+    "prepared": "Lista",
+    "preparing": "Preparando…",
+    "ready": "Esperándote",
+    "submitted": "Enviada",
+    "applied": "Postulación confirmada",
+    "failed": "Fallida",
+    "unknown": "Resultado desconocido"
+  },
+  "action": {
+    "open": "Abrir",
+    "submitted": "Ya la envié",
+    "release": "Devolver a la cola",
+    "applied": "Marcar como enviada",
+    "not_applied": "Marcar como fallida",
+    "unsure": "No estoy seguro",
+    "retry": "Reintentar",
+    "dismiss": "Descartar",
+    "evidence": "Comprobante"
+  },
+  "confirm": {
+    "applied": "¿Registrar esta solicitud como recibida? No se puede deshacer.",
+    "retry": "Puede que esta solicitud ya se haya enviado. Reintentar podría enviarla dos veces. ¿Reintentar de todos modos?",
+    "dismiss": "¿Quitar esta solicitud de la cola?"
+  },
+  "announce": {
+    "ready": "Formulario listo: {title} en {company}.",
+    "applied": "Postulación confirmada: {title} en {company}.",
+    "failed": "Fallida: {title} en {company}.",
+    "unknown": "Resultado desconocido: {title} en {company}.",
+    "added": "Solicitudes nuevas añadidas: {count}."
+  },
+  "evidence": {
+    "none": "No hay ningún comprobante registrado.",
+    "confirmation": "Confirmación del sitio",
+    "owner_statement": "Registrado por ti",
+    "page_link": "Página de confirmación",
+    "show_screenshot": "Mostrar captura",
+    "screenshot_alt": "Captura de la confirmación"
+  }
+}
