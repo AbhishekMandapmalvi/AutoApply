@@ -21,6 +21,7 @@ from answers.models import (
     Question,
     QuestionSet,
 )
+from answers.shared import standard_questions
 from app_services import build_services
 from applyflow import answer_sheet
 from applyflow.models import ItemState
@@ -361,6 +362,28 @@ def test_sheet_without_questions_lists_stored_answers_under_the_same_rules(world
     assert entries["Salary expectation"]["sensitive"]
     assert entries[unnamed]["value"] is None
     assert entries[unnamed + QUALIFIER]["value"] == "Yes, here"
+
+
+def test_sheet_lists_what_follows_from_the_owner_s_facts(world):
+    general = "Have you worked before at a company you are applying to with this app?"
+    answer(world, general, "No", key="shared.worked_before", value_type="choice")
+    answer(world, "Companies", ["Acme"], key="core.companies", value_type="multi_choice")
+    answer(world, "Ticks", ["None of these"], key="core.exceptions", value_type="multi_choice")
+    entries = by_label(sheet(world, "ashby"))
+    assert "Ticks" not in entries
+    wording = {q.key: q.question for q in standard_questions()}
+    assert entries[wording["shared.worked_before"]]["value"] == "Yes"
+    assert entries[wording["shared.relatives"]]["value"] == "No"
+
+
+@pytest.mark.parametrize(("listed", "expected"), [("figma", "101"), ("Globex", "102"),
+                                                    ("Figma Labs", None)])
+def test_the_company_list_goes_before_a_general_no_in_the_same_words(world, listed, expected):
+    label = "Have you ever worked at Figma?"
+    answer(world, label, "No", key="shared.worked_before", value_type="choice")
+    answer(world, "Companies", [listed], key="core.companies", value_type="multi_choice")
+    asked = Question("f", label, FieldType.SINGLE_SELECT, True, Category.GENERAL, _YES_NO)
+    assert world.svc.coverage.resolve(asked, "figma").value == expected
 
 
 def test_values_are_neither_logged_nor_published(world, caplog):

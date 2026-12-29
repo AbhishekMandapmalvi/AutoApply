@@ -102,7 +102,7 @@ Responses carry `Cache-Control: no-store`.
 | Method and path | Body or query | Response |
 |---|---|---|
 | GET `/api/answers` | `kind`, `category` | `[Answer]` |
-| GET `/api/answers/standard` | | `{"home", "questions": [{"key", "question", "category", "value_type", "options", "country"}]}`: questions with one answer for every form |
+| GET `/api/answers/standard` | | `home`, `countries` (code to English name), `core` and `questions` (lists of `key`, `question`, `category`, `value_type`, `options`, `country`), `derived`, `per_company`. `core`: the facts asked first. `questions`: one answer for every form; each has `derived`, the answer that follows from the facts, or null. Top-level `derived`: the same for `standing.*` keys. `per_company`: keys whose answer depends on the company |
 | POST `/api/answers` | `kind`, `question`, `value`, `value_type`, `category`, `key?`, `company?` | 201 Answer; 400 `invalid_value`, `invalid_value_type`, `invalid_category`; 409 `duplicate_answer` |
 | PATCH `/api/answers/<id>` | any of `question`, `value`, `value_type`, `category`, `company` (null or `""`: every company) | Answer; 404 |
 | DELETE `/api/answers/<id>` | | `{"success": true}` |

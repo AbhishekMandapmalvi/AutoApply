@@ -56,7 +56,11 @@ const rows = new Map();      // row id -> <li>
 const signatures = new WeakMap(); // <li> -> what it was built from
 const revealed = new Set();  // answer ids whose value is shown
 let answers = [];
-let standard = { home: null, questions: [] };  // GET /api/answers/standard
+// GET /api/answers/standard: the few facts asked first, and the questions that have one
+// answer everywhere, with the answer that follows from the facts.
+const NOTHING = { home: null, questions: [], core: [], countries: {}, derived: {}, per_company: [] };
+let standard = NOTHING;
+const changing = new Set();  // keys whose worked-out answer the owner is replacing
 let editing = null;          // state of the open form, or null
 const pending = new Map();   // key -> what is entered in its row but not saved
 const stores = new Map();    // key -> saves its row
@@ -71,6 +75,7 @@ const countryName = code =>
 function keyLabel(key) {
   // The general answers about the right to work count for the owner's own country.
   const country = HOME_KEYS.includes(key) ? standard.home : (key.match(/\.([A-Z]{2})$/) || [])[1];
+  if (key.startsWith('core.')) return tr(`core.${key.slice(5)}`);
   const name = key.replace(/^standing\.(?=work_auth|requires_sp)|^shared\.|\.[A-Z]{2}$/g, '');
   if (country) return tr(`standard.${name}`, { country: countryName(country) });
   return tr(key.startsWith('shared.') ? `standard.${name}` : `keys.${key.replace('.', '_')}`);
@@ -78,7 +83,7 @@ function keyLabel(key) {
 
 /** Canonical keys and standard questions, which also give canonical keys their options. */
 function definitions() {
-  const extra = new Map(standard.questions.map(q => [q.key, {
+  const extra = new Map([...standard.core, ...standard.questions].map(q => [q.key, {
     key: q.key, kind: 'standing', type: q.value_type, category: q.category,
     question: q.question, options: q.options,
   }]));
@@ -87,7 +92,17 @@ function definitions() {
     extra.delete(def.key);
     return options?.length ? { ...def, options } : def;
   });
+  const citizenship = extra.get('core.citizenship');
+  if (citizenship) citizenship.options = 'countries';
   return [...defs, ...extra.values()];
+}
+
+const coreKeys = () => standard.core.map(q => q.key);
+
+/** What follows from the facts for a key: a value, 'per_company', or null. */
+function workedOut(key) {
+  if (standard.per_company.includes(key)) return 'per_company';
+  return standard.questions.find(q => q.key === key)?.derived ?? standard.derived[key] ?? null;
 }
 
 /** Whether an unanswered row would only repeat another one. */
@@ -139,9 +154,66 @@ function formatValue(value) {
   return String(value ?? '');
 }
 
+/** A group that behaves like one field: `value` is one chosen entry per line. */
+function group(id, value, build) {
+  const node = el('div', { id, class: 'stored-info-group', role: 'group' });
+  const api = build(node);
+  Object.defineProperty(node, 'value', {
+    get: () => api.get().join('\n'),
+    set: text => api.set(String(text).split('\n').filter(Boolean)),
+  });
+  node.focus = () => node.querySelector('input, select')?.focus();
+  node.value = Array.isArray(value) ? value.join('\n') : '';
+  return node;
+}
+
+/** Tick all that apply. The last option, "none of these", excludes the others. */
+const checkGroup = (id, value, options) => group(id, value, node => {
+  const none = options[options.length - 1];
+  const boxes = options.map(o => el('input', { type: 'checkbox', value: o }));
+  boxes.forEach((box, i) => {
+    node.append(el('label', { class: 'stored-info-check' }, box,
+      el('span', { i18n: `options.${slug(options[i])}` })));
+    box.addEventListener('change', () => {
+      if (box.checked) boxes.forEach(b => { if ((b.value === none) !== (box.value === none)) b.checked = false; });
+    });
+  });
+  return {
+    get: () => boxes.filter(b => b.checked).map(b => b.value),
+    set: values => boxes.forEach(b => { b.checked = values.includes(b.value); }),
+  };
+});
+
+/** One or more countries, by their English name. */
+const countryGroup = (id, value) => group(id, value, node => {
+  const names = Object.entries(standard.countries)
+    .map(([code, name]) => ({ name, label: countryName(code) || name }))
+    .sort((a, b) => a.label.localeCompare(b.label, getLocale()));
+  const add = chosen => {
+    const select = el('select', { class: 'form-input', 'aria-label': tr('core.citizenship') },
+      el('option', { value: '', i18n: 'choose' }),
+      ...names.map(n => el('option', { value: n.name, text: n.label })));
+    select.value = chosen;
+    node.insertBefore(select, more);
+    return select;
+  };
+  const more = button('add_country', 'btn-ghost', () => add('').focus());
+  node.append(more);
+  const selects = () => [...node.querySelectorAll('select')];
+  return {
+    get: () => [...new Set(selects().map(s => s.value).filter(Boolean))],
+    set: values => {
+      selects().forEach(s => s.remove());
+      (values.length ? values : ['']).forEach(add);
+    },
+  };
+});
+
 /** The control for one value type, filled with `value`. */
 function valueControl(type, kind, value, options = [], id = 'stored-info-value') {
   const props = { id, class: 'form-input' };
+  if (options === 'countries') return countryGroup(id, value);
+  if (options.length && type === 'multi_choice') return checkGroup(id, value, options);
   if (options.length) {
     const own = value && !options.includes(value) ? [value] : [];   // typed before there was a list
     const select = el('select', props,
@@ -238,7 +310,7 @@ function renderValueSlot(value) {
   }
   const options = editing.def?.options || [];
   editing.control = valueControl(editing.type, editing.kind, value, options);
-  const hint = editing.type === 'multi_choice' ? 'one_per_line'
+  const hint = editing.type === 'multi_choice' && !options.length ? 'one_per_line'
     : editing.type === 'choice' && !options.length ? 'choice_hint' : null;
   editing.slot.replaceChildren(field('stored-info-value', 'value', editing.control, hint));
 }
@@ -359,6 +431,47 @@ async function save(controls) {
 
 /* ── List ────────────────────────────────────────────────────── */
 
+function shownValue(key, value) {
+  const options = KEY_DEFS.get(key)?.options;
+  const known = Array.isArray(options) ? options : [];
+  const one = v => (known.includes(v) ? optionLabel(v) : formatValue(v));
+  if (!Array.isArray(value)) return one(value);
+  return value.map(one).join(known.length ? '\n' : ', ');
+}
+
+/** An answer that follows from the facts: shown, and replaced by the owner's own on request. */
+function derivedRow(def) {
+  const name = keyLabel(def.key);
+  const value = workedOut(def.key);
+  const id = `d${def.key}`;
+  const masked = def.category === 'eligibility' && !revealed.has(id);
+  const actions = el('div', { class: 'stored-info-actions' });
+  if (def.category === 'eligibility') {
+    actions.append(button(masked ? 'reveal' : 'hide', 'btn-ghost', () => {
+      if (!revealed.delete(id)) revealed.add(id);
+      render();
+    }, { 'data-action': 'reveal', 'aria-pressed': String(!masked),
+      'aria-label': tr(masked ? 'reveal_named' : 'hide_named', { name }) }));
+  }
+  actions.append(button('change', 'btn-ghost', () => {
+    changing.add(def.key);
+    render();
+    document.getElementById(`stored-info-c-${slug(def.key)}`)?.focus();
+  }, { 'data-action': 'change', 'aria-label': tr('change_named', { name }) }));
+  const shown = value === 'per_company' ? tr('per_company') : shownValue(def.key, value);
+  return [
+    el('div', { class: 'stored-info-text' },
+      el('span', { class: 'stored-info-name', text: name }),
+      masked
+        ? el('span', { class: 'stored-info-value' },
+          el('span', { class: 'stored-info-mask', 'aria-hidden': 'true', text: MASK }),
+          el('span', { class: 'sr-only', i18n: 'hidden_value' }))
+        : el('span', { class: 'stored-info-value', text: shown }),
+      el('span', { class: 'stored-info-meta', i18n: 'worked_out' })),
+    actions,
+  ];
+}
+
 function answerRow(answer) {
   const name = KEY_DEFS.has(answer.key) ? keyLabel(answer.key) : answer.question;
   const masked = answer.sensitive && !revealed.has(answer.id);
@@ -368,8 +481,7 @@ function answerRow(answer) {
       el('span', { class: 'stored-info-mask', 'aria-hidden': 'true', text: MASK }),
       el('span', { class: 'sr-only', i18n: 'hidden_value' }));
   } else {
-    const listed = KEY_DEFS.get(answer.key)?.options?.includes(answer.value);
-    value.textContent = listed ? optionLabel(answer.value) : formatValue(answer.value);
+    value.textContent = shownValue(answer.key, answer.value);
   }
 
   const meta = [tr(`kinds.${answer.kind}`)];
@@ -429,6 +541,7 @@ function chooseRow(def) {
         kind: def.kind, key: def.key, question: def.question, value_type: def.type,
         category: def.category, value: readValue(def.type, control) } });
       pending.delete(def.key);
+      changing.delete(def.key);
       return saved;
     } catch (e) {
       error.textContent = e.message;
@@ -447,9 +560,15 @@ function chooseRow(def) {
     rows.get(`a${saved.id}`)?.querySelector('button').focus();
   };
   const name = keyLabel(def.key);
+  const grouped = control.getAttribute('role') === 'group';
+  if (grouped) control.setAttribute('aria-label', name);
+  const hint = def.key === 'core.companies'
+    ? el('span', { class: 'form-hint', id: `${id}-hint`, i18n: 'core.companies_hint' }) : null;
+  if (hint) control.setAttribute('aria-describedby', hint.id);
   return [
     el('div', { class: 'stored-info-text' },
-      el('label', { class: 'stored-info-name', for: id, text: name }), error),
+      el(grouped ? 'span' : 'label', { class: 'stored-info-name', for: grouped ? null : id, text: name }),
+      hint, error),
     el('div', { class: 'stored-info-actions stored-info-choose' }, control,
       button('save', 'btn-ghost', storeOne,
         { 'data-action': 'save', 'aria-label': tr('save_named', { name }) })),
@@ -479,6 +598,7 @@ async function saveAll() {
 }
 
 function unsetRow(def) {
+  if (workedOut(def.key) !== null && !changing.has(def.key)) return derivedRow(def);
   if (def.kind === 'standing') return chooseRow(def);
   const name = keyLabel(def.key);
   return [
@@ -491,21 +611,31 @@ function unsetRow(def) {
   ];
 }
 
-/** The rows of one category: canonical keys in order, then everything else. */
-function entries(category) {
+/** The rows of one list: canonical keys in order, then everything else. The first list has the
+    facts; what no fact answers and only some forms ask is in the folded list of its category. */
+function entries(list) {
+  const [category, folded] = list.split(':');
+  const core = coreKeys();
+  const inList = def => (category === 'core' ? core.includes(def.key)
+    : def.category === category && !core.includes(def.key));
+  const optional = def => def.kind === 'standing' && category !== 'core'
+    && standard.core.length > 0 && workedOut(def.key) === null;
   const out = [];
   const used = new Set();
   const addAnswer = a => {
     used.add(a.id);
     out.push({ id: `a${a.id}`, data: a, build: () => answerRow(a) });
   };
-  for (const def of [...KEY_DEFS.values()].filter(d => d.category === category)) {
+  for (const def of [...KEY_DEFS.values()].filter(inList)
+    .sort((a, b) => (category === 'core' ? core.indexOf(a.key) - core.indexOf(b.key) : 0))) {
     const stored = answers.filter(a => a.key === def.key);
-    stored.forEach(addAnswer);
-    if (!stored.some(a => !a.company) && !redundant(def)) {
-      out.push({ id: `k${def.key}`, data: def, build: () => unsetRow(def) });
+    if (!folded) stored.forEach(addAnswer);
+    if (!stored.some(a => !a.company) && !redundant(def) && optional(def) === !!folded) {
+      const data = [def, workedOut(def.key), changing.has(def.key)];
+      out.push({ id: `k${def.key}`, data, build: () => unsetRow(def) });
     }
   }
+  if (folded || category === 'core') return out;
   // A keyed answer is listed with its key above, whatever its category says.
   answers
     .filter(a => a.category === category && !used.has(a.id) && !KEY_DEFS.has(a.key))
@@ -522,16 +652,21 @@ function render() {
   const focusId = focusRow && focusRow.dataset.row;
 
   const seen = new Set();
-  for (const category of CATEGORIES) {
-    const list = ui.lists[category];
-    entries(category).forEach((entry, index) => {
+  for (const [name, list] of Object.entries(ui.lists)) {
+    const found = entries(name);
+    if (name.endsWith(':folded')) {
+      ui.folds[name].classList.toggle('hidden', !found.length);
+      ui.folds[name].querySelector('summary').textContent = tr('optional', { count: found.length });
+    }
+    if (name === 'core') ui.coreSection.classList.toggle('hidden', !found.length);
+    found.forEach((entry, index) => {
       let row = rows.get(entry.id);
       if (!row) {
         row = el('li', { class: 'stored-info-row', 'data-row': entry.id });
         rows.set(entry.id, row);
       }
       const signature = JSON.stringify(
-        [getLocale(), standard.home, entry.data, revealed.has(entry.data.id)]);
+        [getLocale(), standard.home, entry.data, revealed.has(entry.data.id ?? `d${entry.id.slice(1)}`)]);
       if (signatures.get(row) !== signature) {
         row.replaceChildren(...entry.build());
         // Kept off the element: the signature holds the value.
@@ -567,7 +702,7 @@ async function refresh() {
       [apiJson('/api/answers'), apiJson('/api/answers/standard').catch(() => null)]);
     answers = Array.isArray(list) ? list : [];
     // Without the standard questions the stored answers must still show.
-    if (known) standard = { home: known.home || null, questions: known.questions || [] };
+    if (known) standard = { ...NOTHING, ...known };
     KEY_DEFS = new Map(definitions().map(def => [def.key, def]));
   } catch (e) {
     ui.loadFailed = true;
@@ -649,14 +784,25 @@ export function init() {
   ui.saveAll = el('div', { class: 'stored-info-save-all hidden' }, ui.saveAllText,
     button('save_all', 'btn-primary', saveAll, { id: 'stored-info-save-all' }));
   ui.report = el('div', { class: 'stored-info-report' });
-  ui.lists = {};
+  ui.lists = { core: el('ul', { class: 'stored-info-list' }) };
+  ui.folds = {};
+  ui.coreSection = el('section', {
+    class: 'card stored-info-section hidden', 'data-category': 'core',
+    'aria-labelledby': 'stored-info-h-core',
+  }, el('h3', { id: 'stored-info-h-core', i18n: 'core.title' }),
+  el('p', { class: 'form-hint', i18n: 'core.intro' }), ui.lists.core);
 
   const sections = CATEGORIES.map(category => {
     const headingId = `stored-info-h-${category}`;
     ui.lists[category] = el('ul', { class: 'stored-info-list' });
+    const folded = `${category}:folded`;
+    ui.lists[folded] = el('ul', { class: 'stored-info-list' });
+    ui.folds[folded] = el('details', { class: 'stored-info-optional hidden' },
+      el('summary'), ui.lists[folded]);
     return el('section', {
       class: 'card stored-info-section', 'data-category': category, 'aria-labelledby': headingId,
-    }, el('h3', { id: headingId, i18n: `categories.${category}` }), ui.lists[category]);
+    }, el('h3', { id: headingId, i18n: `categories.${category}` }), ui.lists[category],
+    ui.folds[folded]);
   });
 
   root.append(
@@ -666,7 +812,7 @@ export function init() {
       button('import', 'btn-ghost', importExisting, { id: 'stored-info-import' }),
       button('export', 'btn-ghost', exportAll, { id: 'stored-info-export' }),
       button('delete_all', 'btn-danger', deleteAll, { id: 'stored-info-delete-all' })),
-    ui.error, ui.report, ui.formHost, ...sections, ui.saveAll);
+    ui.error, ui.report, ui.formHost, ui.coreSection, ...sections, ui.saveAll);
 
   subscribe('stored-info', ['answers_changed'], refresh);
 }
@@ -675,6 +821,7 @@ export function load() {
   if (!ui.lists) return;
   // Showing the screen again masks everything again.
   revealed.clear();
+  changing.clear();
   if (editing && editing.answer && editing.answer.sensitive) closeForm();
   ui.report.replaceChildren();
   showError('');

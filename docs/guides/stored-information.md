@@ -4,6 +4,26 @@
 on your computer. Eligibility, legal and demographic answers, and salary expectation, are hidden
 until you choose **Reveal**.
 
+## Start with "About you"
+
+Answer the short list at the top first. Most answers that forms ask for are worked out from it:
+
+| You state | Worked out |
+|---|---|
+| Citizenship | permission to work and sponsorship in those countries; citizenship or residence in a sanctioned country |
+| Status in the United States | U.S. permission to work, sponsorship, U.S. person status, kind of visa |
+| Every company you have worked for | whether you worked at the company you apply to; your current or most recent company |
+| How soon you can start | start date and notice period |
+| The two lists to tick | age, office work, relocation, salary range, relatives, other jobs, restrictions, government work, leading engineers |
+
+- Worked-out answers are marked as such. Press **Change** on one to store your own; yours is always used
+  first. Delete yours to go back to the worked-out one.
+- Check them once. In the lists, what you leave unticked counts as "No", except for being at least 18.
+- What does not follow for certain is asked. Examples: sponsorship with an "Other work permit", and a
+  company whose name is only similar to one on your list.
+- Questions that only some forms ask and that do not follow from your facts are under
+  **More questions some forms ask**. You can leave them until **Needs answers** asks.
+
 ## Your profile fills itself in
 
 The app copies your profile and the application answers from Settings into the store when it
@@ -53,7 +73,8 @@ each form, if exactly one choice there means the same:
 
 - permission to work, and need for visa sponsorship: once per country, for the country you live in and
   those in your postings filter
-- whether you worked at the company before: only a "No" is reused, and never for your current company
+- whether you worked at the company before: checked against your list of companies. Without the list, only
+  a "No" is reused, and never for your current company
 - how you heard about the job, highest education, current company
 - current job title, most recent school, earliest start date, expected salary, total experience
 - working from the job's office, and accepting the listed salary range: only a "Yes" is reused

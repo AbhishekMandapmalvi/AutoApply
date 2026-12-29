@@ -286,14 +286,16 @@ def test_locale_files_cover_every_canonical_key():
     for locale in ("en", "es"):
         path = ROOT / "static" / "locales" / locale / "stored-info.json"
         texts = json.loads(path.read_text(encoding="utf-8"))
+        core = shared.core_questions(True)
         standard = shared.standard_questions(["US"])
+        assert {q.key[5:] for q in core if q.key.startswith("core.")} <= set(texts["core"])
         own = {s.key.split(".")[1] for s in standard if s.key.startswith("shared.")}
         listed = {s.key for s in standard if not s.key.startswith("shared.")}
         assert set(texts["keys"]) == {
             key.replace(".", "_") for key in CANONICAL_KEYS.keys() | listed}
         assert set(texts["standard"]) == own
         slugs = {re.sub("[^a-z0-9]+", "_", o.lower()).strip("_")
-                 for s in standard for o in s.options}
+                 for s in (*standard, *core) for o in s.options}
         assert set(texts["options"]) == slugs
 
 
@@ -385,3 +387,61 @@ def test_save_all_stores_every_entered_row_and_keeps_a_failed_one(ui_page):
     failed = row(ui_page, "kshared.over_18")
     failed.locator(".stored-info-error", has_text="Not now.").wait_for()
     assert failed.locator("select").input_value() == "Yes"
+
+
+def facts(follows=None, per_company=()):
+    """The reply of the real endpoint's parts, as routes/answers.py builds it."""
+    core = shared.core_questions(True)
+    keys = {q.key for q in core}
+    return {"GET /api/answers/standard": {
+        "home": "US", "countries": {"IN": "India", "CA": "Canada", "US": "United States"},
+        "core": [asdict(q) for q in core], "derived": {}, "per_company": list(per_company),
+        "questions": [{**asdict(q), "derived": (follows or {}).get(q.key)}
+                      for q in shared.standard_questions(["US"]) if q.key not in keys]}}
+
+
+def test_only_the_facts_are_open_at_first(ui_page):
+    open_screen(ui_page, [], facts())
+    core = ui_page.locator('[data-category="core"] .stored-info-row')
+    assert core.count() == 9
+    general = ui_page.locator('[data-category="general"]')
+    assert not row(ui_page, "kshared.relatives").is_visible()
+    general.locator("summary").click()
+    row(ui_page, "kshared.relatives").wait_for()
+
+
+def test_facts_are_entered_with_lists_and_ticks(ui_page):
+    calls, _ = open_screen(ui_page, [], {**facts(), "POST /api/answers": (201, {"id": 5})})
+    citizenship = row(ui_page, "kcore.citizenship")
+    citizenship.locator("select").select_option("India")
+    citizenship.get_by_role("button", name="Add a country").click()
+    citizenship.locator("select").nth(1).select_option("Canada")
+    row(ui_page, "kcore.companies").locator("textarea").fill("Example\nAcme")
+    ticks = row(ui_page, "kcore.exceptions")
+    ticks.get_by_label("None of these").check()
+    ticks.get_by_label("I need relocation help from the employer").check()
+    assert not ticks.get_by_label("None of these").is_checked()
+    ui_page.locator("#stored-info-save-all").click()
+    wait_for_call(ui_page, calls, "POST", 3)
+    assert {b["key"]: b["value"] for _, b in sent(calls, "POST")} == {
+        "core.citizenship": ["India", "Canada"], "core.companies": ["Example", "Acme"],
+        "core.exceptions": ["I need relocation help from the employer"]}
+
+
+def test_a_worked_out_answer_is_shown_and_can_be_changed(ui_page):
+    calls, _ = open_screen(ui_page, [], {
+        **facts({"shared.relatives": "No", "shared.us_person": "No", "shared.years_leading": 0},
+                ["shared.worked_before"]), "POST /api/answers": (201, {"id": 5})})
+    relatives = row(ui_page, "kshared.relatives")
+    assert "Worked out" in relatives.inner_text() and "No" in relatives.inner_text()
+    assert "0" in row(ui_page, "kshared.years_leading").inner_text()
+    assert "list of companies" in row(ui_page, "kshared.worked_before").inner_text()
+    person = row(ui_page, "kshared.us_person")
+    assert "••••••" in person.inner_text()
+    person.locator('[data-action="reveal"]').click()
+    assert person.locator(".stored-info-value").inner_text() == "No"
+    relatives.locator('[data-action="change"]').click()
+    relatives.locator("select").select_option("Yes")
+    relatives.locator('[data-action="save"]').click()
+    wait_for_call(ui_page, calls, "POST")
+    assert sent(calls, "POST")[0][1]["value"] == "Yes"

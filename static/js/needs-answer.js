@@ -310,11 +310,26 @@ function render(data) {
 async function refresh() {
   try {
     render(await apiJson(`/api/needs-answer?limit=${LIMIT}`));
+    showFacts();
     show(els.loadError, false);
   } catch (e) {
     console.warn('[needs-answer] Could not load:', e.code || e);
     setText(els.loadError, e.message);
     show(els.loadError, true);
+  }
+}
+
+/** Points to the few facts on Stored info while some of them are missing. */
+async function showFacts() {
+  try {
+    const [known, answers] = await Promise.all(
+      [apiJson('/api/answers/standard'), apiJson('/api/answers')]);
+    const have = new Set((Array.isArray(answers) ? answers : []).map(a => a.key));
+    const open = (known?.core || []).filter(q => !have.has(q.key)).length;
+    els.facts.classList.toggle('hidden', !open);
+    setText(els.facts, open ? t('needs-answer.facts_first', { count: open }) : '');
+  } catch {
+    els.facts.classList.add('hidden');       // only a hint
   }
 }
 
@@ -324,6 +339,7 @@ export function init() {
   els = {
     heading: tr('h3', 'needs-answer.title', { id: 'needs-answer-title', tabindex: '-1' }),
     coverage: el('p', { class: 'needs-answer-meta' }),
+    facts: el('p', { class: 'needs-answer-notice hidden' }),
     notice: el('p', { class: 'needs-answer-notice' }),
     loadError: el('p', { class: 'needs-answer-error hidden' }),
     empty: tr('p', 'needs-answer.empty', { class: 'needs-answer-meta hidden' }),
@@ -332,7 +348,7 @@ export function init() {
   };
   root.replaceChildren(el('section', { class: 'needs-answer', 'aria-labelledby': 'needs-answer-title' },
     els.heading, tr('p', 'needs-answer.intro', { class: 'needs-answer-meta' }), els.coverage,
-    els.notice, els.loadError, els.empty, els.list, els.more));
+    els.facts, els.notice, els.loadError, els.empty, els.list, els.more));
   subscribe('needs-answer', ['coverage_updated', 'answers_changed', 'postings_updated'], refresh);
 }
 
