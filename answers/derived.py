@@ -27,6 +27,8 @@ COMPANIES = "core.companies"
 AVAILABLE = "core.available"
 AGREED = "core.agreed"
 EXCEPTIONS = "core.exceptions"
+# Permission and sponsorship together, for forms that ask both in one question.
+UNRESTRICTED, SPONSOR_LATER, SPONSOR_NOW = "unrestricted", "sponsor later", "sponsor now"
 WORKED_BEFORE = "shared.worked_before"
 NONE_OF_THESE = "None of these"
 
@@ -91,6 +93,14 @@ def worked_at(companies: Iterable[str], company: str) -> bool | None:
     return False
 
 
+def _combined_right(status: str) -> str | None:
+    if status in _PERMANENT:
+        return UNRESTRICTED
+    if status.startswith("F-1"):
+        return SPONSOR_LATER
+    return SPONSOR_NOW if status in _SAME_KIND or status == _NO_PERMIT else None
+
+
 def _items(answer: Answer | None) -> list[str]:
     if answer is None:
         return []
@@ -144,6 +154,30 @@ def derive(found: Mapping[str, Answer], company: str = "") -> dict[str, Answer]:
                 add("shared.citizenship_unless_us_person", nations[0], citizen, legal)
         if person and str(person.value) == "Yes":
             add("shared.citizenship_unless_us_person", "N/A", citizen, legal)
+
+    # The owner's own answers go first here too: add nothing that disagrees with them.
+    def add_right(code: str, right: str | None, fact: Answer) -> None:
+        for name, expected in (("work_authorization", None),
+                               ("requires_sponsorship", right != UNRESTRICTED)):
+            own = found.get(f"shared.{name}.{code}")
+            said = own.value in (True, "Yes") if own else None
+            if said is not None and expected is not None and said != expected:
+                return
+            if said is False and expected is None:
+                return
+        add(f"shared.right_to_work.{code}", right, fact, legal)
+
+    if status and status.value in US_STATUSES:
+        add_right("US", _combined_right(status.value), status)
+    if citizen:
+        for code, name in COUNTRIES.items():
+            if name in _items(citizen):
+                add_right(code, UNRESTRICTED, citizen)
+    home_answer = found.get("profile.country")
+    if home_answer and (lives_in := country_in(str(home_answer.value))):
+        key = f"shared.work_authorization.{lives_in}"
+        if permitted := found.get(key) or new.get(key):
+            add("shared.work_authorization.home", permitted.value, permitted, legal)
 
     companies = found.get(COMPANIES)
     if companies:

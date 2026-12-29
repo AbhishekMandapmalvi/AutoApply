@@ -22,6 +22,7 @@ from answers.models import (
     Question,
     normalise_question,
 )
+from core.filter import _US_STATES
 from core.job_facets import country_in, country_name
 
 # Added to the label of a question about "the country of this job" (answers/coverage.py).
@@ -120,6 +121,10 @@ class Shared:
     at_least: float | None = None    # "Do you have N+ years ...?"
     employer: str | None = None      # "Have you ever worked for <another company>?"
     employed_now: bool = False       # "Do you work for <another company>?"
+    every: bool = False              # "Yes" only if all keys say so
+    lives: bool = False              # a list of states or cities
+    within: bool = False             # part of the owner's experience, see _within
+    degree: str | None = None        # "Do you have a <degree> or higher?"
 
     def asked(self, form: Question) -> Question | None:
         """The one question for the owner that stands for every wording."""
@@ -180,9 +185,19 @@ _BEFORE = re.compile(r"\b(?:ever|before|past|previous(?:ly)?|former)\b")
 _HEAR = re.compile(r"^(?:how|where) (?:did|have) you (?:first )?(?:hear|heard|learn|learned|find out) about\b")
 
 # Relocating plus another promise is not the stored question.
+_RELOCATE_AND_COMMUTE = re.compile(
+    r"\bare you willing to relocate and commute to (?:this|the) (?:position s |job s )?(?:designated )?office$")
+_NEAR_OR_RELOCATE = re.compile(
+    r"\bdo you currently reside in commut\w+ proximity to\b.*\bor are you open to relocating$")
+_LIVE_OR_RELOCATE = re.compile(
+    r"\bdo you currently live near one of these locations or will you relocate to one$")
+_HYBRID_SETTING = re.compile(r"^are you open to work(?:ing)? (?:on|in) a hybrid setting\b")
+_LIVES_IN = re.compile(
+    r"where (?:do you (?:currently )?(?:live|reside)|are you (?:currently )?located)"
+    r"|select the metropolitan area (?:to )?closest to your city of residence")
 _MORE_THAN_RELOCATING = re.compile(r"\b(?:commut\w*|expenses?|cost|without|and|days?|office)\b")
 _OFFICE = re.compile(
-    r"\b(?:willing|open|able) to work(?:ing)?\b.*\b(?:offices?|onsite|on site)\b"
+    r"\b(?:willing|open|able) to work(?:ing)?\b.*\b(?:offices?|onsite|on site|headquarters)\b"
     r"|\bwill you come into the\b.*\boffice\b"
     r"|\b(?:hybrid|onsite|on site) role\b.*\boffice\b.*\bable to meet this requirement$")
 _NOT_OFFICE = re.compile(r"\b(?:remote\w*|relocat\w*|near|live|reside|currently|you based|weekends?|travel\w*)\b")
@@ -196,7 +211,8 @@ _TEXT_FACTS = (
     (r"what is your (?:desired|earliest|preferred) start date|(?:desired|earliest) start date",
      "standing.start_date", "What is your earliest start date?"),
     (r"(?:what is your )?(?:desired|expected) salary|salary expectations?"
-     r"|what are your (?:salary|compensation) expectations(?: for this role)?", "standing.salary_expectation",
+     r"|what are your (?:salary|compensation) expectations(?: for this role)?"
+     r"|what is your (?:salary|compensation) expectation(?: for this role)?", "standing.salary_expectation",
      "What salary do you expect?"),
     (r"notice period|what is your (?:current )?notice period", "shared.notice_period",
      "What is your notice period?"),
@@ -213,6 +229,8 @@ _YEARS = (
      r"|how many years of professional experience do you have in software engineering"
      r"|how many years of hands on coding experience do you have in a professional software"
      r" engineering setting"
+     r"|do you have [\w ]+ or more years of software engineering experience in a professional work"
+     r" environment"
      r"|do you have [\d ]+ (?:or (?:more|greater) )?years of professional software engineering"
      r" experience", "shared.years_software",
      "How many years of professional software engineering experience do you have, without "
@@ -221,7 +239,18 @@ _YEARS = (
      r" have|how many years have you led software engineers", "shared.years_leading",
      "How many years have you led software engineers?"),
 )
-_AT_LEAST = re.compile(r"^do you have (\d+(?:\.\d+)?) ?(?:\+|or (?:more|greater)) ?years", re.I)
+_AT_LEAST = re.compile(r"^do you have (?:[a-z]+ \()?(\d+(?:\.\d+)?)\)? ?(?:\+|or (?:more|greater)) ?years", re.I)
+# Work of one kind, on the job: no longer than the owner's whole experience. Without "on the
+# job" a course or a hobby could count too.
+_PART_OF_WORK = re.compile(
+    r"^(?:do you have [\d ]+ years of|how many years of)\b.*\bexperience\b")
+_ON_THE_JOB = re.compile(
+    r"\bprofessional\b|\bin production\b|\bas an? [\w ]*engineer\b|\bin an? [\w ]*(?:role|roles)\b"
+    r"|\bengineering focused teams\b")
+_SOFTWARE_AT_LEAST = re.compile(
+    r"do you have [\d ]+ years of professional work experience"
+    r"|how many years of experience do you have in a data engineer or software engineer role")
+_DEGREE_OR_HIGHER = re.compile(r"do you have an? (associate|bachelor|master) ?s? degree or higher")
 _YES_OR_NO = {"Yes": (r"^yes\b",), "No": (r"^no\b",)}
 
 
@@ -295,6 +324,10 @@ _PROFILE = (
     (r"where are you (?:currently )?located|where do you currently (?:live|reside)"
      r"|what (?:is )?your current location|what is your current location"
      r"|what city and state do you (?:live|reside) in", ("profile.location",)),
+    (r"in what city state and zip(?: code)? are you currently residing",
+     ("profile.city", "profile.state", "profile.zip_code")),
+    (r"where do you currently reside please enter city state province region country",
+     ("profile.city", "profile.state", "profile.country")),
     (r"(?:what (?:is|s) your )?(?:zip(?: code)?|postal code|zip postal code)"
      r"|what is the zip code of your primary residence", ("profile.zip_code",)),
 )
@@ -339,6 +372,10 @@ def identify(question: Question, company: str = "") -> Shared | None:
 
     if question.category == Category.DEMOGRAPHIC:
         if question.field_type in _SELECTS:
+            if re.search(r"\bethnicity\b", full) and any(
+                    re.match(r"not hispanic\b", normalise_question(o.label)) for o in question.options):
+                return Shared(("demographic.hispanic_latino",), "Are you Hispanic or Latino?",
+                              _HISPANIC, Category.DEMOGRAPHIC)
             for pattern, key, asked, choices in _DEMOGRAPHIC:
                 if re.search(pattern, full):
                     return Shared((key,), asked, choices, Category.DEMOGRAPHIC)
@@ -346,7 +383,15 @@ def identify(question: Question, company: str = "") -> Shared | None:
 
     if fact := _fact(question, text):
         return fact
+    if moving := _about_moving(question, text):
+        return moving
     if question.category == Category.ELIGIBILITY:
+        if combined := _combined_right(question, text):
+            return combined
+        if _is_yes_no(question) and re.fullmatch(
+                r"are you (?:legally )?authori[sz]ed to work in the country (?:that |where |in which )?"
+                r"you (?:currently )?reside(?: in)?", text):
+            return Shared(("shared.work_authorization.home",), category=Category.ELIGIBILITY)
         code = _country(question.label) if _is_yes_no(question) and len(text) < 220 else None
         if code is None:
             return None
@@ -356,7 +401,8 @@ def identify(question: Question, company: str = "") -> Shared | None:
             return Shared((f"shared.work_authorization.{code}",),
                           _authorised_question(code),
                           yes_no, Category.ELIGIBILITY)
-        if (_SPONSOR.search(full) and re.search(r"\b(?:future|ever)\b", full)
+        if (_SPONSOR.search(full) and re.search(
+                r"\b(?:future|ever)\b|\bto continue or extend your work authori[sz]ation\b", full)
                 and not _NOT_SPONSOR.search(text)):
             return Shared((f"shared.requires_sponsorship.{code}",),
                           _sponsor_question(code), yes_no, Category.ELIGIBILITY)
@@ -371,12 +417,22 @@ def identify(question: Question, company: str = "") -> Shared | None:
                 return None
             return Shared((key,), wording, number=True,
                           at_least=float(wanted.group(1)) if wanted else None)
+    if question.field_type == FieldType.SINGLE_SELECT:
+        if _SOFTWARE_AT_LEAST.fullmatch(text):
+            return Shared(("shared.years_software", "standing.years_experience"), within=True,
+                          at_least=_least(form))
+        if _PART_OF_WORK.match(text) and _ON_THE_JOB.search(text):
+            return Shared(("standing.years_experience",), within=True, at_least=_least(form))
+        if _is_yes_no(question) and (level := _DEGREE_OR_HIGHER.fullmatch(text)):
+            return Shared(("shared.education_level",), degree=level.group(1))
+        if _LIVES_IN.fullmatch(text) and len(question.options) > 20:
+            return Shared(("profile.state", "profile.city", "profile.country"), lives=True)
     if question.field_type in _SELECTS and _COUNTRY_OF_RESIDENCE.fullmatch(text):
         return Shared(("profile.country",))
     if question.field_type in _TEXTS:
         for pattern, keys in _PROFILE:
             if re.fullmatch(pattern, text):
-                return Shared(keys)
+                return Shared(keys, joined="profile.city" in keys)
         for pattern, key, wording in _TEXT_FACTS:
             if re.fullmatch(pattern, text):
                 return Shared((key,), wording)
@@ -414,6 +470,53 @@ def identify(question: Question, company: str = "") -> Shared | None:
             _WORKED.search(text) and _BEFORE.search(text) and _names(company, text)):
         return Shared(("shared.worked_before",), _WORKED_QUESTION,
                       {"Yes": (r"^yes$",), "No": (r"^no\b", r"^i have never\b")}, only="No")
+    return None
+
+
+def _least(form: str) -> float | None:
+    wanted = _AT_LEAST.match(form.strip())
+    return float(wanted.group(1)) if wanted else None
+
+
+def _about_moving(question: Question, text: str) -> Shared | None:
+    """The office and moving there, in one question."""
+    if question.field_type != FieldType.SINGLE_SELECT:
+        return None
+    moves = "standing.willing_to_relocate"
+    if _NEAR_OR_RELOCATE.search(text):
+        # "No" leaves open whether the owner lives nearby.
+        return Shared((moves,), choices={"Yes": (r"^i am willing to relocate\b",)}, only="Yes")
+    if not _is_yes_no(question):
+        return None
+    if _RELOCATE_AND_COMMUTE.search(text):
+        return Shared((moves, "shared.works_from_office"), every=True)
+    if _LIVE_OR_RELOCATE.search(text):
+        return Shared((moves,), choices=_PLAIN_YES_NO, only="Yes")
+    if _HYBRID_SETTING.match(text):
+        return Shared(("shared.works_from_office",), choices=_PLAIN_YES_NO, only="Yes")
+    return None
+
+
+_RIGHT = {
+    derived.UNRESTRICTED: (r"^yes no restrictions?$", r"^i am authori[sz]ed to work for any employer\b"),
+    derived.SPONSOR_LATER: (r"^yes but i will need sponsorship in the future$",
+                            r"^i require will require\b.*\bsponsorship\b"),
+    derived.SPONSOR_NOW: (r"^no i need sponsorship now$",
+                          r"^i require will require\b.*\bsponsorship\b"),
+}
+
+
+def _combined_right(question: Question, text: str) -> Shared | None:
+    """Permission to work with the need for sponsorship among the choices."""
+    code = _country(question.label)
+    if (code and question.field_type == FieldType.SINGLE_SELECT and re.fullmatch(
+            r"work authori[sz]ation|are you legally authori[sz]ed to work (?:full time )?in the"
+            r" country where this job is based", text)
+            and any(re.search(_RIGHT[derived.SPONSOR_LATER][0], normalise_question(o.label))
+                    or re.search(_RIGHT[derived.SPONSOR_LATER][1], normalise_question(o.label))
+                    for o in question.options)):
+        return Shared((f"shared.right_to_work.{code}",), choices=_RIGHT,
+                      category=Category.ELIGIBILITY)
     return None
 
 
@@ -612,6 +715,56 @@ def _years(shared: Shared, question: Question, said: str) -> Any:
     return hits if question.field_type == FieldType.MULTI_SELECT else hits[0]
 
 
+def _within(shared: Shared, question: Question, answers: Mapping[str, Answer]) -> tuple[Any, int] | None:
+    """Work of one kind, which lasted no longer than all of the owner's work and, if a
+    first key is given, no shorter than that. Fills only what both ends agree on."""
+    whole = answers.get(shared.keys[-1])
+    part = answers.get(shared.keys[0]) if len(shared.keys) > 1 else None
+    if whole is None or (len(shared.keys) > 1 and part is None):
+        return None
+    try:
+        most = float(_said(whole.value) or "")
+        least = float(_said(part.value) or "") if part else 0.0
+    except ValueError:
+        return None
+    if least > most:
+        return None
+    ends = [_years(shared, question, str(years)) for years in (least, most)]
+    return (ends[0], whole.id) if ends[0] is not None and ends[0] == ends[1] else None
+
+
+def _has_degree(shared: Shared, question: Question, highest: Answer | None) -> tuple[Any, int] | None:
+    said = _patterns(_EDUCATION, str(highest.value)) if highest else ()
+    if highest is None or not said:
+        return None
+    levels: list[tuple[str, ...]] = list(_EDUCATION.values())
+    wanted = next(i for i, p in enumerate(levels) if re.search(p[0], shared.degree or ""))
+    enough = levels.index(said) >= wanted
+    return _choose(question, (r"^yes$" if enough else r"^no$",)), highest.id
+
+
+def _lives(question: Question, answers: Mapping[str, Answer]) -> tuple[Any, int] | None:
+    """The owner's state or city in a list of US states, their metro areas or cities."""
+    state, city = answers.get("profile.state"), answers.get("profile.city")
+    if state is None or city is None or home_country(answers) != "US":
+        return None
+    region = normalise_question(str(state.value))
+    region = _US_STATES.get(region, region)
+    if region not in _US_STATES.values():
+        return None
+    town = normalise_question(str(city.value))
+    labels = {normalise_question(o.label): o.value for o in question.options}
+    for exact in (f"{town} {region}", f"{town} city {region}"):
+        if exact in labels:
+            return labels[exact], city.id
+    parts = [label for label in labels if label.startswith(f"{region} ")]
+    if not parts:
+        return (labels[region], state.id) if region in labels else None
+    # "Arizona" next to "Arizona - Phoenix Metro": sure only for the city that is named.
+    here = [p for p in parts if town and f" {town} " in f" {p.removeprefix(region)} "]
+    return (labels[here[0]], city.id) if len(here) == 1 else None
+
+
 def _employed(shared: Shared, question: Question, companies: Answer | None) -> tuple[Any, int] | None:
     if companies is None or not isinstance(companies.value, (list, tuple)):
         return None
@@ -631,6 +784,16 @@ def fill(shared: Shared, question: Question, answers: Mapping[str, Answer]) -> t
             return None
         found = [a for a in parts if a is not None]
         return ", ".join(str(a.value) for a in found), found[0].id
+    if shared.within:
+        return _within(shared, question, answers)
+    if shared.lives:
+        return _lives(question, answers)
+    if shared.every:
+        all_said = [answers.get(key) for key in shared.keys]
+        sure = [a for a in all_said if a is not None and _said(a.value) == "Yes"]
+        return (_choose(question, (r"^yes$",)), sure[0].id) if len(sure) == len(all_said) else None
+    if shared.degree:
+        return _has_degree(shared, question, answers.get(shared.keys[0]))
     if shared.employer:
         return _employed(shared, question, answers.get(derived.COMPANIES))
     for key in shared.keys:

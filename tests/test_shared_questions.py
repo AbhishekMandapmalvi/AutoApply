@@ -53,7 +53,6 @@ def test_right_to_work_questions_are_shared_by_country(label, expected):
     eligibility("Are you authorized to work in the United States without sponsorship?"),
     eligibility("Are you authorized to work in the US for any employer?"),
     eligibility("Are you permanently authorized to work in the United States?"),
-    eligibility("Are you authorized to work in the country you reside in?" + US),
     eligibility("Are you authorized to work in the United States?",
                 "Yes", "Yes, with sponsorship", "No"),
     eligibility("Are you authorized to work in the United States or Canada?"),
@@ -149,7 +148,7 @@ def test_country_name():
     (ask("This role is based in our Boston, MA office. Will you come into the Boston office "
          "five (5) times per week for this role?", "Yes", "No"), "shared.works_from_office"),
     (ask("This is a hybrid role working near one of our hubs. Do you currently live near one of "
-         "these locations or will you relocate to one?", "Yes", "No"), None),
+         "these locations or will you relocate to one?", "Yes", "No"), "standing.willing_to_relocate"),
     (ask("Are you currently based in NY, Seattle, or Boston?", "Yes", "No"), None),
     (ask("Are you subject to any non-compete restrictions?", "Yes", "No"),
      "shared.restrictive_agreement"),
@@ -261,7 +260,13 @@ def test_common_facts(question, expected):
         "internships)?", "0-2 years", "3-4 years"),
 ])
 def test_close_but_different_facts_are_asked(question):
-    assert key(question, "Acme") is None
+    same = shared.identify(question, "Acme")
+    if same and same.within:                 # only the total can settle it, else it is asked
+        assert same.asked(question) is None
+        assert shared.fill(same, question, answers(shared__years_software=6)) is None
+        assert shared.fill(same, question, answers(standing__years_experience=6)) is None
+    else:
+        assert same is None
 
 
 RANGES = ("Less than 1 year", "More than 1 year but less than 3 years", "3\u20135 years",
