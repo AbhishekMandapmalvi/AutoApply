@@ -4,7 +4,6 @@ Requirement traceability:
     ME-5   — Test coverage increase to 70%
     FR-047 — LinkedIn Easy Apply (uncovered branches)
     FR-048 — Indeed Quick Apply (uncovered branches)
-    FR-057 — Greenhouse ATS (uncovered branches)
     FR-058 — Lever ATS (uncovered branches)
     FR-070 — Workday ATS (uncovered branches)
     FR-071 — Ashby ATS (uncovered branches)
@@ -16,7 +15,6 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from bot.apply.ashby import AshbyApplier
-from bot.apply.greenhouse import GreenhouseApplier
 from bot.apply.indeed import IndeedApplier
 from bot.apply.lever import LeverApplier
 from bot.apply.linkedin import LinkedInApplier
@@ -753,108 +751,6 @@ class TestIndeedRanOutOfSteps:
         result = applier.apply(job, Path("/tmp/resume.pdf"), "", _make_profile())
         assert result.success is True
         fi.set_input_files.assert_called()
-
-
-# ===================================================================
-# Greenhouse — uncovered branches
-# ===================================================================
-
-
-class TestGreenhouseFormFieldsBranches:
-    """FR-057: Greenhouse form field filling — uncovered branches."""
-
-    @patch("bot.apply.base.time.sleep")
-    def test_fills_linkedin_url(self, _sleep):
-        page = _make_page()
-        li_input = MagicMock()
-        li_input.input_value.return_value = ""
-
-        def qs(selector):
-            if "linkedin" in selector.lower():
-                return li_input
-            return None
-
-        page.query_selector.side_effect = qs
-        applier = GreenhouseApplier(page)
-        profile = _make_profile(linkedin_url="https://linkedin.com/in/alice")
-        applier._fill_form_fields(profile)
-        li_input.fill.assert_called_once_with("https://linkedin.com/in/alice")
-
-    @patch("bot.apply.base.time.sleep")
-    def test_skips_linkedin_when_no_url(self, _sleep):
-        page = _make_page()
-        applier = GreenhouseApplier(page)
-        profile = _make_profile(linkedin_url="")
-        applier._fill_form_fields(profile)
-
-    @patch("bot.apply.base.time.sleep")
-    def test_skips_field_when_value_empty(self, _sleep):
-        page = _make_page()
-        applier = GreenhouseApplier(page)
-        profile = _make_profile(first_name="", last_name="", email="", phone_full="")
-        applier._fill_form_fields(profile)
-
-    @patch("bot.apply.base.time.sleep")
-    def test_resume_upload_exception_handled(self, _sleep):
-        page = _make_page()
-        fi = MagicMock()
-        fi.set_input_files.side_effect = Exception("Upload failed")
-        page.query_selector.return_value = fi
-        applier = GreenhouseApplier(page)
-        applier._safe_upload(Path("/tmp/resume.pdf"), "input[type='file']")
-
-    @patch("bot.apply.base.time.sleep")
-    def test_resume_upload_no_input(self, _sleep):
-        page = _make_page()
-        page.query_selector.return_value = None
-        applier = GreenhouseApplier(page)
-        applier._safe_upload(Path("/tmp/resume.pdf"), "input[type='file']")
-
-    @patch("bot.apply.base.time.sleep")
-    def test_cover_letter_empty_noop(self, _sleep):
-        page = _make_page()
-        applier = GreenhouseApplier(page)
-        applier._fill_cover_letter("")
-        page.query_selector.assert_not_called()
-
-    @patch("bot.apply.base.time.sleep")
-    def test_cover_letter_skips_prefilled(self, _sleep):
-        page = _make_page()
-        ta = MagicMock()
-        ta.input_value.return_value = "Already filled"
-
-        def qs(selector):
-            if "cover" in selector:
-                return ta
-            return None
-
-        page.query_selector.side_effect = qs
-        applier = GreenhouseApplier(page)
-        applier._fill_cover_letter("New text")
-        ta.fill.assert_not_called()
-
-    @patch("bot.apply.base.time.sleep")
-    def test_apply_button_click(self, _sleep):
-        """Greenhouse apply button found and clicked before form."""
-        page = _make_page()
-        apply_btn = MagicMock()
-        apply_btn.is_visible.return_value = True
-        submit_btn = MagicMock()
-
-        def qs(selector):
-            if "apply_button" in selector or "apply" in selector.lower() and "btn" in selector:
-                return apply_btn
-            if "submit" in selector.lower():
-                return submit_btn
-            if "error" in selector.lower():
-                return None
-            return None
-
-        page.query_selector.side_effect = qs
-        applier = GreenhouseApplier(page)
-        job = _make_scored_job("https://boards.greenhouse.io/acme/jobs/123", "greenhouse")
-        result = applier.apply(job, None, "", _make_profile())
-        assert result.success is True
 
 
 # ===================================================================

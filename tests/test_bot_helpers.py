@@ -318,9 +318,9 @@ class TestPipelineRegistration:
 
     def test_all_appliers_registered(self):
         from bot.bot import APPLIERS
-        expected = {"linkedin", "indeed", "greenhouse", "lever", "workday", "ashby"}
+        expected = {"linkedin", "indeed", "lever", "workday", "ashby"}
         assert set(APPLIERS.keys()) == expected
-        assert len(APPLIERS) == 6
+        assert len(APPLIERS) == 5
 
     def test_searcher_classes_are_base_searcher_subclasses(self):
         from bot.bot import SEARCHERS

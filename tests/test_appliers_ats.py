@@ -1,7 +1,6 @@
-"""Unit tests for Greenhouse and Lever ATS appliers.
+"""Unit tests for the Lever ATS applier.
 
 Requirement traceability:
-    FR-057 — Greenhouse form-filling applier
     FR-058 — Lever form-filling applier
     FR-059 — ATS applier registration in bot pipeline
 """
@@ -11,7 +10,6 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from bot.apply.greenhouse import GreenhouseApplier
 from bot.apply.lever import LeverApplier
 from bot.search.base import RawJob
 from core.filter import ScoredJob
@@ -59,156 +57,6 @@ def _make_page():
     # query_selector returns None by default (no elements found)
     page.query_selector.return_value = None
     return page
-
-
-# ===================================================================
-# GreenhouseApplier
-# ===================================================================
-
-
-class TestGreenhouseApplierSuccess:
-    """FR-057: Greenhouse happy path — form fill and submit."""
-
-    @patch("bot.apply.base.time.sleep")
-    def test_successful_application(self, _sleep):
-        """FR-057: Successful Greenhouse submit returns success=True."""
-        page = _make_page()
-        submit_btn = MagicMock()
-        submit_btn.is_visible.return_value = True
-
-        # query_selector routing: apply button → None, submit → found, error → None
-        def qs_side_effect(selector):
-            if "submit" in selector.lower():
-                return submit_btn
-            return None
-        page.query_selector.side_effect = qs_side_effect
-
-        applier = GreenhouseApplier(page)
-        job = _make_scored_job()
-        profile = _make_profile()
-
-        result = applier.apply(job, Path("/tmp/resume.pdf"), "Cover letter", profile)
-
-        assert result.success is True
-        page.goto.assert_called_once()
-        submit_btn.click.assert_called_once()
-
-
-class TestGreenhouseApplierCaptcha:
-    """FR-057: CAPTCHA detection on Greenhouse."""
-
-    @patch("bot.apply.base.time.sleep")
-    def test_captcha_detected(self, _sleep):
-        """FR-057: Returns captcha_detected=True when CAPTCHA found."""
-        page = _make_page()
-        # _detect_captcha finds a CAPTCHA element
-        page.query_selector.return_value = MagicMock()
-
-        applier = GreenhouseApplier(page)
-        result = applier.apply(
-            _make_scored_job(), None, "", _make_profile(),
-        )
-
-        assert result.success is False
-        assert result.captcha_detected is True
-
-
-class TestGreenhouseApplierNoSubmit:
-    """FR-057: Missing submit button."""
-
-    @patch("bot.apply.base.time.sleep")
-    def test_no_submit_button(self, _sleep):
-        """FR-057: Returns manual_required when no submit button found."""
-        page = _make_page()
-        page.query_selector.return_value = None
-
-        applier = GreenhouseApplier(page)
-        result = applier.apply(
-            _make_scored_job(), None, "", _make_profile(),
-        )
-
-        assert result.success is False
-        assert result.manual_required is True
-        assert "Submit button not found" in result.error_message
-
-
-class TestGreenhouseApplierFormError:
-    """FR-057: Server-side validation error after submit."""
-
-    @patch("bot.apply.base.time.sleep")
-    def test_form_error_after_submit(self, _sleep):
-        """FR-057: Returns error when Greenhouse shows validation errors."""
-        page = _make_page()
-        submit_btn = MagicMock()
-        error_el = MagicMock()
-        error_el.is_visible.return_value = True
-        error_el.inner_text.return_value = "Email is required"
-
-        call_count = {"n": 0}
-
-        def qs_side_effect(selector):
-            call_count["n"] += 1
-            if "submit" in selector.lower() and "error" not in selector.lower():
-                return submit_btn
-            if "error" in selector.lower() or "field_with_errors" in selector.lower():
-                return error_el
-            return None
-        page.query_selector.side_effect = qs_side_effect
-
-        applier = GreenhouseApplier(page)
-        result = applier.apply(
-            _make_scored_job(), None, "", _make_profile(),
-        )
-
-        assert result.success is False
-        assert "Greenhouse form error" in result.error_message
-
-
-class TestGreenhouseApplierException:
-    """FR-057: Unexpected exception during apply."""
-
-    @patch("bot.apply.base.time.sleep")
-    def test_exception_returns_failure(self, _sleep):
-        """FR-057: Exception during navigation returns error ApplyResult."""
-        page = _make_page()
-        page.goto.side_effect = Exception("Network timeout")
-
-        applier = GreenhouseApplier(page)
-        result = applier.apply(
-            _make_scored_job(), None, "", _make_profile(),
-        )
-
-        assert result.success is False
-        assert "Network timeout" in result.error_message
-
-
-class TestGreenhouseFormFields:
-    """FR-057: Greenhouse form field filling."""
-
-    @patch("bot.apply.base.time.sleep")
-    def test_fills_first_and_last_name(self, _sleep):
-        """FR-057: Splits full_name into first and last for Greenhouse fields."""
-        page = _make_page()
-        first_name_input = MagicMock()
-        first_name_input.input_value.return_value = ""
-        last_name_input = MagicMock()
-        last_name_input.input_value.return_value = ""
-
-        def qs(selector):
-            if "first_name" in selector:
-                return first_name_input
-            if "last_name" in selector:
-                return last_name_input
-            return None
-        page.query_selector.side_effect = qs
-
-        applier = GreenhouseApplier(page)
-        profile = _make_profile(first_name="Alice", last_name="Smith")
-        applier._fill_form_fields(profile)
-
-        # Each field gets one plain fill
-        first_name_input.fill.assert_called_once_with("Alice")
-        last_name_input.fill.assert_called_once_with("Smith")
 
 
 # ===================================================================
@@ -441,13 +289,7 @@ class TestLeverFormFields:
 
 
 class TestAtsApplierRegistration:
-    """FR-059: Greenhouse and Lever appliers registered in APPLIERS dict."""
-
-    def test_greenhouse_in_appliers(self):
-        """FR-059: GreenhouseApplier registered under 'greenhouse' key."""
-        from bot.bot import APPLIERS
-        assert "greenhouse" in APPLIERS
-        assert APPLIERS["greenhouse"] is GreenhouseApplier
+    """FR-059: Lever applier registered in APPLIERS dict."""
 
     def test_lever_in_appliers(self):
         """FR-059: LeverApplier registered under 'lever' key."""
