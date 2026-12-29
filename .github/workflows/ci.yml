@@ -45,6 +45,10 @@ jobs:
           pip install --upgrade pip
           pip install -e ".[dev]"
 
+      # The screen and form tests skip themselves when no browser is installed.
+      - name: Install browser
+        run: python -m playwright install --with-deps chromium
+
       - name: Test
         run: pytest tests/ -q
 

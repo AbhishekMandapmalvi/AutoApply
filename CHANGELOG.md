@@ -7,8 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 Career-site monitoring replaces the LinkedIn and Indeed bot (TASK-032). No real application has
-been submitted with this version yet. Form filling on Ashby, Lever and Workday and all
-confirmation recognition are unverified.
+been submitted with this version yet. Greenhouse filling was checked on one real form with made-up data
+and nothing sent. Form filling on Ashby, Lever and Workday and all confirmation recognition are
+unverified.
 
 ### Added
 - Watch companies on Greenhouse, Ashby, Lever and Workday, with scoring, postings screen and
@@ -31,6 +32,8 @@ confirmation recognition are unverified.
 - Experience files are no longer read by anything in the app.
 
 ### Security
+- A posting's description page can no longer be taken for a confirmation on Ashby, Lever or Workday, which marked an application as applied without it being sent. (#186)
+- The dashboard answers only to this computer's own names, and its live connection needs the access token. (#132)
 - **Stored portal passwords removed (TASK-032)**: AutoApply no longer stores or types job-portal passwords and no longer creates portal accounts. On first start, saved portal credentials are deleted from the database and the OS keyring, and `workday_password` is dropped from screening answers. If the keyring cannot be reached, removal is retried on the next start. When a portal needs a sign-in, you sign in yourself. (#122)
 - The portal credential API and the password fields in the dashboard are gone. Passwords may still exist in your own backups of the data folder; change any password you reused.
 

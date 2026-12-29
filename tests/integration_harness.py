@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 import socket
 import time
 from datetime import UTC, datetime
@@ -258,7 +259,10 @@ class World:
                 seen["api"].append((request.method, path, response.status_code))
             if response.status_code >= 400:
                 seen["failed"].append((request.method, path, response.status_code))
-            route.fulfill(status=response.status_code, body=response.get_data(),
+            body = response.get_data()
+            if url.path == "/":      # the stand-ins for CDN scripts have other hashes
+                body = re.sub(rb'\s(?:integrity|crossorigin)="[^"]*"', b"", body)
+            route.fulfill(status=response.status_code, body=body,
                           headers=dict(response.headers))
 
         page.route("**/*", handle)

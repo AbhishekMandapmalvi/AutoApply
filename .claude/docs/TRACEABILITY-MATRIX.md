@@ -685,9 +685,9 @@ submitted. Exit checks (#133, #185, #190, #193, #196-#198) are open.
 | FR-032-050..057 | US-010..012, 014 | SAD §5.4-5.5 | `answers/`, `routes/answers.py`, `routes/needs_answer.py` | `test_answers_*.py`, `test_matching.py`, `test_coverage.py`, `test_needs_answer.py`, `test_resume_file.py` | `stored-information.md` | SEC m2 | ✅ |
 | FR-032-060 | US-013 | SAD | `answers/legal.py`, `routes/legal.py` | `test_legal_approvals.py` | `stored-information.md` | SEC m2 | ✅ |
 | FR-032-070..076 | US-015..017 | SAD §3, 5.7 | `applyflow/`, `routes/queue.py`, `static/js/ready-queue.js` | `test_queue_*.py`, `test_apply_states.py`, `test_preparer_greenhouse.py`, `test_ready_queue_ui.py` | `ready-queue.md` | SEC m3 | ⚠️ confirmation patterns unverified |
-| Own-browser apply (#203) | US-015 | SAD | `applyflow/answer_sheet.py`, `routes/answer_sheet.py`, `static/js/answer-sheet.js` | `test_answer_sheet*.py` | `ready-queue.md` | — | ✅ |
-| Ashby, Lever preparers (#177, #179) | US-015 | SPIKE ashby, lever | `applyflow/preparers/` | `test_preparer_ashby.py`, `test_preparer_lever.py` | `platforms.md` | review pending (#186) | ⚠️ unverified on real forms |
-| FR-032-100, 101 | US-023 | SAD §13 | `monitor/feeds/workday.py` | `test_feed_workday.py` | `platforms.md` | review pending (#189) | ✅ |
-| FR-032-102..112 | US-021, 022 | SAD §13 | `applyflow/session_status.py`, `applyflow/needs_signin.py`, `routes/signin.py` | `test_session_status.py`, `test_needs_signin.py`, `test_signin_panel_ui.py`, `test_session_report.py` | `signing-in.md` | review pending (#189) | ⚠️ detection unverified |
-| FR-032-113, 114 | US-021 | SAD §13 | `applyflow/preparers/workday.py` | `test_preparer_workday.py` | `platforms.md` | review pending (#189) | ⚠️ synthetic pages only |
+| Own-browser apply (#203) | US-015 | SAD | `applyflow/answer_sheet.py`, `routes/answer_sheet.py`, `static/js/answer-sheet.js` | `test_answer_sheet*.py` | `ready-queue.md` | SEC m4 | ✅ |
+| Ashby, Lever preparers (#177, #179) | US-015 | SPIKE ashby, lever | `applyflow/preparers/` | `test_preparer_ashby.py`, `test_preparer_lever.py` | `platforms.md` | SEC m4 | ⚠️ unverified on real forms |
+| FR-032-100, 101 | US-023 | SAD §13 | `monitor/feeds/workday.py` | `test_feed_workday.py` | `platforms.md` | SEC m6 | ✅ |
+| FR-032-102..112 | US-021, 022 | SAD §13 | `applyflow/session_status.py`, `applyflow/needs_signin.py`, `routes/signin.py` | `test_session_status.py`, `test_needs_signin.py`, `test_signin_panel_ui.py`, `test_session_report.py` | `signing-in.md` | SEC m6 | ⚠️ detection unverified |
+| FR-032-113, 114 | US-021 | SAD §13 | `applyflow/preparers/workday.py` | `test_preparer_workday.py` | `platforms.md` | SEC m6 | ⚠️ synthetic pages only |
 | NFR-032-01..09 | — | SAD | all of the above | suite | — | SEC m0-m3 | ✅ |

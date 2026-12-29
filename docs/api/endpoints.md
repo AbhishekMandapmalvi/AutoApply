@@ -28,7 +28,7 @@ or null), `board_id`, `status` (`resolving`, `supported`, `not_yet_supported`,
 
 | Method and path | Body | Response | Errors |
 |---|---|---|---|
-| GET `/api/watchlist` | `?limit&offset` | `{"items": [Company], "total"}` | |
+| GET `/api/watchlist` | | list of Company | |
 | POST `/api/watchlist` | `name?`, `careers_url?` (one is required), `unattended_submit?` | 201 Company | 400 `name_or_url_required`, `invalid_url`, `invalid_value`; 409 `duplicate_company` |
 | PATCH `/api/watchlist/<id>` | `name?`, `careers_url?`, `enabled?`, `unattended_submit?`, `limit_count?` (1-100), `limit_days?` (1-730) | Company | 400, 404, 409 |
 | DELETE `/api/watchlist/<id>` | | `{"success": true}` | 404 |

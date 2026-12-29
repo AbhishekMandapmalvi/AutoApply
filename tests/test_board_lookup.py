@@ -119,7 +119,7 @@ def test_confirm_endpoint(store):
     company = store.add("Acme")
     store.apply_resolution(company.id, GUESS)
 
-    item = client.get("/api/watchlist").get_json()["items"][0]
+    item = client.get("/api/watchlist").get_json()[0]
     assert item["board_unconfirmed"] is True
     assert item["board_url"] == "https://boards.greenhouse.io/acme"
 
