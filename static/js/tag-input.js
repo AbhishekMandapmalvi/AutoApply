@@ -28,7 +28,8 @@ export function initTagInputs() {
     // Also add on comma for quick multi-add
     input.addEventListener('input', () => {
       const v = input.value;
-      if (v.includes(',')) {
+      // Company names and places may contain commas, so such a field adds on Enter only.
+      if (v.includes(',') && !('keepCommas' in wrap.dataset)) {
         const parts = v.split(',');
         // Add all complete parts (before last comma)
         parts.slice(0, -1).forEach(p => {

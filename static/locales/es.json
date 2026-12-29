@@ -114,8 +114,8 @@
     "no": "No",
     "hint_titles": "Añade cada puesto que te interese. Las ofertas se comparan con todos ellos.",
     "hint_locations": "Añade ciudades o \"Remoto\". Las ofertas se comparan con todas las ubicaciones.",
-    "hint_include": "Los empleos deben mencionar estas palabras clave para pasar el filtro.",
-    "hint_exclude": "Los empleos con estas palabras clave se omiten automáticamente.",
+    "hint_include": "Las ofertas que mencionan estas palabras clave puntúan más. No se cuentan si la oferta no tiene descripción, como en Workday.",
+    "hint_exclude": "Las ofertas con alguna de estas palabras clave en el título o la descripción nunca coinciden.",
     "filename": "Nombre de Archivo",
     "content": "Contenido"
   },
@@ -181,6 +181,7 @@
   },
 
   "applications": {
+    "download_resume_for": "Descargar el currículum de {title}",
     "at": "en",
     "no_results": "No se encontraron solicitudes.",
     "load_error": "No se pudieron cargar las solicitudes.",
@@ -268,7 +269,13 @@
     "provider_deepseek": "DeepSeek",
     "section_eeo": "EEO / Divulgaciones Voluntarias (opcional)",
     "ai_description": "Configura una API de LLM para generar CVs y cartas de presentación personalizadas. Tu clave de API se almacena localmente y nunca se comparte.",
-    "answers_description": "Rellena previamente las respuestas a preguntas comunes de solicitud (Workday, Ashby, etc.). Se usan cuando una solicitud hace una pregunta coincidente."
+    "answers_description": "Rellena previamente las respuestas a preguntas comunes de solicitud (Workday, Ashby, etc.). Se usan cuando una solicitud hace una pregunta coincidente.",
+    "company_blacklist": "Empresas a Omitir",
+    "hint_company_blacklist": "Las ofertas de empresas con estos nombres nunca coinciden. Pulsa Intro para añadir un nombre.",
+    "min_score": "Puntuación Mínima de Coincidencia",
+    "hint_min_score": "De 0 a 100. Solo se muestran y se ponen en cola las ofertas que alcanzan esta puntuación.",
+    "polls_per_day": "Revisiones por Día",
+    "hint_polls_per_day": "Cuántas veces al día se revisa cada empresa seguida, de 1 a 24."
   },
 
   "feed": {
@@ -383,7 +390,9 @@
     "invalid_filename": "Nombre de archivo inválido",
     "invalid_filename_detail": "Nombre de archivo inválido. Use solo letras, números, guiones, guiones bajos, espacios y extensión .txt",
     "content_required": "El contenido es requerido",
-    "file_not_found": "Archivo no encontrado"
+    "file_not_found": "Archivo no encontrado",
+    "min_score_range": "La puntuación mínima debe ser un número entero de 0 a 100.",
+    "polls_range": "Las revisiones por día deben ser un número entero de 1 a 24."
   },
 
   "eeo": {
@@ -425,6 +434,7 @@
   },
 
   "resumes": {
+    "pdf_preview_title": "Vista previa del currículum en PDF",
     "title": "Biblioteca de CVs",
     "search_placeholder": "Buscar por empresa o título del puesto...",
     "empty": "No hay versiones de CV aún. Los CVs se generan automáticamente cuando te postulas a empleos.",

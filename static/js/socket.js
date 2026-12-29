@@ -8,7 +8,7 @@ import { bindSocket } from './live.js';
 // needs to be shown.
 export function initSocket() {
   try {
-    const socket = io();
+    const socket = io({ auth: { token: window.__apiToken || '' } });
     socket.on('connect', () => setIndicator(false));
     socket.on('disconnect', () => setIndicator(true));
     socket.on('connect_error', () => setIndicator(true));

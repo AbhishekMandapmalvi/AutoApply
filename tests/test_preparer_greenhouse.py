@@ -671,7 +671,7 @@ def test_refused_redirect_target_is_not_filled(browser_page, resume):
 
 @pytest.mark.parametrize("allowed", [True, False])
 def test_framed_form_is_filled_only_if_the_frame_is_allowed(browser_page, resume, allowed):
-    frame_url = "https://job-boards.greenhouse.io/embed/job_app?for=x"
+    frame_url = "https://job-boards.greenhouse.io/embed/job_app?for=figma&token=6238015004"
     served = Served(browser_page, f'<iframe src="{frame_url}"></iframe>',
                     frames={frame_url: FORM.format(extra="", after="")})
 
@@ -715,3 +715,21 @@ def test_form_urls_prefer_the_hosted_page_and_skip_embeds():
     assert preparer.form_urls(_item(apply_url=embed)) == [URL]
     assert preparer.form_urls(_item(apply_url=URL)) == [URL]
     assert preparer.form_urls(_item(board_id="", apply_url="javascript:x")) == []
+
+
+@pytest.mark.parametrize("other", [
+    "https://careers.other.example/apply",
+    "https://job-boards.greenhouse.io/other/jobs/6238015004",
+])
+def test_a_form_that_is_not_the_employers_is_left_empty(browser_page, resume, other):
+    """A redirect to an unrelated form must not receive the stored answers."""
+    body = FORM.format(extra="", after="")
+    Served(browser_page, f"<script>location.replace('{other}')</script>",
+           frames={other: body})
+    stored = Stored({"first_name": "Jane"})
+
+    result = _prepare(browser_page, resume, stored)
+
+    assert (result.reason_code, result.reason_detail) == ("prepare_failed", "unexpected_page")
+    assert stored.asked == {}
+    assert _value(browser_page, "first_name") == ""

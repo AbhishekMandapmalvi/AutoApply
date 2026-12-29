@@ -5,7 +5,9 @@ Implements: FR-015 (health check), FR-016 (shutdown), FR-017 (index page).
 
 from __future__ import annotations
 
+import logging
 import os
+import secrets
 import signal
 
 from flask import Blueprint, abort, jsonify, render_template, request
@@ -13,7 +15,20 @@ from flask import Blueprint, abort, jsonify, render_template, request
 import app_state
 from core.i18n import get_available_locales, get_locale, set_locale, t
 
+logger = logging.getLogger(__name__)
+
 lifecycle_bp = Blueprint("lifecycle", __name__)
+
+
+def _socket_authorised(auth: object) -> bool:
+    """The same token as the API. A client that sends no Origin header passes the
+    origin check, so that check alone does not protect what the socket sends."""
+    if os.environ.get("AUTOAPPLY_DEV"):
+        return True
+    token = auth.get("token") if isinstance(auth, dict) else None
+    expected = app_state.api_token
+    return (isinstance(token, str) and bool(expected)
+            and secrets.compare_digest(token.encode(), expected.encode()))
 
 
 @lifecycle_bp.route("/")
@@ -64,3 +79,13 @@ def shutdown():
     import threading
     threading.Thread(target=_shutdown, daemon=True).start()
     return jsonify({"status": "shutting_down"})
+
+
+def register_socketio_handlers(socketio):
+    """Require the token on the socket. Called by create_app()."""
+    @socketio.on("connect")
+    def handle_connect(auth=None):
+        if not _socket_authorised(auth):
+            logger.warning("Socket connection refused: no valid token")
+            return False
+        return None

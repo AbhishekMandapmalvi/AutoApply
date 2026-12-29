@@ -3,7 +3,9 @@
 One persistent context on the app's own profile, so sign-ins the owner has made
 are reused and no password is stored or typed. Playwright's sync API is bound to
 the thread that started it, so one native thread owns the browser and every page
-operation is handed to it through :meth:`BrowserSession.run`.
+operation is handed to it through :meth:`BrowserSession.run`, or through
+:meth:`BrowserSession.run_tab` for a second page (sign-in) that leaves the first
+one alone.
 
 The browser runs with Playwright's default automation flags. Nothing here hides
 that it is automated.
@@ -35,7 +37,7 @@ _PING_URL = "http://ping.invalid/"
 _GONE_MESSAGES = ("has been closed", "page crashed", "target crashed",
                   "browser closed", "connection closed")
 
-_Job = tuple[Callable[[Any], Any], bool, "Future[Any]"]
+_Job = tuple[Callable[[Any], Any], bool, "Future[Any]", str | None]
 
 
 class BrowserError(Exception):
@@ -47,12 +49,20 @@ class BrowserClosed(BrowserError):
     code = "page_closed"
 
 
+class BrowserBusy(BrowserError):
+    """The owner is signing in, so the form page may not be opened or brought forward."""
+    code = "signin_in_progress"
+
+
 class BrowserSession:
     def __init__(self, profile_dir: Path | None = None, *, headless: bool = False) -> None:
         """No side effects. profile_dir None -> get_data_dir()/'browser_profile',
         resolved at first use. Default automation flags; no hiding."""
         self.profile_dir = profile_dir
         self.headless = headless
+        # True while the owner is signing in (set by SessionStatusService): the form
+        # page must not take the keyboard from the sign-in tab.
+        self.hold: Callable[[], bool] = lambda: False
         self._lock = threading.Lock()
         self._jobs: queue.Queue[_Job | None] = queue.Queue()
         self._thread: threading.Thread | None = None
@@ -62,6 +72,8 @@ class BrowserSession:
         self._playwright: Any = None
         self._context: Any = None
         self._page: Any = None
+        self._tabs: dict[str, Any] = {}
+        self._had_tab = False
 
     # -- any thread ---------------------------------------------------------
 
@@ -69,7 +81,20 @@ class BrowserSession:
             reopen: bool = True) -> T:
         """Run fn(page) on the single browser thread and wait. Starts the browser and
         page if needed; with reopen=False a closed page raises BrowserClosed.
-        Exceptions from fn propagate; closed-target errors become BrowserClosed."""
+        Exceptions from fn propagate; closed-target errors become BrowserClosed.
+        While hold() is true only reopen=False runs, which never takes the focus;
+        anything else raises BrowserBusy."""
+        return self._submit(fn, timeout, reopen, None)
+
+    def run_tab(self, name: str, fn: Callable[[Page], T], *, timeout: float = 120.0,
+                reopen: bool = True) -> T:
+        """As run(), on a second page called `name` in the same context. The tab is
+        brought to the front when first opened or reopened. Closing it does not affect
+        run()'s page; with reopen=False a closed or never opened tab raises BrowserClosed."""
+        return self._submit(fn, timeout, reopen, name)
+
+    def _submit(self, fn: Callable[[Page], T], timeout: float, reopen: bool,
+                tab: str | None) -> T:
         future: Future[Any] = Future()
         with self._lock:
             if self._closing:
@@ -80,7 +105,7 @@ class BrowserSession:
                 self._thread = threading.Thread(
                     target=self._loop, name="browser", daemon=True)
                 self._thread.start()
-            self._jobs.put((fn, reopen, future))
+            self._jobs.put((fn, reopen, future, tab))
         done, _ = wait([future], timeout)
         if not done:
             # A job still waiting is dropped. A running one cannot be interrupted.
@@ -90,6 +115,11 @@ class BrowserSession:
 
     def is_open(self) -> bool:
         return self._page is not None
+
+    @property
+    def closed(self) -> bool:
+        """close() has been called; nothing can be run any more."""
+        return self._closing
 
     def close(self) -> None:            # idempotent, safe from any thread
         with self._lock:
@@ -126,7 +156,8 @@ class BrowserSession:
         finally:
             self._shutdown()
 
-    def _execute(self, fn: Callable[[Any], Any], reopen: bool, future: Future[Any]) -> None:
+    def _execute(self, fn: Callable[[Any], Any], reopen: bool, future: Future[Any],
+                 tab: str | None) -> None:
         if not future.set_running_or_notify_cancel():
             return
         if self._closing:
@@ -134,9 +165,10 @@ class BrowserSession:
             return
         self._current = future
         try:
-            result = fn(self._ready_page(reopen))
+            page = self._ready_page(reopen) if tab is None else self._ready_tab(tab, reopen)
+            result = fn(page)
         except BaseException as e:  # handed to the caller, never lost
-            _resolve(future, error=self._translate(e))
+            _resolve(future, error=self._translate(e, tab))
         else:
             _resolve(future, result=result)
         finally:
@@ -144,19 +176,53 @@ class BrowserSession:
 
     def _ready_page(self, reopen: bool) -> Any:
         self._check_alive()
+        # Asked here, on the browser thread, so a sign-in tab opened meanwhile counts.
+        if reopen and self.hold():
+            raise BrowserBusy("A sign-in is in progress")
         if self._page is not None:
+            if reopen and self._had_tab:
+                self._page.bring_to_front()
             return self._page
         if not reopen:
             raise BrowserClosed("The page is closed")
         if self._context is not None:
             try:
-                return self._adopt(self._context.new_page())
+                page = self._adopt(self._context.new_page())
+                if self._had_tab:
+                    page.bring_to_front()
+                return page
             except Exception as e:
                 logger.info("Browser no longer usable, restarting it: %s", type(e).__name__)
                 self._discard_context()
         return self._launch()
 
-    def _launch(self) -> Any:
+    def _ready_tab(self, name: str, reopen: bool) -> Any:
+        self._check_alive()
+        page = self._tabs.get(name)
+        if page is not None:
+            return page
+        if not reopen:
+            raise BrowserClosed("The tab is closed")
+        if self._context is None:
+            # The browser's first page becomes the tab, so run() still has no page
+            # and cannot mistake a blank one for a form it had open.
+            page = self._launch(main=False)
+        else:
+            try:
+                page = self._context.new_page()
+            except Exception as e:
+                logger.info("Could not open a tab: %s", type(e).__name__)
+                if self._page is None:  # nothing of the owner's can be lost
+                    self._discard_context()
+                raise BrowserError("The browser tab could not be opened") from e
+        self._tabs[name] = page
+        self._had_tab = True
+        page.on("close", lambda *_: self._forget_tab(name, page))
+        page.on("crash", lambda *_: self._forget_tab(name, page))
+        page.bring_to_front()
+        return page
+
+    def _launch(self, *, main: bool = True) -> Any:
         try:
             from playwright.sync_api import sync_playwright
 
@@ -176,7 +242,9 @@ class BrowserSession:
             self._context = context
             context.on("close", lambda *_: self._forget_context(context))
             pages = context.pages
-            page = self._adopt(pages[0] if pages else context.new_page())
+            page = pages[0] if pages else context.new_page()
+            if main:
+                self._adopt(page)
         except Exception as e:
             logger.error("Could not start the browser: %s", e)
             self._discard_context()
@@ -196,10 +264,16 @@ class BrowserSession:
             self._page = None
             logger.info("Browser page closed")
 
+    def _forget_tab(self, name: str, page: Any) -> None:
+        if self._tabs.get(name) is page:
+            del self._tabs[name]
+            logger.info("Browser tab %s closed", name)
+
     def _forget_context(self, context: Any) -> None:
         if self._context is context:
             self._context = None
             self._page = None
+            self._tabs.clear()
             logger.info("Browser closed")
 
     def _check_alive(self) -> None:
@@ -214,8 +288,11 @@ class BrowserSession:
             return
         if self._page is not None and self._page.is_closed():
             self._page = None
+        for name, page in list(self._tabs.items()):
+            if page.is_closed():
+                self._forget_tab(name, page)
 
-    def _translate(self, error: BaseException) -> BaseException:
+    def _translate(self, error: BaseException, tab: str | None) -> BaseException:
         """Errors caused by a closed or crashed page become BrowserClosed."""
         if isinstance(error, BrowserError):
             return error
@@ -227,7 +304,8 @@ class BrowserSession:
             return error
         self._check_alive()
         message = str(error).lower()
-        if self._page is None or any(text in message for text in _GONE_MESSAGES):
+        page = self._page if tab is None else self._tabs.get(tab)
+        if page is None or any(text in message for text in _GONE_MESSAGES):
             closed = BrowserClosed("The page or browser was closed")
             closed.__cause__ = error
             return closed
@@ -235,6 +313,7 @@ class BrowserSession:
 
     def _discard_context(self) -> None:
         context, self._context, self._page = self._context, None, None
+        self._tabs.clear()
         if context is not None:
             try:
                 context.close()

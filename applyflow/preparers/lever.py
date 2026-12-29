@@ -35,6 +35,7 @@ from answers.models import (
     Question,
     normalise_question,
 )
+from applyflow.employer_page import is_employer_page
 from applyflow.models import Page, PrepareOutcome, PrepareRequest, PrepareResult, QueueItem
 
 logger = logging.getLogger(__name__)
@@ -379,6 +380,8 @@ class LeverPreparer:
         self._settle(page)
         if urlsplit(page.url).netloc != HOST or not request.is_allowed(page.url):
             return self._failed("disallowed_by_rules", "redirected")
+        if not is_employer_page(page.url, request.item):
+            return self._failed("prepare_failed", "unexpected_page")
 
         selector = self._find_form(page)
         check = self._check(page, selector)

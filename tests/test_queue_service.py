@@ -181,7 +181,7 @@ class FakePostings:
             updated_at=None)
         self.rows[row_id] = SimpleNamespace(
             id=row_id, company_id=7, company_name="Acme", record=record,
-            closed_at=closed_at, decision=decision, first_seen_at="t")
+            closed_at=closed_at, decision=decision, matches=True, first_seen_at="t")
 
     def get(self, posting_id):
         if posting_id not in self.rows:
@@ -190,7 +190,7 @@ class FakePostings:
 
     def list_actionable(self):
         return [p for p in self.rows.values()
-                if p.closed_at is None and p.decision == "none"]
+                if p.closed_at is None and p.decision == "none" and p.matches]
 
     def set_decision(self, posting_id, decision):
         self.get(posting_id).decision = decision
@@ -247,12 +247,13 @@ class FakeDetector:
     def __init__(self):
         self.signal = PageSignal.FORM_OPEN
         self.text = ""
+        self.url = "https://example.test/done"
         self.fail: Exception | None = None
 
     def classify(self, page, platform):
         if self.fail:
             raise self.fail
-        return Detection(self.signal, self.text, "https://boards.test/done")
+        return Detection(self.signal, self.text, self.url)
 
 
 class FakeResume:
@@ -352,6 +353,7 @@ def test_refresh_is_idempotent_and_skips_what_cannot_be_prepared(tmp_path):
 
 @pytest.mark.parametrize("change, expected", [
     (lambda s: setattr(s.postings.rows[1], "closed_at", "t"), "posting_closed"),
+    (lambda s: setattr(s.postings.rows[1], "matches", False), "posting_unmatched"),
     (lambda s: setattr(s.postings.rows[1], "decision", "dismissed"), "posting_dismissed"),
     (lambda s: setattr(s.postings.rows[1], "decision", "applied"), "applied_by_hand"),
     (lambda s: s.applications.statuses.update(job1="applied"), "applied_by_hand"),
@@ -762,3 +764,14 @@ def test_approved_items_are_opened_one_by_one_and_left_at_submit(svc):
     svc.run_once()
     assert state(svc, 2) == S.PREPARING
     assert svc.store.get(1).submitted_by is None
+
+
+def test_thanks_on_another_page_is_not_proof(svc):
+    ready(svc)
+    svc.detector.url = "https://mail.example/inbox"
+    look(svc, PageSignal.CONFIRMED, "Thank you for applying")
+    assert state(svc) == S.READY
+    assert svc.evidence.rows == {}
+    svc.clock.advance(LAPSE_SECONDS)
+    look(svc, PageSignal.CONFIRMED, "Thank you for applying")
+    assert (state(svc), reason(svc)) == (S.UNKNOWN, "no_confirmation")

@@ -5,7 +5,8 @@
 export function escHtml(s) {
   const d = document.createElement('div');
   d.textContent = s;
-  return d.innerHTML;
+  // Quotes too: the result is also used inside attribute values.
+  return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 export function escAttr(s) {

@@ -25,6 +25,7 @@ Tests skip when Playwright or a browser is not installed.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -85,7 +86,9 @@ def ui_page(ui_browser):
 
 def render_index() -> str:
     env = Environment(loader=FileSystemLoader(str(ROOT / "templates")), autoescape=True)
-    return env.get_template("index.html").render(api_token="ui-test-token")
+    page = env.get_template("index.html").render(api_token="ui-test-token")
+    # CDN scripts are replaced by stubs here, which their real hashes would refuse.
+    return re.sub(r' (?:integrity|crossorigin)="[^"]*"', "", page)
 
 
 def _answer(route, value) -> None:

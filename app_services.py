@@ -26,6 +26,7 @@ from core import filter as job_filter
 from core.clock import SystemClock
 from core.events import EventBus, Worker
 from core.request_guard import RequestGuard
+from core.rescoring import Rescorer
 from db.answers_store import AnswersStore
 from db.applications_store import ApplicationsStore
 from db.coverage_store import CoverageStore
@@ -84,25 +85,27 @@ class Services:
     resolve_worker: Worker
     coverage_worker: Worker
     queue_worker: Worker
+    rescorer: Rescorer
     _stop: threading.Event = field(default_factory=threading.Event)
 
     def start(self, socketio: Any) -> None:
         """Call once, on the serving thread, just before socketio.run()."""
         socketio.start_background_task(self.bus.pump, socketio.emit, socketio.sleep, self._stop)
         for part in (self.resolve_worker, self.coverage_worker, self.queue_worker,
-                     self.queue, self.monitor):
+                     self.rescorer.worker, self.queue, self.monitor):
             try:
                 part.start()
             except NotImplementedError:
                 logger.warning("Not built yet: %s", type(part).__name__)
         self.resolve_worker.poke()
+        self.rescorer.request()     # config.json may have been edited while closed
 
     def stop(self) -> None:
         """Idempotent; called by app.graceful_shutdown()."""
         self._stop.set()
         for close in (self.monitor.stop, self.queue.stop, self.browser.close,
                       self.resolve_worker.stop, self.coverage_worker.stop,
-                      self.queue_worker.stop):
+                      self.queue_worker.stop, self.rescorer.worker.stop):
             try:
                 close()
             except NotImplementedError:
@@ -155,6 +158,7 @@ def build_services() -> Services:
         apply_method=lambda platform: settings.apply_method(load(), platform),
         app_can_fill=settings.app_can_fill,
         has_question_reader=lambda platform: platform in coverage.question_readers,
+        signing_in=sessions.signing_in,
     )
     answer_sheet = AnswerSheetService(
         store=queue_store, postings=postings, coverage_store=coverage_store,
@@ -173,6 +177,12 @@ def build_services() -> Services:
     coverage_worker = Worker("coverage", coverage.refresh_all, interval=300)
     queue_worker = Worker("queue-refresh", queue.refresh, interval=60)
 
+    rescorer = Rescorer(postings, load, bus)
+
+    # A poll that was already running may have scored with the previous settings.
+    bus.subscribe("postings_updated", lambda p: (
+        rescorer.request(p["company_id"])
+        if p.get("company_id") is not None and (p.get("new") or p.get("updated")) else None))
     bus.subscribe("watchlist_updated", lambda p: (
         resolve_worker.poke() if p.get("status") == "resolving" else None))
     for topic in ("postings_updated", "answers_changed", "legal_updated"):
@@ -187,5 +197,5 @@ def build_services() -> Services:
         monitor=monitor, browser=browser, evidence=evidence, queue_store=queue_store,
         queue=queue, answer_sheet=answer_sheet, sessions=sessions, needs_signin=needs_signin,
         session_report=SessionReport(sessions, watchlist), resolve_worker=resolve_worker,
-        coverage_worker=coverage_worker, queue_worker=queue_worker,
+        coverage_worker=coverage_worker, queue_worker=queue_worker, rescorer=rescorer,
     )

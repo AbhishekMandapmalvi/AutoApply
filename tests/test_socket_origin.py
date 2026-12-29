@@ -33,6 +33,9 @@ START_PATHS = {
 }
 
 
+_TOKENS: dict[int, str] = {}
+
+
 def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
@@ -62,6 +65,7 @@ def port(request, tmp_path_factory):
         "PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring",
         "AUTOAPPLY_PORT": str(port),
     }
+    env.pop("AUTOAPPLY_DEV", None)  # the token check is what a release runs
     log_path = home / "server.log"
     with log_path.open("w") as log:
         proc = subprocess.Popen(
@@ -70,21 +74,31 @@ def port(request, tmp_path_factory):
         )
         try:
             _wait_until_healthy(proc, port, log_path)
+            _TOKENS[port] = (home / ".autoapply" / ".api_token").read_text().strip()
             yield port
         finally:
             proc.kill()
             proc.wait(timeout=10)
 
 
-def _connect_polling(port: int, origin: str) -> None:
+def _connect_polling(port: int, origin: str | None, token: str | None = "valid") -> None:
     client = socketio.Client(reconnection=False)
     client.connect(
         f"http://127.0.0.1:{port}",
-        headers={"Origin": origin},
+        headers={} if origin is None else {"Origin": origin},
+        auth={"token": _TOKENS[port] if token == "valid" else token},
         transports=["polling"],
         wait_timeout=10,
     )
     client.disconnect()
+
+
+@pytest.mark.parametrize("token", [None, "", "wrong"])
+@pytest.mark.parametrize("origin", [None, "http://127.0.0.1:{port}"])
+def test_no_status_without_the_token(port, origin, token):
+    """A client that sends no Origin header passes the origin check."""
+    with pytest.raises(socketio.exceptions.ConnectionError):
+        _connect_polling(port, origin and origin.format(port=port), token)
 
 
 def _connect_websocket(port: int, origin: str) -> str:

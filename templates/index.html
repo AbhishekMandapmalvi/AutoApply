@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title data-i18n="app.page_title">AutoApply — Smart Job Application Dashboard</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.4/socket.io.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.4/socket.io.min.js" integrity="sha512-skuhu6jj+sQnhLq1Txsack8VfnIrX8wL+MTFilYlFFT/NuLJm7eya7zOROs39Jy5cjASMEWqxLzijRVmKhsqWQ==" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="/static/css/main.css">
 <link rel="stylesheet" href="/static/css/watchlist.css">
 <link rel="stylesheet" href="/static/css/postings.css">
@@ -210,7 +210,7 @@
           <label data-i18n="form.locations">Preferred Locations</label>
           <div class="tag-input-container">
             <div class="tag-input-row">
-              <div class="tag-input-wrap" id="wiz-locations-tags" data-field="locations" data-placeholder="e.g. New York, NY"></div>
+              <div class="tag-input-wrap" id="wiz-locations-tags" data-field="locations" data-keep-commas data-placeholder="e.g. New York, NY"></div>
               <button type="button" class="tag-add-btn" onclick="addTagFromInput('wiz-locations-tags')" data-i18n="button.add_tag">Add</button>
             </div>
             <div class="tag-suggestions" data-for="wiz-locations-tags">
@@ -441,7 +441,7 @@
           <option value="indeed">Indeed</option>
         </select>
         <input type="text" class="form-control" id="filter-search" placeholder="Search jobs..." data-i18n-placeholder="placeholder.search" oninput="debounceSearch()" aria-label="Search jobs">
-        <button class="btn btn-ghost btn-sm" onclick="exportCSV()" data-i18n="button.export_csv">Export CSV</button>
+        <button class="btn btn-ghost btn-sm" id="export-csv" onclick="exportCSV()" data-i18n="button.export_csv">Export CSV</button>
       </div>
     </div>
     <div class="card">
@@ -993,7 +993,7 @@
           <label data-i18n="form.locations">Preferred Locations</label>
           <div class="tag-input-container">
             <div class="tag-input-row">
-              <div class="tag-input-wrap" id="set-locations-tags" data-field="locations" data-placeholder="e.g. New York, NY"></div>
+              <div class="tag-input-wrap" id="set-locations-tags" data-field="locations" data-keep-commas data-placeholder="e.g. New York, NY"></div>
               <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-locations-tags')" data-i18n="button.add_tag">Add</button>
             </div>
             <div class="tag-suggestions" data-for="set-locations-tags">
@@ -1019,24 +1019,44 @@
           <input type="number" class="form-control" id="set-salary" style="max-width:220px">
         </div>
         <div class="form-group">
-          <label data-i18n="form.keywords_include">Keywords to Include</label>
+          <label id="set-include-label" data-i18n="form.keywords_include">Keywords to Include</label>
           <div class="tag-input-container">
             <div class="tag-input-row">
               <div class="tag-input-wrap" id="set-include-tags" data-field="include_keywords" data-placeholder="e.g. Python, AWS"></div>
               <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-include-tags')" data-i18n="button.add_tag">Add</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_include">Jobs must mention these keywords to pass the filter.</div>
+            <div class="form-hint" id="set-include-hint" data-i18n="form.hint_include">Jobs must mention these keywords to pass the filter.</div>
           </div>
         </div>
         <div class="form-group">
-          <label data-i18n="form.keywords_exclude">Keywords to Exclude</label>
+          <label id="set-exclude-label" data-i18n="form.keywords_exclude">Keywords to Exclude</label>
           <div class="tag-input-container">
             <div class="tag-input-row">
               <div class="tag-input-wrap" id="set-exclude-tags" data-field="exclude_keywords" data-placeholder="e.g. Intern, Unpaid"></div>
               <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-exclude-tags')" data-i18n="button.add_tag">Add</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_exclude">Jobs with these keywords are automatically skipped.</div>
+            <div class="form-hint" id="set-exclude-hint" data-i18n="form.hint_exclude">Jobs with these keywords are automatically skipped.</div>
           </div>
+        </div>
+        <div class="form-group">
+          <label id="set-blacklist-label" data-i18n="settings.company_blacklist">Companies to Skip</label>
+          <div class="tag-input-container">
+            <div class="tag-input-row">
+              <div class="tag-input-wrap" id="set-blacklist-tags" data-keep-commas data-placeholder="e.g. Example Corp"></div>
+              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-blacklist-tags')" data-i18n="button.add_tag">Add</button>
+            </div>
+            <div class="form-hint" id="set-blacklist-hint" data-i18n="settings.hint_company_blacklist">Postings from companies with these names are never matched. Press Enter to add a name.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="set-min-score" data-i18n="settings.min_score">Minimum Match Score</label>
+          <input type="number" class="form-control" id="set-min-score" min="0" max="100" step="1" aria-describedby="set-min-score-hint" style="max-width:220px">
+          <div class="form-hint" id="set-min-score-hint" data-i18n="settings.hint_min_score">From 0 to 100. Only postings that score at least this are listed and queued.</div>
+        </div>
+        <div class="form-group">
+          <label for="set-polls-per-day" data-i18n="settings.polls_per_day">Checks per Day</label>
+          <input type="number" class="form-control" id="set-polls-per-day" min="1" max="24" step="1" aria-describedby="set-polls-hint" style="max-width:220px">
+          <div class="form-hint" id="set-polls-hint" data-i18n="settings.hint_polls_per_day">How often each watched company is checked for postings, from 1 to 24.</div>
         </div>
         <div class="form-group">
           <label data-i18n="form.experience_levels">Experience Levels</label>
@@ -1146,6 +1166,7 @@
         <div style="margin-top:12px;">
           <button class="btn btn-success" onclick="saveSettings()" data-i18n="button.save_settings">Save Settings</button>
           <span id="settings-saved-msg" class="hidden" style="margin-left:12px; color:var(--success); font-weight:600;">Saved!</span>
+          <span id="settings-error-msg" role="alert" style="margin-left:12px; color:var(--danger); font-weight:600;"></span>
         </div>
       </div>
     </div>
