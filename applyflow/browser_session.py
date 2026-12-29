@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Any, TypeVar, cast
 
 from applyflow.models import Page
-from bot.browser import _find_system_chrome
 from config import settings
+from core.chrome import find_system_chrome
 
 T = TypeVar("T")
 
@@ -168,7 +168,7 @@ class BrowserSession:
             if not self.headless:
                 options["no_viewport"] = True  # the page follows the window size
             # The same browser the sign-in window uses, so the profile matches.
-            chrome = _find_system_chrome()
+            chrome = find_system_chrome()
             if chrome:
                 options["executable_path"] = chrome
             context = self._playwright.chromium.launch_persistent_context(
