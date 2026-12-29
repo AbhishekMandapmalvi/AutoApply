@@ -1,8 +1,543 @@
 /* STORED INFORMATION - #stored-info-root
-   Scaffold stub (#130); implemented by #153. Build markup under its own root in
-   init() (once), refresh data in load() (each time the screen is shown).
-   Contract: SAD-TASK-032 section 8. */
+   View and edit profile fields, standing answers and essays, grouped by
+   category. Sensitive values stay out of the DOM until revealed.
+   Contract: SAD-TASK-032 sections 6 and 8. */
+import { t, getLocale } from './i18n.js';
+import { apiJson, subscribe } from './live.js';
 
-export function init() {}
+const CATEGORIES = ['general', 'eligibility', 'legal', 'demographic'];
+const VALUE_TYPES = ['text', 'choice', 'multi_choice', 'boolean', 'number', 'date'];
+const MASK = '••••••';
 
-export function load() {}
+// Canonical keys (answers/models.py). `question` is matching data sent to the
+// server, so it stays English whatever the UI language; rows show the
+// translated `keys.*` label.
+const profile = (name, question) => ({
+  key: `profile.${name}`, kind: 'profile', type: 'text', category: 'general', question,
+});
+const standing = (key, type, category, question) => ({
+  key, kind: 'standing', type, category, question,
+});
+const KEYS = [
+  profile('first_name', 'First name'),
+  profile('last_name', 'Last name'),
+  profile('preferred_name', 'Preferred name'),
+  profile('email', 'Email'),
+  profile('phone', 'Phone'),
+  profile('phone_country_code', 'Phone country code'),
+  profile('address_line1', 'Address line 1'),
+  profile('address_line2', 'Address line 2'),
+  profile('city', 'City'),
+  profile('state', 'State or region'),
+  profile('zip_code', 'Postal code'),
+  profile('country', 'Country'),
+  profile('location', 'Location'),
+  profile('linkedin_url', 'LinkedIn profile'),
+  profile('portfolio_url', 'Portfolio website'),
+  profile('github_url', 'GitHub profile'),
+  standing('standing.work_authorization', 'boolean', 'eligibility',
+    'Are you authorized to work in this country?'),
+  standing('standing.requires_sponsorship', 'boolean', 'eligibility',
+    'Will you require visa sponsorship?'),
+  standing('standing.salary_expectation', 'text', 'general', 'Salary expectation'),
+  standing('standing.start_date', 'text', 'general', 'Earliest start date'),
+  standing('standing.willing_to_relocate', 'boolean', 'general', 'Are you willing to relocate?'),
+  standing('standing.years_experience', 'number', 'general', 'Years of experience'),
+  standing('demographic.gender', 'choice', 'demographic', 'Gender'),
+  standing('demographic.race_ethnicity', 'choice', 'demographic', 'Race or ethnicity'),
+  standing('demographic.hispanic_latino', 'choice', 'demographic', 'Hispanic or Latino'),
+  standing('demographic.veteran_status', 'choice', 'demographic', 'Veteran status'),
+  standing('demographic.disability_status', 'choice', 'demographic', 'Disability status'),
+];
+const KEY_DEFS = new Map(KEYS.map(def => [def.key, def]));
+
+const ui = {};               // static elements built by init()
+const rows = new Map();      // row id -> <li>
+const signatures = new WeakMap(); // <li> -> what it was built from
+const revealed = new Set();  // answer ids whose value is shown
+let answers = [];
+let editing = null;          // state of the open form, or null
+
+const tr = (key, params) => t(`stored-info.${key}`, params);
+const keyLabel = key => tr(`keys.${key.replace('.', '_')}`);
+
+/* ── DOM helpers ─────────────────────────────────────────────── */
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) {
+    if (value === undefined || value === null) continue;
+    if (name === 'i18n') {
+      node.dataset.i18n = `stored-info.${value}`;
+      node.textContent = tr(value);
+    } else if (name === 'class') node.className = value;
+    else if (name === 'text') node.textContent = value;
+    else node.setAttribute(name, value);
+  }
+  node.append(...children.filter(Boolean));
+  return node;
+}
+
+function button(labelKey, style, onClick, props = {}) {
+  const node = el('button', { type: 'button', class: `btn btn-sm ${style}`, i18n: labelKey, ...props });
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function announce(message) {
+  const status = document.getElementById('screen-stored-info-status');
+  if (status) status.textContent = message;
+}
+
+function showError(message) {
+  ui.error.textContent = message;
+}
+
+/* ── Values ──────────────────────────────────────────────────── */
+
+function formatValue(value) {
+  if (typeof value === 'boolean') return tr(value ? 'yes' : 'no');
+  if (Array.isArray(value)) return value.join(', ');
+  return String(value ?? '');
+}
+
+/** The control for one value type, filled with `value`. */
+function valueControl(type, kind, value) {
+  const props = { id: 'stored-info-value', class: 'form-input' };
+  if (type === 'boolean') {
+    const select = el('select', props,
+      el('option', { value: '', i18n: 'choose' }),
+      el('option', { value: 'true', i18n: 'yes' }),
+      el('option', { value: 'false', i18n: 'no' }));
+    if (typeof value === 'boolean') select.value = String(value);
+    return select;
+  }
+  let node;
+  if (type === 'multi_choice' || kind === 'essay') {
+    node = el('textarea', { ...props, rows: kind === 'essay' ? 8 : 4, maxlength: 10000 });
+    node.value = Array.isArray(value) ? value.join('\n') : String(value ?? '');
+  } else {
+    const inputType = type === 'number' || type === 'date' ? type : 'text';
+    node = el('input', {
+      ...props, type: inputType, autocomplete: 'off',
+      step: type === 'number' ? 'any' : undefined,
+      maxlength: inputType === 'text' ? 10000 : undefined,
+    });
+    node.value = String(value ?? '');
+  }
+  return node;
+}
+
+function readValue(type, control) {
+  const raw = control.value.trim();
+  if (type === 'boolean') return raw === 'true';
+  if (type === 'number') return Number(raw);
+  if (type === 'multi_choice') return raw.split('\n').map(s => s.trim()).filter(Boolean);
+  return raw;
+}
+
+/* ── Form (add and edit) ─────────────────────────────────────── */
+
+function field(id, labelKey, control, hintKey) {
+  const hint = hintKey
+    ? el('span', { class: 'form-hint', id: `${id}-hint`, i18n: hintKey }) : null;
+  if (hint) control.setAttribute('aria-describedby', hint.id);
+  return el('div', { class: 'form-group' },
+    el('label', { for: id, i18n: labelKey }), control, hint);
+}
+
+function selectControl(id, prefix, values, current) {
+  const select = el('select', { id, class: 'form-input' },
+    ...values.map(v => el('option', { value: v, i18n: `${prefix}.${v}` })));
+  select.value = current;
+  return select;
+}
+
+/** Open the form for `answer` (edit), a canonical `def` (add) or neither. */
+function openForm({ answer = null, def = null, opener }) {
+  const keyDef = def || (answer && KEY_DEFS.get(answer.key)) || null;
+  editing = {
+    answer,
+    def: keyDef,
+    opener,
+    kind: answer ? answer.kind : keyDef ? keyDef.kind : 'standing',
+    type: keyDef ? keyDef.type : answer ? answer.value_type : 'text',
+    // A sensitive value is not put in the form until the owner asks for it.
+    hidden: !!answer && answer.sensitive && !revealed.has(answer.id),
+  };
+  renderForm();
+}
+
+function closeForm() {
+  if (!editing) return;
+  const { opener } = editing;
+  editing = null;
+  ui.formHost.replaceChildren();
+  if (opener && opener.isConnected) opener.focus();
+  else ui.addButton.focus();
+}
+
+function renderValueSlot(value) {
+  if (editing.hidden) {
+    const show = button('reveal_to_edit', 'btn-ghost', () => {
+      editing.hidden = false;
+      renderValueSlot(editing.answer.value);
+      editing.control.focus();
+    }, { id: 'stored-info-reveal-value' });
+    editing.control = null;
+    editing.slot.replaceChildren(el('div', { class: 'form-group' },
+      el('span', { class: 'stored-info-mask', 'aria-hidden': 'true', text: MASK }), show));
+    return;
+  }
+  editing.control = valueControl(editing.type, editing.kind, value);
+  const hint = editing.type === 'multi_choice' ? 'one_per_line'
+    : editing.type === 'choice' ? 'choice_hint' : null;
+  editing.slot.replaceChildren(field('stored-info-value', 'value', editing.control, hint));
+}
+
+function renderForm() {
+  const { answer, def } = editing;
+  const controls = {};
+  editing.slot = el('div');
+
+  const title = def ? keyLabel(def.key) : tr(answer ? 'edit_title' : 'add_title');
+  const form = el('form',
+    { class: 'card stored-info-form', 'aria-labelledby': 'stored-info-form-title', novalidate: '' },
+    el('h3', { id: 'stored-info-form-title', text: title }));
+
+  if (!def && !answer) {
+    controls.kind = selectControl('stored-info-kind', 'kinds', ['standing', 'essay'], editing.kind);
+    form.append(field('stored-info-kind', 'kind', controls.kind));
+  }
+  if (!def) {
+    controls.question = el('input', {
+      id: 'stored-info-question', class: 'form-input', type: 'text',
+      maxlength: 10000, autocomplete: 'off',
+    });
+    controls.question.value = answer ? answer.question : '';
+    controls.category = selectControl('stored-info-category', 'categories', CATEGORIES,
+      answer ? answer.category : 'general');
+    controls.type = selectControl('stored-info-type', 'types', VALUE_TYPES, editing.type);
+    const typeField = field('stored-info-type', 'value_type', controls.type);
+    typeField.classList.toggle('hidden', editing.kind === 'essay');
+    form.append(
+      field('stored-info-question', 'question', controls.question),
+      field('stored-info-category', 'category', controls.category),
+      typeField);
+    // A new type or kind needs a new control.
+    const retype = () => {
+      editing.kind = controls.kind ? controls.kind.value : editing.kind;
+      if (editing.kind === 'essay') controls.type.value = 'text';
+      editing.type = controls.type.value;
+      typeField.classList.toggle('hidden', editing.kind === 'essay');
+      editing.hidden = false;
+      renderValueSlot('');
+    };
+    controls.type.addEventListener('change', retype);
+    if (controls.kind) controls.kind.addEventListener('change', retype);
+  }
+
+  controls.company = el('input', {
+    id: 'stored-info-company', class: 'form-input', type: 'text',
+    maxlength: 200, autocomplete: 'off',
+  });
+  controls.company.value = (answer && answer.company) || '';
+  controls.error = el('p', { class: 'stored-info-error', role: 'alert' });
+  controls.save = el('button', { type: 'submit', class: 'btn btn-sm btn-primary', i18n: 'save' });
+
+  form.append(
+    editing.slot,
+    field('stored-info-company', 'company', controls.company, 'company_hint'),
+    controls.error,
+    el('div', { class: 'stored-info-actions' },
+      controls.save, button('cancel', 'btn-ghost', closeForm)));
+  form.addEventListener('submit', e => { e.preventDefault(); save(controls); });
+  form.addEventListener('keydown', e => { if (e.key === 'Escape') closeForm(); });
+
+  renderValueSlot(answer ? answer.value : '');
+  ui.formHost.replaceChildren(form);
+  (controls.kind || controls.question || editing.control || controls.company).focus();
+  form.scrollIntoView({ block: 'nearest' });
+}
+
+async function save(controls) {
+  const current = editing;
+  const { answer, def } = current;
+  const company = controls.company.value.trim();
+  const question = controls.question ? controls.question.value.trim() : null;
+  const fail = message => { controls.error.textContent = message; };
+  const body = {};
+
+  if (question === '') return fail(tr('question_required'));
+  if (current.control) {
+    if (!current.control.value.trim()) return fail(tr('value_required'));
+    body.value = readValue(current.type, current.control);
+  }
+  // PATCH treats a missing company as "unchanged", so it cannot be cleared.
+  if (answer && answer.company && !company) return fail(tr('company_cannot_clear'));
+
+  if (answer) {
+    if (question !== null) body.question = question;
+    if (!def) {
+      body.category = controls.category.value;
+      if ('value' in body) body.value_type = current.type;
+    }
+    if (company && company !== answer.company) body.company = company;
+  } else {
+    Object.assign(body, def
+      ? { kind: def.kind, key: def.key, question: def.question, value_type: def.type, category: def.category }
+      : { kind: current.kind, question, value_type: current.type, category: controls.category.value });
+    if (company) body.company = company;
+  }
+
+  // A flag, not `disabled`: disabling the button would drop keyboard focus.
+  if (current.busy) return;
+  current.busy = true;
+  try {
+    const saved = await apiJson(answer ? `/api/answers/${answer.id}` : '/api/answers',
+      { method: answer ? 'PATCH' : 'POST', body });
+    if (editing === current) closeForm();
+    announce(tr('saved'));
+    await refresh();
+    // A new row replaces the control that opened the form.
+    const row = !answer && saved && rows.get(`a${saved.id}`);
+    if (row) row.querySelector('button').focus();
+  } catch (e) {
+    fail(e.message);
+  } finally {
+    current.busy = false;
+  }
+}
+
+/* ── List ────────────────────────────────────────────────────── */
+
+function answerRow(answer) {
+  const name = KEY_DEFS.has(answer.key) ? keyLabel(answer.key) : answer.question;
+  const masked = answer.sensitive && !revealed.has(answer.id);
+  const value = el('span', { class: 'stored-info-value', id: `stored-info-v${answer.id}` });
+  if (masked) {
+    value.append(
+      el('span', { class: 'stored-info-mask', 'aria-hidden': 'true', text: MASK }),
+      el('span', { class: 'sr-only', i18n: 'hidden_value' }));
+  } else {
+    value.textContent = formatValue(answer.value);
+  }
+
+  const meta = [tr(`kinds.${answer.kind}`)];
+  if (answer.company) meta.push(tr('only_for', { company: answer.company }));
+
+  const actions = el('div', { class: 'stored-info-actions' });
+  if (answer.sensitive) {
+    actions.append(button(masked ? 'reveal' : 'hide', 'btn-ghost', () => {
+      if (!revealed.delete(answer.id)) revealed.add(answer.id);
+      render();
+    }, {
+      'data-action': 'reveal',
+      'aria-pressed': String(!masked),
+      'aria-controls': value.id,
+      'aria-label': tr(masked ? 'reveal_named' : 'hide_named', { name }),
+    }));
+  }
+  actions.append(
+    button('edit', 'btn-ghost', e => openForm({ answer, opener: e.currentTarget }),
+      { 'data-action': 'edit', 'aria-label': tr('edit_named', { name }) }),
+    button('delete', 'btn-ghost', () => remove(answer, name),
+      { 'data-action': 'delete', 'aria-label': tr('delete_named', { name }) }));
+
+  return [
+    el('div', { class: 'stored-info-text' },
+      el('span', { class: 'stored-info-name', text: name }),
+      value,
+      el('span', { class: 'stored-info-meta', text: meta.join(' · ') })),
+    actions,
+  ];
+}
+
+function unsetRow(def) {
+  const name = keyLabel(def.key);
+  return [
+    el('div', { class: 'stored-info-text' },
+      el('span', { class: 'stored-info-name', text: name }),
+      el('span', { class: 'stored-info-unset', i18n: 'not_set' })),
+    el('div', { class: 'stored-info-actions' },
+      button('add', 'btn-ghost', e => openForm({ def, opener: e.currentTarget }),
+        { 'data-action': 'add', 'aria-label': tr('add_named', { name }) })),
+  ];
+}
+
+/** The rows of one category: canonical keys in order, then everything else. */
+function entries(category) {
+  const out = [];
+  const used = new Set();
+  const addAnswer = a => {
+    used.add(a.id);
+    out.push({ id: `a${a.id}`, data: a, build: () => answerRow(a) });
+  };
+  for (const def of KEYS.filter(d => d.category === category)) {
+    const stored = answers.filter(a => a.key === def.key);
+    stored.forEach(addAnswer);
+    if (!stored.some(a => !a.company)) {
+      out.push({ id: `k${def.key}`, data: def.key, build: () => unsetRow(def) });
+    }
+  }
+  // A keyed answer is listed with its key above, whatever its category says.
+  answers
+    .filter(a => a.category === category && !used.has(a.id) && !KEY_DEFS.has(a.key))
+    .sort((a, b) => a.id - b.id)
+    .forEach(addAnswer);
+  return out;
+}
+
+// Rows are updated in place so keyboard focus survives a refresh.
+function render() {
+  const focused = document.activeElement;
+  const focusRow = focused && focused.closest ? focused.closest('.stored-info-row') : null;
+  const focusAction = focusRow && focused.dataset.action;
+  const focusId = focusRow && focusRow.dataset.row;
+
+  const seen = new Set();
+  for (const category of CATEGORIES) {
+    const list = ui.lists[category];
+    entries(category).forEach((entry, index) => {
+      let row = rows.get(entry.id);
+      if (!row) {
+        row = el('li', { class: 'stored-info-row', 'data-row': entry.id });
+        rows.set(entry.id, row);
+      }
+      const signature = JSON.stringify([getLocale(), entry.data, revealed.has(entry.data.id)]);
+      if (signatures.get(row) !== signature) {
+        row.replaceChildren(...entry.build());
+        // Kept off the element: the signature holds the value.
+        signatures.set(row, signature);
+      }
+      if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
+      seen.add(entry.id);
+    });
+  }
+  for (const [id, row] of rows) {
+    if (!seen.has(id)) {
+      row.remove();
+      rows.delete(id);
+    }
+  }
+
+  if (focusAction && !focused.isConnected) {
+    const row = rows.get(focusId);
+    const target = row && row.querySelector(`[data-action="${focusAction}"]`);
+    (target || ui.addButton).focus();
+  }
+}
+
+async function refresh() {
+  try {
+    const list = await apiJson('/api/answers');
+    answers = Array.isArray(list) ? list : [];
+  } catch (e) {
+    ui.loadFailed = true;
+    showError(e.message);
+    return;
+  }
+  if (ui.loadFailed) {
+    ui.loadFailed = false;
+    showError('');
+  }
+  render();
+}
+
+/* ── Actions ─────────────────────────────────────────────────── */
+
+async function act(request, done) {
+  showError('');
+  try {
+    const result = await request();
+    announce(done(result));
+  } catch (e) {
+    showError(e.message);
+  }
+  await refresh();
+}
+
+function remove(answer, name) {
+  if (!window.confirm(tr('confirm_delete', { name }))) return;
+  act(() => apiJson(`/api/answers/${answer.id}`, { method: 'DELETE' }), () => tr('deleted'));
+}
+
+function deleteAll() {
+  if (!window.confirm(tr('confirm_delete_all'))) return;
+  closeForm();
+  ui.report.replaceChildren();
+  act(() => apiJson('/api/answers', { method: 'DELETE', body: { confirm: 'DELETE' } }),
+    () => tr('all_deleted'));
+}
+
+function exportAll() {
+  act(async () => {
+    const data = await apiJson('/api/answers/export');
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const link = el('a', { href: url, download: 'stored-info.json' });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, () => tr('exported'));
+}
+
+function importExisting() {
+  ui.report.replaceChildren();
+  act(() => apiJson('/api/answers/import', { method: 'POST' }), result => {
+    const imported = (result && result.imported) || [];
+    const skipped = (result && result.skipped) || [];
+    const summary = tr('import_done', { imported: imported.length, skipped: skipped.length });
+    ui.report.replaceChildren(
+      el('p', { text: summary }),
+      el('ul', {}, ...skipped.map(item => el('li', {
+        text: `${item.question}: ${t(`common.reason.${item.reason}`)}`,
+      }))));
+    return summary;
+  });
+}
+
+/* ── Screen module ───────────────────────────────────────────── */
+
+export function init() {
+  const root = document.getElementById('stored-info-root');
+  if (!root || ui.lists) return;
+
+  ui.addButton = button('add_answer', 'btn-primary',
+    e => openForm({ opener: e.currentTarget }), { id: 'stored-info-add' });
+  ui.error = el('p', { class: 'stored-info-error', role: 'alert' });
+  ui.formHost = el('div');
+  ui.report = el('div', { class: 'stored-info-report' });
+  ui.lists = {};
+
+  const sections = CATEGORIES.map(category => {
+    const headingId = `stored-info-h-${category}`;
+    ui.lists[category] = el('ul', { class: 'stored-info-list' });
+    return el('section', {
+      class: 'card stored-info-section', 'data-category': category, 'aria-labelledby': headingId,
+    }, el('h3', { id: headingId, i18n: `categories.${category}` }), ui.lists[category]);
+  });
+
+  root.append(
+    el('p', { class: 'form-hint', i18n: 'intro' }),
+    el('div', { class: 'stored-info-toolbar' },
+      ui.addButton,
+      button('import', 'btn-ghost', importExisting, { id: 'stored-info-import' }),
+      button('export', 'btn-ghost', exportAll, { id: 'stored-info-export' }),
+      button('delete_all', 'btn-danger', deleteAll, { id: 'stored-info-delete-all' })),
+    ui.error, ui.report, ui.formHost, ...sections);
+
+  subscribe('stored-info', ['answers_changed'], refresh);
+}
+
+export function load() {
+  if (!ui.lists) return;
+  // Showing the screen again masks everything again.
+  revealed.clear();
+  if (editing && editing.answer && editing.answer.sensitive) closeForm();
+  ui.report.replaceChildren();
+  showError('');
+  render();
+  return refresh();
+}
