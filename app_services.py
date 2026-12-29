@@ -17,6 +17,7 @@ from applyflow.answer_sheet import AnswerSheetService
 from applyflow.browser_session import BrowserSession
 from applyflow.evidence import ConfirmationDetector, EvidenceStore
 from applyflow.gate import create_gate
+from applyflow.limits import ApplicationLimits
 from applyflow.needs_signin import NeedsSignin
 from applyflow.queue_service import QueueService
 from applyflow.session_report import SessionReport
@@ -159,6 +160,7 @@ def build_services() -> Services:
         app_can_fill=settings.app_can_fill,
         has_question_reader=lambda platform: platform in coverage.question_readers,
         signing_in=sessions.signing_in,
+        limits=ApplicationLimits(db_path),
     )
     answer_sheet = AnswerSheetService(
         store=queue_store, postings=postings, coverage_store=coverage_store,

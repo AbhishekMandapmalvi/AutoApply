@@ -51,6 +51,21 @@ def _posting_json(posting: Posting) -> dict[str, Any]:
     }
 
 
+def _with_limits(postings: list[Posting]) -> list[dict[str, Any]]:
+    """`limit_until` is added where the company's application limit is reached (#207)."""
+    queue = getattr(services(), "queue", None)
+    limits = queue.limits if queue is not None else None
+    reached = limits.reached(p.company_name for p in postings) if limits else {}
+    result = []
+    for posting in postings:
+        hold = reached.get(posting.company_name)
+        data = _posting_json(posting)
+        if hold:
+            data["limit_until"] = hold.until
+        result.append(data)
+    return result
+
+
 def _publish(company_id: int | None, updated: int) -> None:
     services().bus.publish(
         "postings_updated",
@@ -77,7 +92,7 @@ def list_postings():
     store = services().postings
     items, total = store.list_page(**filters, limit=limit, offset=offset)
     return jsonify({
-        "items": [_posting_json(p) for p in items],
+        "items": _with_limits(items),
         "total": total,
         "new_count": store.new_count(),
     })

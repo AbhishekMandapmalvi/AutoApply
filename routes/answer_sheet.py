@@ -12,6 +12,7 @@ from flask import Blueprint, jsonify
 
 from answers.resume_file import ResumeError
 from applyflow.answer_sheet import SheetError
+from applyflow.queue_service import QueueError
 from applyflow.states import InvalidTransition
 from config.settings import apply_method, load_config, save_config
 from db.errors import NotFound
@@ -31,6 +32,7 @@ def _not_found(error: NotFound):
 
 
 @answer_sheet_bp.errorhandler(SheetError)
+@answer_sheet_bp.errorhandler(QueueError)
 @answer_sheet_bp.errorhandler(ResumeError)
 @answer_sheet_bp.errorhandler(InvalidTransition)
 def _conflict(error):
@@ -95,6 +97,7 @@ def get_sheet(item_id: int):
 
 @answer_sheet_bp.route("/api/queue/<int:item_id>/answer-sheet/open", methods=["POST"])
 def open_in_browser(item_id: int):
+    services().queue.check_limit(item_id)
     services().answer_sheet.open_in_browser(item_id)
     return jsonify({"opened": True})
 
