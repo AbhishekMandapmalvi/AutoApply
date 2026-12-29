@@ -23,15 +23,23 @@ _DEFAULT_POLLS_PER_DAY = 4
 
 
 class _WakeEvent(threading.Event):
-    """The poller waits on this between rounds, which is when a finished round
-    can be announced."""
+    """The poller has no end-of-round signal, but it clears this before each round
+    and waits on it afterwards: the first wait after a clear calls `after_round`.
+    It waits in short slices, so later waits of the same pause call nothing."""
 
-    def __init__(self, before_wait: Callable[[], None]) -> None:
+    def __init__(self, after_round: Callable[[], None]) -> None:
         super().__init__()
-        self._before_wait = before_wait
+        self._after_round = after_round
+        self._round_open = True
+
+    def clear(self) -> None:
+        self._round_open = True
+        super().clear()
 
     def wait(self, timeout: float | None = None) -> bool:
-        self._before_wait()
+        if self._round_open:
+            self._round_open = False
+            self._after_round()
         return super().wait(timeout)
 
 

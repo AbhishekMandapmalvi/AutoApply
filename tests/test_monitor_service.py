@@ -63,6 +63,7 @@ class FakePoller:
     def run_forever(self, stop, paused, wake, force):
         self.threads += 1
         while not stop.is_set():
+            wake.clear()
             if not paused.is_set():
                 forced = force.is_set()
                 force.clear()
@@ -70,7 +71,6 @@ class FakePoller:
                 self.rounds.put(forced)
             self.idle.put(paused.is_set())
             wake.wait(WAIT * 4)
-            wake.clear()
         self.ended.set()
 
 
@@ -234,19 +234,39 @@ def test_finished_round_is_announced_only_when_something_was_polled(make):
     service.start()
     poller.idle.get(timeout=WAIT)
     events(service)
+    announced: queue.Queue = queue.Queue()
+    service.bus.subscribe("monitor_status", announced.put)
 
     service.wake()                       # a round that polls nothing
     poller.idle.get(timeout=WAIT)
-    assert events(service) == []
 
     def poll():
         service.watchlist.companies = [company(1, last_polled_at="2026-01-01T06:00:00Z")]
 
     poller.on_round = poll
     service.wake()
-    poller.idle.get(timeout=WAIT)
-    service.stop(WAIT)                   # joins, so the announcement is done
-    assert events(service)[0] == {"running": True, "paused": False}
+    assert announced.get(timeout=WAIT) == {"running": True, "paused": False}
+    assert announced.empty()             # nothing for the round that polled nothing
+
+
+def test_the_round_is_checked_once_however_often_the_poller_waits(make):
+    reads = []
+    poller = FakePoller()
+    done = threading.Event()
+
+    def sliced(stop, paused, wake, force):
+        wake.clear()
+        for _ in range(5):
+            wake.wait(0)
+        done.set()
+        stop.wait(WAIT)
+
+    poller.run_forever = sliced
+    service = make(poller=poller)
+    service.watchlist.list_all = lambda: reads.append(1) or []
+    service.start()
+    assert done.wait(WAIT)
+    assert len(reads) == 2               # once at start, once for the round
 
 
 def test_unreadable_watchlist_does_not_end_the_thread(make):
