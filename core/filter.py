@@ -134,6 +134,19 @@ def _place(part: str, after_remote: bool) -> str:
     return _PLACE_ALIASES.get(name, _US_STATES.get(name, name))
 
 
+def same_place(stored: str, offered: str) -> bool:
+    """Whether a full place name, as "Austin, Texas, United States", is the stored place,
+    as "Austin, TX". Every part that was stored has to agree."""
+    mine, theirs = ([_place(p, False) for p in text.split(",") if p.strip()]
+                    for text in (stored, offered))
+    if not mine or not theirs or theirs[0] not in (mine[0], f"{mine[0]} city"):
+        return False
+    wanted = set(mine[1:])
+    if wanted & _STATE_NAMES:
+        wanted.add("united states")
+    return wanted <= set(theirs[1:])
+
+
 def _parse_location(text: str) -> list[tuple[bool, list[str]]]:
     """Split a location into (is_remote, parts) for each office or region listed."""
     places = []

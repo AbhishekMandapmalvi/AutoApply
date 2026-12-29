@@ -108,7 +108,9 @@ function wire(id, spec) {
     input.setAttribute('aria-expanded', 'true');
   };
   control.addEventListener('click', open);
-  if (spec.search) input.addEventListener('input', () => setTimeout(open, 50));
+  // As on the real page (seen 2026-12-28): the first text entered opens no list.
+  let entries = 0;
+  if (spec.search) input.addEventListener('input', () => { if (entries++) setTimeout(open, 50); });
   input.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 }
 """
@@ -450,6 +452,19 @@ def test_reports_required_fields_it_could_not_fill(browser_page, resume):
     assert _selected(browser_page, "question_20431014004") == ""
     assert _selected(browser_page, "candidate-location") == ""
     assert _value(browser_page, "candidate-location") == ""
+    served.assert_never_submitted()
+
+
+def test_a_city_with_a_state_abbreviation_is_found(browser_page, resume):
+    """The profile stores "Springfield, IL"; the page knows full names only."""
+    served = Served(browser_page, scripted_page())
+    stored = Stored({**FIGMA_ANSWERS, "location": "Springfield, IL"})
+
+    result = _prepare(browser_page, resume, stored, _listed("job_questions_figma"))
+
+    assert "location" in result.filled
+    assert (_selected(browser_page, "candidate-location")
+            == "Springfield, Illinois, United States")
     served.assert_never_submitted()
 
 

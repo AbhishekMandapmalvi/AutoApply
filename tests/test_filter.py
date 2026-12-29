@@ -13,6 +13,7 @@ import pytest
 
 from core.filter import (
     _extract_salary_number,
+    same_place,
     score_posting,
 )
 from monitor.models import Platform, PostingRecord
@@ -276,3 +277,18 @@ class TestScorePostingRealFixtures:
             if _score(cfg, location=job["categories"]["location"]).score == 100
         ]
         assert found == ["Washington, D.C."]
+
+
+@pytest.mark.parametrize(("stored", "offered", "same"), [
+    ("Austin, TX", "Austin, Texas, United States", True),
+    ("Austin, Texas, United States", "Austin, Texas, United States", True),
+    ("New York, NY", "New York City, New York, United States", True),
+    ("Austin, TX", "Austin, Minnesota, United States", False),
+    ("Austin, TX", "Austintown, Ohio, United States", False),
+    ("Atlanta, GA", "Atlanta, Georgia", False),
+    ("London, United Kingdom", "London, Ontario, Canada", False),
+    ("London, United Kingdom", "London, England, United Kingdom", True),
+    ("", "Austin, Texas, United States", False),
+])
+def test_same_place(stored, offered, same):
+    assert same_place(stored, offered) is same

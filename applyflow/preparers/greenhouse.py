@@ -17,11 +17,12 @@ from playwright.sync_api import Error as PlaywrightError
 
 from answers.coverage import LOCATION_QUALIFIER
 from answers.matching import classify_category
-from answers.models import Category, FieldType, MatchStatus, Option, Question, normalise_question
+from answers.models import Category, FieldType, MatchStatus, Option, Question
 from applyflow.employer_page import is_employer_page
 from applyflow.models import Page, PrepareOutcome, PrepareRequest, PrepareResult, QueueItem
 from applyflow.preparers._common import BasePreparer, as_text, words
 from applyflow.preparers._common import Field as _Field
+from core.filter import same_place
 
 logger = logging.getLogger(__name__)
 
@@ -423,19 +424,20 @@ class GreenhousePreparer(BasePreparer):
         if match.status != MatchStatus.FILLED or not value:
             return
         combobox = frame.locator(item.dom["selector"]).first
-        combobox.fill(value, timeout=self.action_timeout_ms)
-        labels = self._wait_options(frame, item.dom["id"])
-        wanted = normalise_question(value)
-        found = [x for x in labels if normalise_question(x) == wanted]
-        if not found and len(labels) == 1:
-            if normalise_question(labels[0]).startswith(wanted + " "):
-                found = labels
-        if found:
-            self._click_option(frame, item, labels, found[0])
-            item.expected = found[0]
-        else:
-            self._close_menu(frame, item)
+        # The lookup knows full names only: "Austin, TX" finds nothing, "Austin" does.
+        for term in dict.fromkeys((value, value.split(",")[0].strip())):
+            # Seen on a real form: the first text put into the box is looked up but the
+            # list stays shut. After clearing it first, the list opens.
             combobox.fill("", timeout=self.action_timeout_ms)
+            combobox.fill(term, timeout=self.action_timeout_ms)
+            labels = self._wait_options(frame, item.dom["id"])
+            found = [x for x in labels if same_place(value, x)]
+            if len(found) == 1:
+                self._click_option(frame, item, labels, found[0])
+                item.expected = found[0]
+                return
+        self._close_menu(frame, item)
+        combobox.fill("", timeout=self.action_timeout_ms)
 
     # -- read back ------------------------------------------------------------
 
