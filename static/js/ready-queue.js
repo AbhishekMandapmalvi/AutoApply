@@ -1,8 +1,373 @@
-/* READY QUEUE - #ready-queue-root
-   Scaffold stub (#130); implemented by #161. Build markup under its own root in
-   init() (once), refresh data in load() (each time the screen is shown).
-   Contract: SAD-TASK-032 section 8. */
+/* READY QUEUE - #ready-queue-root (#161, FR-032-075)
+   Lists the apply queue: the open application, those ready to open, those that
+   need attention and recent results. The server is the only source of truth:
+   every action is followed by a refetch. Rows are updated in place so that
+   keyboard focus survives refreshes. "Approve all" is a static button (#194). */
+import { t, getLocale } from './i18n.js';
+import { apiJson, subscribe } from './live.js';
 
-export function init() {}
+const WAITING_STATES = ['preparing', 'ready', 'submitted', 'prepared', 'failed', 'unknown'];
+const LIMIT = 200;
+const APPLIED_SHOWN = 10;
 
-export function load() {}
+// Section -> the states it lists, in screen order.
+const SECTIONS = [
+  { name: 'current', states: ['preparing', 'ready', 'submitted'] },
+  { name: 'prepared', states: ['prepared'] },
+  { name: 'attention', states: ['failed', 'unknown'] },
+  { name: 'applied', states: ['applied'] },
+];
+
+// Buttons per state (SAD section 3 says which transitions are allowed).
+const ACTIONS = {
+  prepared: ['open', 'dismiss'],
+  preparing: [],
+  ready: ['submitted', 'release', 'applied', 'not_applied', 'dismiss'],
+  submitted: ['applied', 'not_applied', 'unsure'],
+  unknown: ['applied', 'not_applied', 'retry', 'dismiss'],
+  failed: ['retry', 'applied', 'dismiss'],
+  applied: ['evidence'],
+};
+const PRIMARY = new Set(['open', 'submitted']);
+const OUTCOMES = { applied: 'applied', not_applied: 'failed', unsure: 'unknown' };
+
+let root = null;
+let sequence = 0;               // drops answers that arrive after a newer request
+let pending = false;            // one action at a time
+let known = null;               // id -> state at the last refresh, for announcements
+let loadFailed = false;
+const openEvidence = new Map(); // id -> panel element
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function translated(tag, className, key) {
+  const node = el(tag, className, t(key));
+  node.dataset.i18n = key;
+  return node;
+}
+
+function button(className, action, key) {
+  const node = translated('button', `btn btn-sm ${className}`, key);
+  node.type = 'button';
+  node.dataset.action = action;
+  return node;
+}
+
+function announce(text) {
+  const status = document.getElementById('screen-queue-status');
+  if (status) status.textContent = text;
+}
+
+function showError(text) {
+  const box = root.querySelector('.ready-queue-error');
+  box.textContent = text;
+  box.classList.toggle('hidden', !text);
+  if (text) announce(text);
+}
+
+export function init() {
+  root = document.getElementById('ready-queue-root');
+  if (!root) return;
+
+  const toolbar = el('div', 'ready-queue-toolbar');
+  toolbar.append(
+    button('btn-primary', 'open-next', 'ready-queue.open_next'),
+    button('btn-ghost', 'refresh', 'ready-queue.check_new'),
+  );
+  const label = el('label', 'ready-queue-auto');
+  const auto = el('input');
+  auto.type = 'checkbox';
+  auto.checked = true;
+  auto.id = 'ready-queue-auto';
+  label.append(auto, translated('span', '', 'ready-queue.auto_advance'));
+  toolbar.append(label);
+
+  const error = el('p', 'ready-queue-error alert-warning hidden');
+  root.replaceChildren(toolbar, error);
+
+  for (const { name } of SECTIONS) {
+    const section = el('section', 'ready-queue-section hidden');
+    section.dataset.section = name;
+    const heading = translated('h3', 'ready-queue-heading', `ready-queue.section.${name}`);
+    heading.id = `ready-queue-heading-${name}`;
+    section.setAttribute('aria-labelledby', heading.id);
+    section.append(heading, el('ul', 'ready-queue-list'), el('p', 'ready-queue-more hidden'));
+    root.append(section);
+  }
+  root.append(translated('p', 'ready-queue-empty hidden', 'ready-queue.empty'));
+
+  root.addEventListener('click', onClick);
+  subscribe('queue', ['queue_updated'], load);
+}
+
+export async function load() {
+  if (!root) return;
+  const mine = ++sequence;
+  let waiting;
+  let applied = { items: [] };
+  try {
+    const query = WAITING_STATES.map(s => `state=${s}`).join('&');
+    waiting = await apiJson(`/api/queue?${query}&limit=${LIMIT}`);
+    const count = (waiting.counts && waiting.counts.applied) || 0;
+    if (count > 0) {
+      // The list is oldest first: ask for its tail.
+      const offset = Math.max(0, count - APPLIED_SHOWN);
+      applied = await apiJson(`/api/queue?state=applied&limit=${APPLIED_SHOWN}&offset=${offset}`);
+    }
+  } catch (e) {
+    if (mine !== sequence) return;
+    loadFailed = true;
+    showError(e.message);
+    return;
+  }
+  if (mine !== sequence) return;
+  if (loadFailed) {
+    loadFailed = false;
+    showError('');
+  }
+  const items = [...(waiting.items || []), ...[...(applied.items || [])].reverse()];
+  announceChanges(items);
+  render(items, waiting.counts || {});
+}
+
+function announceChanges(items) {
+  if (known) {
+    const messages = items
+      .filter(item => known.get(item.id) !== item.state
+        && ['ready', 'applied', 'failed', 'unknown'].includes(item.state))
+      .map(item => t(`ready-queue.announce.${item.state}`,
+        { title: item.title, company: item.company }));
+    if (messages.length) announce(messages.join(' '));
+  }
+  known = new Map(items.map(item => [item.id, item.state]));
+}
+
+function render(items, counts) {
+  const focus = rememberFocus();
+  for (const { name, states } of SECTIONS) {
+    const section = root.querySelector(`[data-section="${name}"]`);
+    const list = section.querySelector('ul');
+    const wanted = items.filter(item => states.includes(item.state));
+    const rows = new Map([...list.children].map(row => [Number(row.dataset.id), row]));
+    wanted.forEach((item, index) => {
+      const row = rows.get(item.id) || newRow(item.id);
+      rows.delete(item.id);
+      fillRow(row, item);
+      if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
+    });
+    rows.forEach(row => row.remove());
+    section.classList.toggle('hidden', !wanted.length);
+
+    const total = states.reduce((sum, state) => sum + (counts[state] || 0), 0);
+    const more = section.querySelector('.ready-queue-more');
+    more.textContent = t('ready-queue.more', { shown: wanted.length, total });
+    more.classList.toggle('hidden', total <= wanted.length);
+  }
+  for (const id of [...openEvidence.keys()]) {
+    if (!items.some(item => item.id === id)) closeEvidence(id);
+  }
+  root.querySelector('.ready-queue-empty').classList.toggle('hidden', items.length > 0);
+  restoreFocus(focus);
+}
+
+function newRow(id) {
+  const row = el('li', 'ready-queue-item card');
+  row.dataset.id = id;
+  row.tabIndex = -1;   // focus target when the focused button disappears
+  return row;
+}
+
+function fillRow(row, item) {
+  const signature = JSON.stringify([getLocale(), item]);
+  if (row.dataset.signature === signature) return;
+  row.dataset.signature = signature;
+  row.dataset.state = item.state;
+
+  const titleId = `ready-queue-title-${item.id}`;
+  const title = el('h4', 'ready-queue-title', item.title);
+  title.id = titleId;
+  row.setAttribute('aria-labelledby', titleId);
+  const meta = el('p', 'ready-queue-meta');
+  meta.append(
+    el('span', 'ready-queue-company', item.company),
+    translated('span', `ready-queue-state ready-queue-state-${item.state}`,
+      `ready-queue.state.${item.state}`),
+  );
+  const parts = [title, meta];
+
+  if (item.state === 'ready') parts.push(translated('p', '', 'ready-queue.hint_ready'));
+  if (item.state === 'submitted') parts.push(translated('p', '', 'ready-queue.hint_submitted'));
+  if (item.reason) parts.push(el('p', 'ready-queue-reason', item.reason));
+  if (item.human_check) {
+    parts.push(el('p', 'ready-queue-reason',
+      t('ready-queue.human_check', { name: item.human_check })));
+  }
+  if (item.unfilled && item.unfilled.length) {
+    const fields = el('ul', 'ready-queue-unfilled');
+    fields.append(...item.unfilled.map(f => el('li', '', f.label || f.field_name)));
+    parts.push(translated('p', '', 'ready-queue.unfilled'), fields);
+  }
+
+  const actions = el('div', 'ready-queue-actions');
+  for (const action of ACTIONS[item.state] || []) {
+    const node = button(PRIMARY.has(action) ? 'btn-primary' : 'btn-ghost', action,
+      `ready-queue.action.${action}`);
+    // Several rows have the same button text; name the job for screen readers.
+    node.setAttribute('aria-describedby', titleId);
+    if (action === 'evidence') node.setAttribute('aria-expanded', String(openEvidence.has(item.id)));
+    actions.append(node);
+  }
+  parts.push(actions);
+  const link = safeLink(item.apply_url, 'ready-queue.posting_link');
+  if (link) actions.append(link);
+  if (openEvidence.has(item.id)) parts.push(openEvidence.get(item.id));
+  row.replaceChildren(...parts);
+}
+
+function safeLink(url, key) {
+  if (!/^https?:\/\//i.test(url || '')) return null;
+  const link = translated('a', 'ready-queue-link', key);
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.dataset.action = 'link';
+  return link;
+}
+
+function rememberFocus() {
+  const active = document.activeElement;
+  if (!active || !root.contains(active)) return null;
+  const row = active.closest('.ready-queue-item');
+  return row ? { node: active, id: row.dataset.id, action: active.dataset.action } : null;
+}
+
+function restoreFocus(focus) {
+  if (!focus || document.activeElement === focus.node) return;
+  const row = root.querySelector(`.ready-queue-item[data-id="${focus.id}"]`);
+  const same = row && focus.action && row.querySelector(`[data-action="${focus.action}"]`);
+  (same || row || root.querySelector('[data-action="open-next"]')).focus();
+}
+
+async function onClick(event) {
+  const control = event.target.closest('button[data-action]');
+  if (!control) return;
+  const action = control.dataset.action;
+  const row = control.closest('.ready-queue-item');
+  const id = row ? Number(row.dataset.id) : null;
+
+  if (action === 'evidence') return toggleEvidence(row, id, control);
+  if (action === 'screenshot') return showScreenshot(control);
+  if (pending) return;
+
+  const autoAdvance = { auto_advance: root.querySelector('#ready-queue-auto').checked };
+  let url = `/api/queue/${id}/${action}`;
+  let body;
+  if (action === 'open-next') {
+    url = '/api/queue/open-next';
+    body = autoAdvance;
+  } else if (action === 'refresh') {
+    url = '/api/queue/refresh';
+  } else if (action === 'open') {
+    body = autoAdvance;
+  } else if (action in OUTCOMES) {
+    // 'applied' cannot be undone.
+    if (action === 'applied' && !window.confirm(t('ready-queue.confirm.applied'))) return;
+    url = `/api/queue/${id}/outcome`;
+    body = { outcome: OUTCOMES[action] };
+  } else if (action === 'retry') {
+    if (row.dataset.state === 'unknown' && !window.confirm(t('ready-queue.confirm.retry'))) return;
+  } else if (action === 'dismiss') {
+    if (!window.confirm(t('ready-queue.confirm.dismiss'))) return;
+  }
+
+  pending = true;
+  root.setAttribute('aria-busy', 'true');
+  showError('');
+  try {
+    const result = await apiJson(url, { method: 'POST', body });
+    if (action === 'refresh') {
+      announce(t('ready-queue.announce.added', { count: (result && result.added) || 0 }));
+    }
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    pending = false;
+    root.removeAttribute('aria-busy');
+  }
+  await load();
+}
+
+function closeEvidence(id) {
+  const panel = openEvidence.get(id);
+  if (!panel) return;
+  panel.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
+  panel.remove();
+  openEvidence.delete(id);
+}
+
+async function toggleEvidence(row, id, control) {
+  if (openEvidence.has(id)) {
+    closeEvidence(id);
+    control.setAttribute('aria-expanded', 'false');
+    return;
+  }
+  const panel = el('div', 'ready-queue-evidence');
+  openEvidence.set(id, panel);
+  control.setAttribute('aria-expanded', 'true');
+  row.append(panel);
+  try {
+    const data = await apiJson(`/api/queue/${id}/evidence`);
+    const items = data.items || [];
+    if (!items.length) panel.append(translated('p', '', 'ready-queue.evidence.none'));
+    panel.append(...items.map(item => evidenceEntry(id, item)));
+  } catch (e) {
+    closeEvidence(id);
+    control.setAttribute('aria-expanded', 'false');
+    showError(e.message);
+  }
+}
+
+function evidenceEntry(itemId, evidence) {
+  const entry = el('div', 'ready-queue-evidence-entry');
+  entry.append(translated('p', 'ready-queue-evidence-kind',
+    `ready-queue.evidence.${evidence.kind}`));
+  if (evidence.confirmation_text) {
+    entry.append(el('blockquote', '', evidence.confirmation_text));
+  }
+  if (evidence.note) entry.append(el('p', '', evidence.note));
+  const when = new Date(evidence.captured_at);
+  if (!Number.isNaN(when.getTime())) {
+    entry.append(el('p', 'ready-queue-meta', when.toLocaleString(getLocale())));
+  }
+  const link = safeLink(evidence.url, 'ready-queue.evidence.page_link');
+  if (link) entry.append(link);
+  if (evidence.has_screenshot) {
+    const show = button('btn-ghost', 'screenshot', 'ready-queue.evidence.show_screenshot');
+    show.dataset.url = `/api/queue/${itemId}/evidence/${evidence.id}/screenshot`;
+    entry.append(show);
+  }
+  return entry;
+}
+
+// The image needs the API token, so it is fetched and shown as a blob URL.
+async function showScreenshot(control) {
+  if (control.dataset.loaded) return;
+  control.dataset.loaded = 'true';
+  try {
+    const res = await fetch(control.dataset.url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const image = el('img', 'ready-queue-screenshot');
+    image.alt = t('ready-queue.evidence.screenshot_alt');
+    image.src = URL.createObjectURL(await res.blob());
+    control.after(image);
+  } catch (e) {
+    console.warn('[ready-queue] Could not load the screenshot:', e);
+    delete control.dataset.loaded;
+    showError(t('common.errors.request_failed'));
+  }
+}

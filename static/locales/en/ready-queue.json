@@ -1,1 +1,58 @@
-{}
+{
+  "open_next": "Open next",
+  "check_new": "Check for new",
+  "auto_advance": "Open the next one after a submission",
+  "empty": "Nothing is in the queue yet.",
+  "more": "Showing {shown} of {total}.",
+  "posting_link": "View posting",
+  "hint_ready": "The form is open in the browser window. Check it and press Submit there.",
+  "hint_submitted": "Waiting for the site to confirm.",
+  "human_check": "Human check on the page: {name}",
+  "unfilled": "Still to fill in:",
+  "section": {
+    "current": "Current application",
+    "prepared": "Ready to open",
+    "attention": "Needs your attention",
+    "applied": "Recently applied"
+  },
+  "state": {
+    "prepared": "Ready",
+    "preparing": "Preparing…",
+    "ready": "Waiting for you",
+    "submitted": "Submitted",
+    "applied": "Applied",
+    "failed": "Failed",
+    "unknown": "Result unknown"
+  },
+  "action": {
+    "open": "Open",
+    "submitted": "I submitted it",
+    "release": "Put back",
+    "applied": "Mark as applied",
+    "not_applied": "Mark as failed",
+    "unsure": "I am not sure",
+    "retry": "Retry",
+    "dismiss": "Dismiss",
+    "evidence": "Proof"
+  },
+  "confirm": {
+    "applied": "Record this application as received? This cannot be undone.",
+    "retry": "This application may already have been sent. Retrying could submit it twice. Retry anyway?",
+    "dismiss": "Remove this application from the queue?"
+  },
+  "announce": {
+    "ready": "Form ready: {title} at {company}.",
+    "applied": "Applied: {title} at {company}.",
+    "failed": "Failed: {title} at {company}.",
+    "unknown": "Result unknown: {title} at {company}.",
+    "added": "New applications added: {count}."
+  },
+  "evidence": {
+    "none": "No proof is recorded.",
+    "confirmation": "Confirmation from the site",
+    "owner_statement": "Recorded by you",
+    "page_link": "Confirmation page",
+    "show_screenshot": "Show screenshot",
+    "screenshot_alt": "Screenshot of the confirmation"
+  }
+}
