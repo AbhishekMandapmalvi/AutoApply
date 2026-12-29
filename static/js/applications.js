@@ -14,11 +14,22 @@ export function debounceSearch() {
   searchTimeout = setTimeout(loadApplications, 350);
 }
 
+/** The dashboard's link: exactly the applications its number counts. */
+export function showThisWeek() {
+  for (const id of ['filter-status', 'filter-platform', 'filter-search']) {
+    document.getElementById(id).value = '';
+  }
+  document.getElementById('filter-period').value = 'week';
+  state.appPage = 1;
+}
+
 export async function loadApplications() {
   const status   = document.getElementById('filter-status').value;
   const platform = document.getElementById('filter-platform').value;
   const search   = document.getElementById('filter-search').value;
+  const period   = document.getElementById('filter-period').value;
   const params = new URLSearchParams({
+    ...(period && { period }),
     limit: state.appPageSize,
     offset: (state.appPage - 1) * state.appPageSize,
     ...(status && { status }),

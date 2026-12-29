@@ -19,10 +19,11 @@ import * as readyQueue from './ready-queue.js';
 import * as needsSignin from './needs-signin.js';
 import * as approveAll from './approve-all.js';
 import * as signinPanel from './signin-panel.js';
+import * as dashboard from './dashboard.js';
 
 // Modules with their own init()/load(), by screen (TASK-032, SAD section 8).
 const SCREEN_MODULES = {
-  dashboard: [monitorControl],
+  dashboard: [dashboard, monitorControl],
   watchlist: [watchlist, platformSplit],
   postings: [postings],
   'needs-answer': [needsAnswer, legalApprovals],

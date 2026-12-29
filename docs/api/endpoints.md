@@ -181,7 +181,7 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 
 | Method and path | Body or query | Response |
 |---|---|---|
-| GET `/api/applications` | `status`, `platform`, `search`, `limit` (50), `offset` | `[Application]` |
+| GET `/api/applications` | `status`, `platform`, `search`, `period=week` (sent in the last 7 days), `limit` (50), `offset` | `[Application]` |
 | POST `/api/applications` | `posting_id`, or `job_title` and `company` with `apply_url?`, `location?`, `platform?`; `status?` (`applied`, `failed`, `unknown`), `applied_at?`, `notes?` | 201 Application; 400 `invalid_status`, `invalid_date`, `invalid_value`, `missing_fields`, `invalid_url`; 404 `posting_not_found`; 409 `already_applied` |
 | GET `/api/applications/<id>` | | Application |
 | PATCH `/api/applications/<id>` | `status?`, `notes?` | `{"success": true}`; 409 `already_applied` |
@@ -207,6 +207,12 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 | GET `/api/health` | no token | `{"status": "ok"}` |
 | POST `/api/shutdown` | | `{"status": "shutting_down"}` |
 | GET `/` | no token | the dashboard |
+
+## Dashboard
+
+| Method and path | Response |
+|---|---|
+| GET `/api/dashboard` | `new_postings`, `questions`, `legal_texts`, `ready`, `needs_signin`, `applied_week`, `next_step` (`add_company`, `add_resume`, `answer_questions` or null) |
 
 ## Analytics and feed
 

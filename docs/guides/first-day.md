@@ -2,6 +2,10 @@
 
 From an empty install to your first application. Allow time to read what you send.
 
+The **Dashboard** counts what is waiting: new matching postings, unanswered questions, legal
+texts to read, applications ready to open, applications waiting for sign-in and those sent in the
+last 7 days. Each number opens its screen. Above them it names your next step.
+
 ## 1. Set up your profile
 
 On first start the wizard asks for:

@@ -35,10 +35,11 @@ LOCALES = ROOT / "static" / "locales"
 AREAS = (
     "common", "watchlist", "postings", "monitor", "reports", "needs-answer",
     "stored-info", "legal", "ready-queue", "signin", "approve-all",
+    "dashboard",
 )
 NEW_SCREENS = ("watchlist", "postings", "needs-answer", "stored-info", "queue", "signin")
 ROOTS = {
-    "dashboard": ["monitor-control-root"],
+    "dashboard": ["dashboard-root", "monitor-control-root"],
     "watchlist": ["watchlist-root", "platform-split-root"],
     "postings": ["postings-root"],
     "needs-answer": ["needs-answer-root", "legal-approvals-root"],
@@ -72,7 +73,7 @@ ENDPOINTS = [
     ("GET", "/api/queue/1/evidence"), ("GET", "/api/queue/1/evidence/1/screenshot"),
     ("GET", "/api/queue/approval-preview"), ("POST", "/api/queue/approve-all"),
     ("GET", "/api/signin"), ("POST", "/api/signin/1/open"), ("GET", "/api/signin/waiting"),
-    ("GET", "/api/signin/report"),
+    ("GET", "/api/signin/report"), ("GET", "/api/dashboard"),
     ("POST", "/api/watchlist/1/confirm-board"),
     ("GET", "/api/apply-methods"), ("PUT", "/api/apply-methods/ashby"),
     ("POST", "/api/apply-methods/ashby/explained"), ("GET", "/api/queue/1/answer-sheet"),

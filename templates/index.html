@@ -7,6 +7,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.4/socket.io.min.js" integrity="sha512-skuhu6jj+sQnhLq1Txsack8VfnIrX8wL+MTFilYlFFT/NuLJm7eya7zOROs39Jy5cjASMEWqxLzijRVmKhsqWQ==" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="/static/css/main.css">
+<link rel="stylesheet" href="/static/css/dashboard.css">
 <link rel="stylesheet" href="/static/css/watchlist.css">
 <link rel="stylesheet" href="/static/css/postings.css">
 <link rel="stylesheet" href="/static/css/needs-answer.css">
@@ -355,6 +356,7 @@
   <!-- DASHBOARD -->
   <div class="screen" id="screen-dashboard">
     <p class="sr-only" id="screen-dashboard-status" role="status" aria-live="polite"></p>
+    <div id="dashboard-root"></div>
     <div id="monitor-control-root"></div>
     <div class="card" style="margin-bottom:24px">
       <div class="default-resume-control">
@@ -439,6 +441,10 @@
           <option value="">All Platforms</option>
           <option value="linkedin">LinkedIn</option>
           <option value="indeed">Indeed</option>
+        </select>
+        <select class="form-control" id="filter-period" onchange="loadApplications()" data-i18n-aria-label="dashboard.period.label" aria-label="Filter by date">
+          <option value="" data-i18n="dashboard.period.any">Any date</option>
+          <option value="week" data-i18n="dashboard.period.week">Last 7 days</option>
         </select>
         <input type="text" class="form-control" id="filter-search" placeholder="Search jobs..." data-i18n-placeholder="placeholder.search" oninput="debounceSearch()" aria-label="Search jobs">
         <button class="btn btn-ghost btn-sm" id="export-csv" onclick="exportCSV()" data-i18n="button.export_csv">Export CSV</button>
