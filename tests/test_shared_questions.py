@@ -29,7 +29,7 @@ def key(question, company=""):
 
 
 def answers(**values):
-    return {k.replace("__", "."): SimpleNamespace(id=i, value=v)
+    return {k.replace("__", "."): SimpleNamespace(id=i, value=v, source="manual")
             for i, (k, v) in enumerate(values.items(), 1)}
 
 
@@ -61,7 +61,6 @@ def test_right_to_work_questions_are_shared_by_country(label, expected):
     eligibility("Are you a U.S. citizen or U.S. person?"),
     eligibility("If yes, will you in the future require sponsorship?" + US),
     ask("Are you authorized to work in the United States?", "Yes", "No", category=Category.LEGAL),
-    ask("Have you ever been employed by PwC?", "Yes", "No"),
     ask("Are you willing to relocate and work 5 days in the office?", "Yes", "No"),
     ask("Are you willing to relocate at your own expense?", "Yes", "No"),
     ask("What is your highest level of experience?", "Low", "High"),
@@ -191,7 +190,7 @@ def test_every_standard_question_leads_back_to_its_key(standard):
     assert same.keys[0] == standard.key
     for option in standard.options:                    # each choice maps to itself
         if same.only in (None, option):
-            stored = {standard.key: SimpleNamespace(id=1, value=option)}
+            stored = {standard.key: SimpleNamespace(id=1, value=option, source="manual")}
             assert shared.fill(same, question, stored) == (option, 1)
 
 

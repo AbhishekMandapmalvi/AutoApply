@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
+from answers import derived
 from answers.models import (
     Answer,
     Category,
@@ -117,6 +118,8 @@ class Shared:
     only: str | None = None          # the one answer that holds for every company
     number: bool = False             # years, put into the form's ranges
     at_least: float | None = None    # "Do you have N+ years ...?"
+    employer: str | None = None      # "Have you ever worked for <another company>?"
+    employed_now: bool = False       # "Do you work for <another company>?"
 
     def asked(self, form: Question) -> Question | None:
         """The one question for the owner that stands for every wording."""
@@ -166,10 +169,13 @@ _AUTHORISED = re.compile(r"\b(?:authori[sz]ed|authori[sz]ation|right) to work\b|
 _NOT_PLAIN = re.compile(
     r"\bsponsor\w*|\bwithout\b|\bunrestricted\b|\brestrictions?\b|\bany employer\b|\bcitizen\w*"
     r"|\breside\b|\bvisa\b|\bonly\b|\bpermanent\w*|\bindefinite\w*")
-_SPONSOR = re.compile(r"^(?:will|would|do) you\b.*\b(?:require|need)\b.*\bsponsor\w*")
+_SPONSOR = re.compile(r"^(?:will|would|do) you\b.*\b(?:require|need)\b.*\b(?:sponsor\w*|petition)\b")
 _NOT_SPONSOR = re.compile(r"\bwithout\b|\bif (?:yes|no|so)\b|\bcurrent location\b|\bkind of\b")
 _WORKED = re.compile(
     r"^(?:have|are|were) you\b.*\b(?:work(?:ed)?|employed|engaged|consulted|employee)\b")
+_OTHER_EMPLOYER = re.compile(
+    r"(have you ever been employed by|have you ever worked (?:for|at)|are you currently employed by"
+    r"|do you currently work (?:for|at)) (\w+(?: \w+)?)")
 _BEFORE = re.compile(r"\b(?:ever|before|past|previous(?:ly)?|former)\b")
 _HEAR = re.compile(r"^(?:how|where) (?:did|have) you (?:first )?(?:hear|heard|learn|learned|find out) about\b")
 
@@ -321,7 +327,14 @@ def identify(question: Question, company: str = "") -> Shared | None:
     text = normalise_question(_strip(form))
     if question.category == Category.DEMOGRAPHIC:
         full, text = _BASED_IN_US.sub("", full), _BASED_IN_US.sub("", text)
-    if question.category == Category.LEGAL or re.match(r"if\b", text):
+    if question.category == Category.LEGAL:
+        return None
+    if special := _about_status(question, text):
+        return special
+    # "If yes, will you require sponsorship?" stands on its own.
+    if re.match(r"if yes will you now or in the future require\b", text):
+        full, text = full.removeprefix("if yes "), text.removeprefix("if yes ")
+    if re.match(r"if\b", text):
         return None
 
     if question.category == Category.DEMOGRAPHIC:
@@ -393,6 +406,10 @@ def identify(question: Question, company: str = "") -> Shared | None:
         if text == normalise_question(_BOUND_QUESTION) or _BOUND.match(text):
             return Shared(("shared.restrictive_agreement",), _BOUND_QUESTION, _PLAIN_YES_NO,
                           only="No")
+    if _is_yes_no(question) and not _names(company, text) and (
+            other := _OTHER_EMPLOYER.fullmatch(text)):
+        return Shared((derived.COMPANIES,), employer=other.group(2),
+                      employed_now=other.group(1).startswith("are"))
     if text == normalise_question(_WORKED_QUESTION) or (
             _WORKED.search(text) and _BEFORE.search(text) and _names(company, text)):
         return Shared(("shared.worked_before",), _WORKED_QUESTION,
@@ -412,6 +429,31 @@ def _fact(question: Question, text: str) -> Shared | None:
         # A text field ("If yes, who?") takes a plain "No", but a "Yes" needs the details.
         only = fact.only or ("No" if question.field_type in _TEXTS else None)
         return Shared((fact.key,), fact.question, _YES_OR_NO, fact.category, only=only)
+    return None
+
+
+_CITIZENSHIP = re.compile(r"(?:what is your )?(?:most recent )?(?:country of )?(?:citizenship|nationality)"
+                          r"|what is your (?:most recent )?country of citizenship")
+_VISA_KINDS = {
+    "H-1B": (r"^h ?1 ?b\b",), "L-1": (r"^l ?1\b",), "O-1": (r"^o ?1\b",), "TN": (r"^tn\b",),
+    "E-3": (r"^e ?3\b",),
+}
+
+
+def _about_status(question: Question, text: str) -> Shared | None:
+    """Questions that name a citizenship or a kind of visa."""
+    if question.field_type not in (FieldType.SINGLE_SELECT, *_TEXTS):
+        return None
+    if _CITIZENSHIP.fullmatch(text):
+        return Shared(("shared.citizenship",), category=Category.ELIGIBILITY)
+    if question.field_type == FieldType.SINGLE_SELECT:
+        if re.match(r"if no please identify your most recent country of citizenship\b.*"
+                    r"\bif yes select n a$", text):
+            return Shared(("shared.citizenship_unless_us_person",), category=Category.ELIGIBILITY,
+                          choices={"N/A": (r"^(?:n a|not applicable)\b",)})
+        if re.fullmatch(r"if yes what (?:kind|type) of (?:visa )?sponsorship will you require", text):
+            return Shared(("shared.visa_kind",), choices=_VISA_KINDS,
+                          category=Category.ELIGIBILITY)
     return None
 
 
@@ -462,6 +504,25 @@ def standard_questions(countries: Iterable[str] = ()) -> list[Standard]:
     found += [Standard(key, question, Category.DEMOGRAPHIC, "choice", tuple(choices))
               for _, key, question, choices in _DEMOGRAPHIC]
     return found
+
+
+def core_questions(us: bool) -> list[Standard]:
+    """The facts from which derived.derive works out the other answers, in the order asked."""
+    general, legal = Category.GENERAL, Category.ELIGIBILITY
+    known = {q.key: q for q in standard_questions()}
+    return [
+        Standard(derived.CITIZENSHIP, "Countries of citizenship", legal, "multi_choice"),
+        *([Standard(derived.US_STATUS, "Status in the United States", legal, "choice",
+                    derived.US_STATUSES)] if us else []),
+        Standard(derived.COMPANIES, "Every company you have worked for", general, "multi_choice"),
+        known["shared.years_software"], known["shared.education_level"], known["shared.school"],
+        Standard(derived.AVAILABLE, "How soon can you start?", general, "choice",
+                 derived.AVAILABILITY),
+        Standard(derived.AGREED, "What is true for you?", general, "multi_choice",
+                 derived.AGREED_OPTIONS),
+        Standard(derived.EXCEPTIONS, "Do any of these apply to you?", general, "multi_choice",
+                 derived.EXCEPTION_OPTIONS),
+    ]
 
 
 _HOME_KEYS = ("work_authorization", "requires_sponsorship")
@@ -551,6 +612,15 @@ def _years(shared: Shared, question: Question, said: str) -> Any:
     return hits if question.field_type == FieldType.MULTI_SELECT else hits[0]
 
 
+def _employed(shared: Shared, question: Question, companies: Answer | None) -> tuple[Any, int] | None:
+    if companies is None or not isinstance(companies.value, (list, tuple)):
+        return None
+    there = derived.worked_at([str(c) for c in companies.value], shared.employer or "")
+    if there is None or (there and shared.employed_now):
+        return None                      # the list does not say which jobs have ended
+    return _choose(question, (r"^yes$" if there else r"^no$",)), companies.id
+
+
 def fill(shared: Shared, question: Question, answers: Mapping[str, Answer]) -> tuple[Any, int] | None:
     """(value for the form, id of the answer), or None if nothing stored fits for sure."""
     if shared.joined:
@@ -561,19 +631,26 @@ def fill(shared: Shared, question: Question, answers: Mapping[str, Answer]) -> t
             return None
         found = [a for a in parts if a is not None]
         return ", ".join(str(a.value) for a in found), found[0].id
+    if shared.employer:
+        return _employed(shared, question, answers.get(derived.COMPANIES))
     for key in shared.keys:
         answer = answers.get(key)
         said = _said(answer.value) if answer else None
         if answer is None or said is None:
             continue
-        if shared.only and said != shared.only:
+        if shared.only and said != shared.only and answer.source != derived.PER_COMPANY:
             return None                          # true for one company: ask for each
         if shared.number:
             value = _years(shared, question, said)
             return None if value is None else (value, answer.id)
         if question.field_type in _TEXTS:
             return said, answer.id
-        if key == "profile.country":
+        if key == "profile.country" or (
+                key.startswith("shared.citizenship") and said != NOT_APPLICABLE):
+            named = [o.value for o in question.options
+                     if normalise_question(o.label) == normalise_question(said)]
+            if len(named) == 1:
+                return named[0], answer.id
             home = country_in(said)
             same = [o.value for o in question.options if home and country_in(o.label) == home]
             return (same[0], answer.id) if len(same) == 1 else None

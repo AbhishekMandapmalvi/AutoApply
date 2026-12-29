@@ -21,5 +21,6 @@
   "saved": "Respuesta guardada. Ofertas que ya no esperan esta pregunta: {count}.",
   "accepted": "Respuesta reutilizada. Ofertas que ya no esperan esta pregunta: {count}.",
   "rejected": "Anotado. Estas dos preguntas no volverán a emparejarse.",
-  "showing": "Se muestran {shown} de {total} preguntas."
+  "showing": "Se muestran {shown} de {total} preguntas.",
+  "facts_first": "Sin responder en Sobre usted, en Datos guardados: {count}. Respóndalas primero; de ahí se deduce la mayoría de estas preguntas."
 }

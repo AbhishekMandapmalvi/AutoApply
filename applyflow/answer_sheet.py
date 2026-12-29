@@ -27,7 +27,9 @@ from answers.coverage import (
     _legal_text,
     _outdated,
     _suffixes,
+    known_answers,
 )
+from answers.derived import AGREED, DERIVED, EXCEPTIONS, PER_COMPANY
 from answers.models import (
     SENSITIVE_CATEGORIES,
     SENSITIVE_KEYS,
@@ -41,9 +43,11 @@ from answers.models import (
     normalise_question,
 )
 from answers.resume_file import ResumeError
+from answers.shared import standard_questions
 from applyflow.models import ItemState, QueueItem
 from applyflow.states import InvalidTransition
 from core.i18n import t
+from core.job_facets import COUNTRY_CODES, read_places
 from db.errors import NotFound
 from monitor.models import Posting
 
@@ -228,9 +232,14 @@ class AnswerSheetService:
         here = _suffixes(posting) if posting else ()
         company = normalise_question(item.company)
         entries: dict[str, dict] = {}
+        # What follows from the owner's facts, in the wording of the shared questions.
+        places = read_places(posting.record.location) if posting else []
+        wordings = {q.key: q.question for q in standard_questions(
+            sorted({p.country for p in places if p.country in COUNTRY_CODES}))}
         for answer in self.answers.list_all():
             # Legal choices belong to the form that asks them; essays are not facts.
-            if (answer.kind not in ("profile", "standing")
+            if (answer.key in (AGREED, EXCEPTIONS)       # lists of ticks, not facts to copy
+                    or answer.kind not in ("profile", "standing")
                     or answer.category == Category.LEGAL
                     or (answer.company and normalise_question(answer.company) != company)):
                 continue
@@ -247,7 +256,17 @@ class AnswerSheetService:
                      if result.status == MatchStatus.FILLED else None)
             entries[key] = _entry(label, value, required=False,
                                   sensitive=_is_sensitive(answer))
+        for key, answer in known_answers(self.answers.list_all(), item.company).items():
+            wording = wordings.get(key)
+            if wording and answer.source in (DERIVED, PER_COMPANY):
+                value = _yes_no(answer.value)
+                entries.setdefault(normalise_question(wording), _entry(
+                    wording, value, required=False, sensitive=_is_sensitive(answer)))
         return list(entries.values())
+
+
+def _yes_no(value) -> str:
+    return ("Yes" if value else "No") if isinstance(value, bool) else str(value)
 
 
 def _is_sensitive(answer: Answer) -> bool:

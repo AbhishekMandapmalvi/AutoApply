@@ -13,7 +13,8 @@ from dataclasses import asdict
 from flask import Blueprint, jsonify, request
 from werkzeug.exceptions import HTTPException
 
-from answers import shared
+from answers import derived, shared
+from answers.countries import COUNTRIES
 from answers.models import (
     SENSITIVE_CATEGORIES,
     SENSITIVE_KEYS,
@@ -100,8 +101,21 @@ def standard_answers():
                 if key.startswith(("shared.work_authorization.", "shared.requires_sponsorship."))]
     countries = dict.fromkeys(
         c for c in (home, *chosen, *answered) if c in COUNTRY_CODES)
-    return jsonify({"home": home, "questions": [
-        asdict(q) for q in shared.standard_questions(countries)]})
+    core = shared.core_questions("US" in countries)
+    asked = {q.key for q in core}
+    known = derived.derive(shared.with_home(dict(stored)))
+    questions = []
+    for question in shared.standard_questions(countries):
+        if question.key not in asked:
+            follows = known.get(question.key)
+            questions.append({**asdict(question), "derived": follows.value if follows else None})
+    return jsonify({
+        "home": home, "countries": COUNTRIES, "core": [asdict(q) for q in core],
+        "questions": questions,
+        # Keys that have their own row already, and "worked here", which differs by company.
+        "derived": {k: a.value for k, a in known.items() if k.startswith("standing.")},
+        "per_company": ["shared.worked_before"] if derived.COMPANIES in stored else [],
+    })
 
 
 @answers_bp.route("/api/answers", methods=["POST"])

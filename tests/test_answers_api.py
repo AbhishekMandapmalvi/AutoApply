@@ -79,8 +79,32 @@ def test_standard_questions_name_the_owner_s_countries(client, svc):
     assert found["home"] == "US"
     assert [q["country"] for q in found["questions"] if q["country"]] == [
         "US", "US", "DE", "DE", "IN", "IN", "FR", "FR"]
-    education = next(q for q in found["questions"] if q["key"] == "shared.education_level")
+    education = next(q for q in found["core"] if q["key"] == "shared.education_level")
     assert "Master's degree" in education["options"]
+
+
+def test_facts_come_first_and_what_follows_from_them_is_shown(client, svc):
+    svc.postings = PostingsStore(svc.answers.db_path)
+    add(client, key="profile.country", question="Country", value="United States")
+    first = client.get("/api/answers/standard").get_json()
+    core = [q["key"] for q in first["core"]]
+    assert core[:3] == ["core.citizenship", "core.us_status", "core.companies"]
+    assert len(core) == 9 and first["per_company"] == []
+    listed = {q["key"]: q["derived"] for q in first["questions"]}
+    assert not set(core) & set(listed) and not any(listed.values())
+
+    for question in first["core"][:3]:
+        value = {"core.citizenship": ["India"], "core.us_status": "H-1B",
+                 "core.companies": ["Example Co"]}[question["key"]]
+        res = add(client, **{k: question[k] for k in ("key", "question", "value_type", "category")},
+                  value=value)
+        assert res.status_code == 201
+    found = client.get("/api/answers/standard").get_json()
+    listed = {q["key"]: q["derived"] for q in found["questions"]}
+    assert listed["shared.requires_sponsorship.US"] == "Yes"
+    assert listed["shared.us_person"] == "No"
+    assert listed["shared.current_company"] == "Example Co"
+    assert found["per_company"] == ["shared.worked_before"]
 
 
 def test_create_read_update_delete(client, svc):

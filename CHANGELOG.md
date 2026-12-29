@@ -27,6 +27,8 @@ unverified.
   work permission and sponsorship answers count for the country you live in. (#222)
 - All questions that several employers ask are on the stored info screen, with one button to save them all.
   Years of experience are put into each form's ranges. (#227)
+- "About you" on the stored info screen: a few facts, such as citizenship, visa status and past companies,
+  from which most other answers are worked out. Each one can be changed. (#229)
 - Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
 - Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or

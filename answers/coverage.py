@@ -12,7 +12,7 @@ import threading
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 
-from answers import shared
+from answers import derived, shared
 from answers.matching import Matcher, classify_category
 from answers.models import (
     Answer,
@@ -156,7 +156,19 @@ def _by_key(answers, company: str) -> dict[str, Answer]:
         if answer.key and (answer.company is None or normalise_question(answer.company) == here):
             if answer.key not in found or answer.company:
                 found[answer.key] = answer
-    return shared.with_home(found)
+    found = shared.with_home(found)
+    follows = derived.derive(found, company)
+    general = found.get(derived.WORKED_BEFORE)
+    if general and not general.company and derived.COMPANIES in found:
+        # The list of employers knows more than one answer for every company. If it is
+        # unsure about this one, the owner is asked.
+        del found[derived.WORKED_BEFORE]
+    return {**follows, **found}
+
+
+def known_answers(answers, company: str) -> dict[str, Answer]:
+    """What is stored for `company` by key, and what follows from it."""
+    return _by_key(answers, company)
 
 
 def _is_current_company(stored: Mapping[str, Answer], company: str) -> bool:
@@ -301,7 +313,9 @@ class CoverageService:
         if same is None:
             return None
         stored = _by_key(answers, company)
-        if same.only and _is_current_company(stored, company):
+        exact = stored.get(same.keys[0])
+        if (same.only and _is_current_company(stored, company)
+                and not (exact and exact.source == derived.PER_COMPANY)):
             return None
         found = shared.fill(same, question, stored)
         if found is None:
@@ -335,6 +349,9 @@ class CoverageService:
             here = normalise_question(company)
             answers = [a for a in answers
                        if a.company and normalise_question(a.company) == here]
+        if any(a.key == derived.COMPANIES for a in answers):
+            # The list of employers answers this for each company, see _by_key.
+            answers = [a for a in answers if a.key != derived.WORKED_BEFORE or a.company]
         result = self.matcher.match(question, answers, company=company)
         if result.status != MatchStatus.FILLED:
             result = self._shared(question, company, answers) or result

@@ -21,5 +21,6 @@
   "saved": "Answer saved. Postings no longer waiting on this question: {count}.",
   "accepted": "Answer reused. Postings no longer waiting on this question: {count}.",
   "rejected": "Noted. These two questions will not be matched again.",
-  "showing": "Showing {shown} of {total} questions."
+  "showing": "Showing {shown} of {total} questions.",
+  "facts_first": "Unanswered in About you on Stored info: {count}. Answer those first; most questions here are worked out from them."
 }
