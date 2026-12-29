@@ -1,0 +1,181 @@
+"""Construct and wire every service (SAD 9)."""
+
+from __future__ import annotations
+
+import importlib
+import logging
+import threading
+from dataclasses import dataclass, field
+from typing import Any
+
+from answers.coverage import CoverageService
+from answers.importer import AnswersImporter
+from answers.legal import LegalApprovals
+from answers.matching import Matcher
+from answers.resume_file import ResumeFile
+from applyflow.browser_session import BrowserSession
+from applyflow.evidence import ConfirmationDetector, EvidenceStore
+from applyflow.gate import create_gate
+from applyflow.needs_signin import NeedsSignin
+from applyflow.queue_service import QueueService
+from applyflow.session_report import SessionReport
+from applyflow.session_status import SessionStatusService
+from config import settings
+from core import filter as job_filter
+from core.clock import SystemClock
+from core.events import EventBus, Worker
+from core.request_guard import RequestGuard
+from db.answers_store import AnswersStore
+from db.applications_store import ApplicationsStore
+from db.coverage_store import CoverageStore
+from db.postings_store import PostingsStore
+from db.queue_store import QueueStore
+from db.watchlist_store import WatchlistStore
+from monitor.models import Platform
+from monitor.poller import Poller
+from monitor.resolver import Resolver
+from monitor.service import MonitorService
+
+logger = logging.getLogger(__name__)
+
+
+def _plugin(module: str, name: str) -> Any:
+    """Attribute `name` of module, or None if the module does not exist."""
+    try:
+        mod = importlib.import_module(module)
+    except ModuleNotFoundError as e:
+        if e.name != module:
+            raise
+        return None
+    return getattr(mod, name)
+
+
+def _per_platform(pattern: str, factory: str, *args: Any) -> dict[str, Any]:
+    """{platform: factory(*args)} for every platform module that exists."""
+    found = {p.value: _plugin(pattern.format(p.value), factory) for p in Platform}
+    return {name: make(*args) for name, make in found.items() if make is not None}
+
+
+@dataclass
+class Services:
+    bus: EventBus
+    guard: RequestGuard
+    watchlist: WatchlistStore
+    postings: PostingsStore
+    applications: ApplicationsStore
+    answers: AnswersStore
+    legal: LegalApprovals
+    coverage_store: CoverageStore
+    coverage: CoverageService
+    resume: ResumeFile
+    importer: AnswersImporter
+    resolver: Resolver
+    poller: Poller
+    monitor: MonitorService
+    browser: BrowserSession
+    evidence: EvidenceStore
+    queue_store: QueueStore
+    queue: QueueService
+    sessions: SessionStatusService
+    needs_signin: NeedsSignin
+    session_report: SessionReport
+    resolve_worker: Worker
+    coverage_worker: Worker
+    queue_worker: Worker
+    _stop: threading.Event = field(default_factory=threading.Event)
+
+    def start(self, socketio: Any) -> None:
+        """Call once, on the serving thread, just before socketio.run()."""
+        socketio.start_background_task(self.bus.pump, socketio.emit, socketio.sleep, self._stop)
+        for part in (self.resolve_worker, self.coverage_worker, self.queue_worker,
+                     self.queue, self.monitor):
+            try:
+                part.start()
+            except NotImplementedError:
+                logger.warning("Not built yet: %s", type(part).__name__)
+        self.resolve_worker.poke()
+
+    def stop(self) -> None:
+        """Idempotent; called by app.graceful_shutdown()."""
+        self._stop.set()
+        for close in (self.monitor.stop, self.queue.stop, self.browser.close,
+                      self.resolve_worker.stop, self.coverage_worker.stop,
+                      self.queue_worker.stop):
+            try:
+                close()
+            except NotImplementedError:
+                logger.debug("Nothing to stop yet: %s", close.__qualname__)
+            except Exception as e:
+                logger.warning("Shutdown step failed: %s", e)
+
+
+def build_services() -> Services:
+    """Construct everything. No threads, no network, no browser."""
+    data_dir = settings.get_data_dir()
+    db_path = data_dir / "autoapply.db"
+    clock, bus, guard = SystemClock(), EventBus(), RequestGuard()
+    load = settings.load_config
+
+    watchlist = WatchlistStore(db_path)
+    postings = PostingsStore(db_path)
+    answers = AnswersStore(db_path)
+    legal = LegalApprovals(db_path, bus)
+    coverage_store = CoverageStore(db_path)
+    resume = ResumeFile(load)
+    evidence = EvidenceStore(db_path, data_dir / "evidence")
+    applications = ApplicationsStore(db_path, evidence)
+
+    readers = _per_platform("monitor.feeds.{}", "create_reader", guard)
+    resolver = Resolver(guard, frozenset(readers))
+    poller = Poller(
+        watchlist, postings, readers,
+        lambda record, company: job_filter.score_posting(record, company, load()),
+        bus, clock, load,
+    )
+    monitor = MonitorService(db_path, poller, watchlist, bus, load)
+    coverage = CoverageService(
+        postings, coverage_store,
+        _per_platform("monitor.feeds.{}_questions", "create_question_reader", guard),
+        answers, Matcher(), legal, resume, bus,
+    )
+    browser = BrowserSession()
+    queue_store = QueueStore(db_path)
+    sessions = SessionStatusService(db_path, browser, watchlist, guard, bus)
+    needs_signin = NeedsSignin(queue_store, sessions, bus)
+    queue = QueueService(
+        store=queue_store, postings=postings, watchlist=watchlist, coverage=coverage,
+        coverage_store=coverage_store, legal=legal, resume=resume,
+        applications=applications, evidence=evidence, detector=ConfirmationDetector(),
+        browser=browser, guard=guard,
+        preparers=_per_platform("applyflow.preparers.{}", "create_preparer"),
+        gate=create_gate(), bus=bus, clock=clock, needs_signin=needs_signin,
+        human_check=_plugin("applyflow.human_check", "detect_human_check"),
+    )
+
+    def resolve_pending() -> None:
+        for company in watchlist.list_resolving():
+            done = watchlist.apply_resolution(
+                company.id, resolver.resolve(company.careers_url or company.name))
+            bus.publish("watchlist_updated", {"company_id": done.id, "status": done.status})
+            monitor.wake()
+
+    resolve_worker = Worker("resolve", resolve_pending, interval=300)
+    coverage_worker = Worker("coverage", coverage.refresh_all, interval=300)
+    queue_worker = Worker("queue-refresh", queue.refresh, interval=60)
+
+    bus.subscribe("watchlist_updated", lambda p: (
+        resolve_worker.poke() if p.get("status") == "resolving" else None))
+    for topic in ("postings_updated", "answers_changed", "legal_updated"):
+        bus.subscribe(topic, lambda p: coverage_worker.poke())
+    bus.subscribe("coverage_updated", lambda p: queue_worker.poke())
+
+    return Services(
+        bus=bus, guard=guard, watchlist=watchlist, postings=postings,
+        applications=applications, answers=answers, legal=legal,
+        coverage_store=coverage_store, coverage=coverage, resume=resume,
+        importer=AnswersImporter(answers, load), resolver=resolver, poller=poller,
+        monitor=monitor, browser=browser, evidence=evidence, queue_store=queue_store,
+        queue=queue, sessions=sessions, needs_signin=needs_signin,
+        session_report=SessionReport(sessions, watchlist), resolve_worker=resolve_worker,
+        coverage_worker=coverage_worker, queue_worker=queue_worker,
+    )

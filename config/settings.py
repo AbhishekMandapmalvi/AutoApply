@@ -10,7 +10,7 @@ import json
 import logging
 from pathlib import Path
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 _logger = logging.getLogger(__name__)
 
@@ -176,6 +176,12 @@ class BotConfig(BaseModel):
     schedule: ScheduleConfig = ScheduleConfig()
 
 
+class MonitorConfig(BaseModel):
+    """How often watched companies are checked (TASK-032)."""
+    polls_per_day: int = Field(default=4, ge=1, le=24)
+    jitter_minutes: int = Field(default=15, ge=0, le=60)
+
+
 class AppConfig(BaseModel):
     profile: UserProfile
     search_criteria: SearchCriteria
@@ -183,6 +189,7 @@ class AppConfig(BaseModel):
     llm: LLMConfig = LLMConfig()
     resume_reuse: ResumeReuseConfig = ResumeReuseConfig()
     latex: LatexConfig = LatexConfig()
+    monitor: MonitorConfig = MonitorConfig()
     company_blacklist: list[str] = []
     version: str = "2.0"
 

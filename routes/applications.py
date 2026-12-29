@@ -59,6 +59,12 @@ def get_applications():
     return jsonify([a.model_dump() for a in applications])
 
 
+@applications_bp.route("/api/applications", methods=["POST"])
+def create_application():
+    """Record a hand-entered application. Scaffold stub (#130); #145 implements it."""
+    raise NotImplementedError
+
+
 @applications_bp.route("/api/applications/<int:app_id>", methods=["GET"])
 def get_application_detail(app_id: int):
     application = _get_db().get_application(app_id)
