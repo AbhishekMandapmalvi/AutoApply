@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "static" / "locales"
 AREAS = (
     "common", "watchlist", "postings", "monitor", "reports", "needs-answer",
-    "stored-info", "legal", "ready-queue", "signin", "approve-all",
+    "stored-info", "legal", "ready-queue", "signin",
     "dashboard",
 )
 NEW_SCREENS = ("watchlist", "postings", "needs-answer", "stored-info", "queue", "signin")
@@ -44,7 +44,7 @@ ROOTS = {
     "postings": ["postings-root"],
     "needs-answer": ["needs-answer-root", "legal-approvals-root"],
     "stored-info": ["stored-info-root"],
-    "queue": ["approve-all-btn", "ready-queue-root", "needs-signin-root"],
+    "queue": ["ready-queue-root", "needs-signin-root"],
     "signin": ["signin-panel-root"],
 }
 NEW_TABLES = {
@@ -494,7 +494,7 @@ def test_screens_and_navigation(ui_page):
             assert ui_page.locator(f"#screen-{screen} #{element_id}").count() == 1
         assert ui_page.locator(f"#screen-{screen}-status[aria-live=polite]").count() == 1
     assert ui_page.inner_text('a[data-screen="needs-answer"]') == "Needs answers"
-    assert ui_page.is_disabled("#approve-all-btn")
+    assert ui_page.locator("#approve-all-btn").count() == 0
     for screen in ("applications", "profile", "analytics", "resumes",
                    "knowledge-base", "settings", "dashboard"):
         show_screen(ui_page, screen)

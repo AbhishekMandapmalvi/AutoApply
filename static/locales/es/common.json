@@ -7,7 +7,6 @@
     "queue": "Cola de envío",
     "signin": "Sesiones"
   },
-  "approve_all": "Aprobar todo",
   "errors": {
     "employer_hosted": "Esta empresa aloja el formulario en su propio sitio. Postula en tu navegador.",
     "browser_not_opened": "No se pudo abrir tu navegador.",

@@ -17,7 +17,6 @@ import * as legalApprovals from './legal-approvals.js';
 import * as storedInfo from './stored-info.js';
 import * as readyQueue from './ready-queue.js';
 import * as needsSignin from './needs-signin.js';
-import * as approveAll from './approve-all.js';
 import * as signinPanel from './signin-panel.js';
 import * as dashboard from './dashboard.js';
 
@@ -28,7 +27,7 @@ const SCREEN_MODULES = {
   postings: [postings],
   'needs-answer': [needsAnswer, legalApprovals],
   'stored-info': [storedInfo],
-  queue: [readyQueue, needsSignin, approveAll],
+  queue: [readyQueue, needsSignin],
   signin: [signinPanel],
 };
 let screensReady = false;

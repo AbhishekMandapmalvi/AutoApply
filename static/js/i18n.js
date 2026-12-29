@@ -14,7 +14,7 @@
 // Per-area files static/locales/<locale>/<area>.json, merged under `<area>`.
 const AREAS = [
   'common', 'watchlist', 'postings', 'monitor', 'reports', 'needs-answer',
-  'stored-info', 'legal', 'ready-queue', 'signin', 'approve-all', 'dashboard',
+  'stored-info', 'legal', 'ready-queue', 'signin', 'dashboard',
 ];
 
 let _strings = {};

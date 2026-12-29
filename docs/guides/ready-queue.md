@@ -80,4 +80,4 @@ The **Proof** button shows which it was.
 **Retry** after "Result unknown" can send a second application; check first. A job recorded as
 applied cannot be queued again.
 
-**Approve all** is greyed out: it is not available. There is no unattended submit.
+There is no unattended submit: you press Submit on every application.

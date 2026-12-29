@@ -2,7 +2,7 @@
    Lists the apply queue: the open application, those ready to open, those that
    need attention and recent results. The server is the only source of truth:
    every action is followed by a refetch. Rows are updated in place so that
-   keyboard focus survives refreshes. "Approve all" is a static button (#194). */
+   keyboard focus survives refreshes. */
 import { t, getLocale } from './i18n.js';
 import { apiJson, subscribe } from './live.js';
 import * as sheet from './answer-sheet.js';
