@@ -53,8 +53,8 @@ def create_tray(on_show: Callable[[], None], on_quit: Callable[[], None]) -> Non
 
     try:
         import pystray
-    except ImportError:
-        logger.warning("pystray not available — skipping system tray")
+    except Exception as e:  # not installed, or no display to draw on (Linux)
+        logger.warning("System tray not available, skipping it: %s", e)
         return
 
     icon_image = _get_icon_image()

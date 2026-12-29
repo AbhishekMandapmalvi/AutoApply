@@ -3,7 +3,7 @@
 Tests text extraction from PDF, DOCX, TXT, and MD files.
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -77,29 +77,29 @@ class TestExtractText:
 
 
 class TestPdfExtraction:
-    """Tests for PDF extraction via PyPDF2."""
+    """Tests for PDF extraction via pypdf."""
 
-    def test_pdf_extraction_with_mock(self, tmp_path):
-        """PDF extraction calls PyPDF2.PdfReader."""
+    def test_pdf_extraction(self, tmp_path):
+        """Text of every page of a real PDF is extracted."""
+        from reportlab.pdfgen import canvas
+
+        from core.document_parser import _extract_from_pdf
+
         f = tmp_path / "test.pdf"
-        f.write_bytes(b"fake pdf")
+        pdf = canvas.Canvas(str(f))
+        for text in ("Page 1 content", "Page 2 content"):
+            pdf.drawString(72, 720, text)
+            pdf.showPage()
+        pdf.save()
 
-        mock_page = MagicMock()
-        mock_page.extract_text.return_value = "Page 1 content"
-        mock_reader = MagicMock()
-        mock_reader.pages = [mock_page]
-
-        with patch("PyPDF2.PdfReader", return_value=mock_reader):
-            from core.document_parser import _extract_from_pdf
-            result = _extract_from_pdf(f)
-            assert result == "Page 1 content"
+        assert _extract_from_pdf(f) == "Page 1 content\n\nPage 2 content"
 
     def test_pdf_import_error(self, tmp_path):
-        """Missing PyPDF2 raises RuntimeError."""
+        """Missing pypdf raises RuntimeError."""
         f = tmp_path / "test.pdf"
         f.write_bytes(b"fake pdf")
 
-        with patch.dict("sys.modules", {"PyPDF2": None}):
+        with patch.dict("sys.modules", {"pypdf": None}):
             with pytest.raises((RuntimeError, ImportError)):
                 from core.document_parser import _extract_from_pdf
                 _extract_from_pdf(f)
