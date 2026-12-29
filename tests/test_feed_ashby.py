@@ -68,7 +68,8 @@ def test_real_feed_parses_into_records(name):
         assert record.title == source["title"].strip()
         assert record.url == source["jobUrl"]
         assert record.apply_url == source["applyUrl"]
-        assert record.location == source["location"].strip()
+        names = [source["location"], *(s["location"] for s in source["secondaryLocations"])]
+        assert record.location == "; ".join(dict.fromkeys(n.strip() for n in names))
         assert record.department == source["department"].strip()
         assert record.remote == source["isRemote"]
         assert record.description_text == source["descriptionPlain"].strip()

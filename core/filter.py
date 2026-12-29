@@ -14,8 +14,8 @@ FR-032-031 (scoring of feed postings).
                        the posting says where it is
     salary     20      salary_min set and the posting's    20 if lower bound
                        salary can be read                  >= salary_min
-    keywords   25      keywords_include set                25 * hits / n, where
-                                                           n = min(5, keywords)
+    keywords   25      keywords_include set, and the       25 * hits / n, where
+                       posting has a description           n = min(5, keywords)
 
 ``possible == 0`` scores 0. A posting matches when the score is at least
 ``bot.min_match_score``. An excluded keyword (title or description) or a
@@ -394,7 +394,7 @@ def score_posting(
                 earned += _SALARY_WEIGHT
 
     keywords = [x for x in criteria.keywords_include if x.strip()]
-    if keywords:
+    if keywords and description:      # a title alone cannot show a keyword is missing
         possible += _KEYWORD_WEIGHT
         target = min(len(keywords), _KEYWORD_TARGET)
         hits = min(sum(mentions(kw) for kw in keywords), target)

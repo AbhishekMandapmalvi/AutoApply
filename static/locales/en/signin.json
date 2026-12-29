@@ -1,1 +1,30 @@
-{}
+{
+  "note": "You sign in yourself, on the employer's own page, in a browser window that AutoApply opens. AutoApply never sees or stores your password. If you do not have an account there yet, create it yourself on that page.",
+  "loading": "Loading sign-ins...",
+  "load_failed": "Could not load sign-ins: {error}",
+  "retry": "Try again",
+  "empty": "None of your watched companies needs an account yet.",
+  "go_to_companies": "Go to Companies",
+  "status": {
+    "no_session": "Not signed in",
+    "signed_in": "Signed in",
+    "expired": "Sign-in expired",
+    "unknown": "Status unknown"
+  },
+  "last_checked": "Last checked",
+  "never": "Never",
+  "sign_in": "Sign in",
+  "careers_link": "Open careers page",
+  "unavailable": "AutoApply cannot open this site.",
+  "opening": "A browser window is opening. Sign in there; the status here updates on its own.",
+  "opened": "Opening the sign-in page for {name}.",
+  "failed": "{name}: {error}",
+  "status_changed": "{name}: {status}.",
+  "waiting": {
+    "title": "Waiting for sign-in",
+    "sign_in": "Sign in",
+    "resume": "I have signed in",
+    "dismiss": "Dismiss",
+    "announce": "{count} applications are waiting for sign-in."
+  }
+}

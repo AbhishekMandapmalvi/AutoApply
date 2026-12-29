@@ -174,6 +174,14 @@ def test_closes_only_after_two_consecutive_misses(store, company):
     assert by_pid(store)["1"].closed_at == at(3)
 
 
+def test_a_list_that_may_be_cut_off_closes_nothing(store, company):
+    poll(store, company, feed("a", "b"), 1)
+    for n in (2, 3, 4):
+        counts = poll(store, company, replace(feed("a"), partial=True), n)
+        assert counts.closed == 0
+    assert all(p.state != "closed" for p in store.list_page()[0])
+
+
 def test_reappearing_between_misses_resets_the_count(store, company):
     poll(store, company, feed("1"), 1)
     for n, result in enumerate((feed(), feed("1"), feed(), feed("1"), feed()), start=2):

@@ -17,12 +17,25 @@ location match therefore scores 100.
 | Title | 35 | you listed job titles | 35 if the title contains one of yours as a phrase; 20 if it shares at least half of its main words |
 | Location | 20 | you listed locations or chose remote only, and the posting says where it is | 20 on a match |
 | Salary | 20 | you set a minimum salary and the posting's salary can be read | 20 if the low end of its range is at least your minimum |
-| Keywords | 25 | you listed include-keywords | 25 x hits / n, where n is the number of keywords, at most 5 |
+| Keywords | 25 | you listed include-keywords and the posting has a description | 25 x hits / n, where n is the number of keywords, at most 5 |
 
 If nothing can be counted, the score is 0.
 
 A posting scores 0, whatever else it matches, when its title or description
 contains an exclude-keyword, or the company is on your blocked list.
+
+## Postings with only a title
+
+A Workday company is read from its sitemap, which holds page addresses and
+nothing else. The title and the place are read back from the address, so
+punctuation is lost and only the primary place is known. There is no
+description and no salary. For these postings:
+
+- the score comes from the title and location only, so it says less than a
+  score for a posting with a description;
+- include-keywords are not counted, and exclude-keywords are only checked
+  against the title;
+- if include-keywords are your only criterion, the score is 0.
 
 ## How text is compared
 

@@ -148,6 +148,8 @@ class QueueService:
                     continue
                 if self.applications.is_applied(platform, record.posting_id):
                     continue
+                if not self._board_trusted(posting):
+                    continue
                 item, created = self.store.enqueue(NewQueueItem(
                     posting_id=posting.id, company_id=posting.company_id,
                     platform=platform, board_id=record.board_id,
@@ -177,6 +179,18 @@ class QueueService:
             logger.info("Queue refreshed: %s added", added)
             self._publish(None)
         return added
+
+    def _board_trusted(self, posting) -> bool:
+        """The posting is from the company's current board, and that board was not
+        merely guessed from the name."""
+        try:
+            company = self.watchlist.get(posting.company_id)
+        except NotFound:
+            logger.debug("Company of posting %s no longer exists", posting.id)
+            return False
+        record = posting.record
+        return (not company.board_unconfirmed and company.board_id == record.board_id
+                and company.platform == record.platform)
 
     def open(self, item_id: int, *, auto_advance: bool = True) -> QueueItem:
         """Check state, resume and busy; move to preparing; hand to the queue thread;
@@ -369,6 +383,7 @@ class QueueService:
                     self._honour(item, proofs[-1])
                 return
             result, check = self._fill(item)
+            self._remember_questions(item, result)
             self._settle(item, result, check, auto_advance)
         except _NotAllowed:
             self._fail(item, "disallowed_by_rules")
@@ -380,6 +395,16 @@ class QueueService:
         except Exception as e:
             logger.exception("Could not prepare queue item %s", item_id)
             self._fail(item, "prepare_failed", type(e).__name__)
+
+    def _remember_questions(self, item: QueueItem, result: PrepareResult) -> None:
+        """Save what the preparer read off the form, so the owner can answer it."""
+        if item.posting_id is None or not result.discovered:
+            return
+        try:
+            self.coverage.record_discovered(item.posting_id, result.discovered)
+        except Exception:
+            # The form is filled and open; losing the list must not fail the item.
+            logger.exception("Questions of queue item %s not saved", item.id)
 
     def _fill(self, item: QueueItem) -> tuple[PrepareResult, str | None]:
         preparer = self.preparers[item.platform]

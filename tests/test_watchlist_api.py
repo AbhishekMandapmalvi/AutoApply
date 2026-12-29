@@ -19,6 +19,7 @@ FIELDS = {
     "id", "name", "careers_url", "platform", "board_id", "status", "reason_code", "reason",
     "needs_sign_in", "enabled", "unattended_submit", "last_polled_at", "last_poll_ok",
     "last_error_code", "created_at", "updated_at",
+    "found_by", "retry_at", "board_unconfirmed", "board_url",
 }
 
 
@@ -164,11 +165,11 @@ def test_delete(client, services):
 
 def test_load_starting(client, services):
     res = client.post("/api/watchlist/load-starting")
-    assert (res.status_code, res.get_json()) == (200, {"added": 10, "skipped": 0})
-    assert len(services.bus.drain()) == 10
+    assert (res.status_code, res.get_json()) == (200, {"added": 11, "skipped": 0})
+    assert len(services.bus.drain()) == 11
     assert services.monitor.wakes == 1
     again = client.post("/api/watchlist/load-starting").get_json()
-    assert again == {"added": 0, "skipped": 10}
+    assert again == {"added": 0, "skipped": 11}
     assert services.bus.drain() == []
 
 
