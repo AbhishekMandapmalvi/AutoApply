@@ -350,3 +350,9 @@ def test_standard_rows_are_translated(ui_page):
     open_screen(ui_page, [], known(), locale="es")
     ui_page.get_by_label("Nivel de estudios más alto", exact=True).wait_for()
     assert "Máster" in row(ui_page, "kshared.education_level").inner_text()
+
+
+def test_answers_show_even_if_the_standard_questions_fail(ui_page):
+    open_screen(ui_page, extra={"GET /api/answers/standard": (
+        500, {"error": "Broken.", "code": "internal_error"})})
+    assert "Robin" in row(ui_page, "a1").inner_text()

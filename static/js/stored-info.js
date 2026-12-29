@@ -515,9 +515,10 @@ function render() {
 async function refresh() {
   try {
     const [list, known] = await Promise.all(
-      [apiJson('/api/answers'), apiJson('/api/answers/standard')]);
+      [apiJson('/api/answers'), apiJson('/api/answers/standard').catch(() => null)]);
     answers = Array.isArray(list) ? list : [];
-    standard = { home: known?.home || null, questions: known?.questions || [] };
+    // Without the standard questions the stored answers must still show.
+    if (known) standard = { home: known.home || null, questions: known.questions || [] };
     KEY_DEFS = new Map(definitions().map(def => [def.key, def]));
   } catch (e) {
     ui.loadFailed = true;
