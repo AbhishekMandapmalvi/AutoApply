@@ -1,1 +1,25 @@
-{}
+{
+  "title": "Preguntas sin respuesta",
+  "intro": "Cada pregunta aparece una sola vez. Su respuesta se guarda y se usa en todas las ofertas que la hacen.",
+  "coverage": "Ofertas: {postings}. Respondidas por completo: {complete}. Pendientes de respuestas: {with_gaps}. Sin revisar: {unknown}.",
+  "empty": "No hay preguntas pendientes de respuesta.",
+  "asked_one": "La hace {count} oferta",
+  "asked_many": "La hacen {count} ofertas",
+  "show_postings": "Ver ofertas",
+  "suggestion": "Respondió una pregunta parecida, «{question}», con «{value}». ¿Es la misma pregunta?",
+  "accept": "Sí, usar esa respuesta",
+  "reject": "No, es distinta",
+  "choose": "Elija una respuesta",
+  "yes": "Sí",
+  "no": "No",
+  "only_company": "Usar esta respuesta solo para {company}",
+  "company_label": "Esta respuesta legal se guarda solo para esta empresa",
+  "choose_company": "Elija la empresa a la que se aplica esta respuesta.",
+  "save": "Guardar respuesta",
+  "enter_answer": "Primero escriba una respuesta.",
+  "cannot_store": "Este campo no se puede responder aquí. Complételo a mano en el formulario de solicitud.",
+  "saved": "Respuesta guardada. Ofertas que ya no esperan esta pregunta: {count}.",
+  "accepted": "Respuesta reutilizada. Ofertas que ya no esperan esta pregunta: {count}.",
+  "rejected": "Anotado. Estas dos preguntas no volverán a emparejarse.",
+  "showing": "Se muestran {shown} de {total} preguntas."
+}
