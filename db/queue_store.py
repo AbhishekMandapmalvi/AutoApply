@@ -6,7 +6,7 @@ import json
 import logging
 import sqlite3
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -107,16 +107,18 @@ class QueueStore:
             row = conn.execute(sql).fetchone()
         return _item(row) if row else None
 
-    def next_prepared(self) -> QueueItem | None:
-        """Oldest prepared item that may still be opened."""
+    def next_prepared(
+        self, wanted: Callable[[QueueItem], bool] | None = None,
+    ) -> QueueItem | None:
+        """Oldest prepared item that may still be opened (and is `wanted`)."""
         sql = (
             "SELECT * FROM application_queue WHERE state = 'prepared' "  # noqa: S608
             f"AND NOT {_HAS_APPLICATION} AND NOT {_HAS_EVIDENCE} "
-            "ORDER BY created_at, id LIMIT 1"
+            "ORDER BY created_at, id"
         )
         with connect(self.db_path) as conn:
-            row = conn.execute(sql).fetchone()
-        return _item(row) if row else None
+            items = (_item(row) for row in conn.execute(sql))
+            return next((i for i in items if wanted is None or wanted(i)), None)
 
     def counts(self) -> dict[str, int]:             # every state, zero included
         result = {state.value: 0 for state in ItemState}

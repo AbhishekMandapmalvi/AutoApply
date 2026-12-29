@@ -5,6 +5,7 @@
    keyboard focus survives refreshes. "Approve all" is a static button (#194). */
 import { t, getLocale } from './i18n.js';
 import { apiJson, subscribe } from './live.js';
+import * as sheet from './answer-sheet.js';
 
 const WAITING_STATES = ['preparing', 'ready', 'submitted', 'prepared', 'failed', 'unknown'];
 const LIMIT = 200;
@@ -28,7 +29,6 @@ const ACTIONS = {
   failed: ['retry', 'applied', 'dismiss'],
   applied: ['evidence'],
 };
-const PRIMARY = new Set(['open', 'submitted']);
 const OUTCOMES = { applied: 'applied', not_applied: 'failed', unsure: 'unknown' };
 
 let root = null;
@@ -36,6 +36,7 @@ let sequence = 0;               // drops answers that arrive after a newer reque
 let pending = false;            // one action at a time
 let known = null;               // id -> state at the last refresh, for announcements
 let loadFailed = false;
+let shown = [];                 // the items of the last refresh
 const openEvidence = new Map(); // id -> panel element
 
 function el(tag, className, text) {
@@ -88,7 +89,8 @@ export function init() {
   toolbar.append(label);
 
   const error = el('p', 'ready-queue-error alert-warning hidden');
-  root.replaceChildren(toolbar, error);
+  root.replaceChildren(toolbar, error,
+    sheet.init({ announce, showError, reload: load }));
 
   for (const { name } of SECTIONS) {
     const section = el('section', 'ready-queue-section hidden');
@@ -111,6 +113,7 @@ export async function load() {
   let waiting;
   let applied = { items: [] };
   try {
+    await sheet.loadMethods();
     const query = WAITING_STATES.map(s => `state=${s}`).join('&');
     waiting = await apiJson(`/api/queue?${query}&limit=${LIMIT}`);
     const count = (waiting.counts && waiting.counts.applied) || 0;
@@ -131,6 +134,7 @@ export async function load() {
     showError('');
   }
   const items = [...(waiting.items || []), ...[...(applied.items || [])].reverse()];
+  shown = items;
   announceChanges(items);
   render(items, waiting.counts || {});
 }
@@ -171,6 +175,7 @@ function render(items, counts) {
   for (const id of [...openEvidence.keys()]) {
     if (!items.some(item => item.id === id)) closeEvidence(id);
   }
+  sheet.prune(items);
   root.querySelector('.ready-queue-empty').classList.toggle('hidden', items.length > 0);
   restoreFocus(focus);
 }
@@ -183,7 +188,7 @@ function newRow(id) {
 }
 
 function fillRow(row, item) {
-  const signature = JSON.stringify([getLocale(), item]);
+  const signature = JSON.stringify([getLocale(), item, sheet.signature(item)]);
   if (row.dataset.signature === signature) return;
   row.dataset.signature = signature;
   row.dataset.state = item.state;
@@ -214,9 +219,8 @@ function fillRow(row, item) {
   }
 
   const actions = el('div', 'ready-queue-actions');
-  for (const action of ACTIONS[item.state] || []) {
-    const node = button(PRIMARY.has(action) ? 'btn-primary' : 'btn-ghost', action,
-      `ready-queue.action.${action}`);
+  for (const [action, key, primary] of sheet.actions(item, ACTIONS[item.state] || [])) {
+    const node = button(primary ? 'btn-primary' : 'btn-ghost', action, key);
     // Several rows have the same button text; name the job for screen readers.
     node.setAttribute('aria-describedby', titleId);
     if (action === 'evidence') node.setAttribute('aria-expanded', String(openEvidence.has(item.id)));
@@ -225,6 +229,7 @@ function fillRow(row, item) {
   parts.push(actions);
   const link = safeLink(item.apply_url, 'ready-queue.posting_link');
   if (link) actions.append(link);
+  parts.push(...sheet.parts(item));
   if (openEvidence.has(item.id)) parts.push(openEvidence.get(item.id));
   row.replaceChildren(...parts);
 }
@@ -248,6 +253,8 @@ function rememberFocus() {
 
 function restoreFocus(focus) {
   if (!focus || document.activeElement === focus.node) return;
+  // An open answer sheet is moved, not rebuilt: keep the very same control.
+  if (focus.node.isConnected) return focus.node.focus();
   const row = root.querySelector(`.ready-queue-item[data-id="${focus.id}"]`);
   const same = row && focus.action && row.querySelector(`[data-action="${focus.action}"]`);
   (same || row || root.querySelector('[data-action="open-next"]')).focus();
@@ -262,7 +269,29 @@ async function onClick(event) {
 
   if (action === 'evidence') return toggleEvidence(row, id, control);
   if (action === 'screenshot') return showScreenshot(control);
+  if (action.startsWith('sheet-')) return;      // handled by the sheet itself
   if (pending) return;
+
+  if (sheet.OWN_ACTIONS.has(action)) {
+    pending = true;
+    try {
+      await sheet.run(action, shown.find(item => item.id === id));
+    } finally {
+      pending = false;
+    }
+    return;
+  }
+  if (action === 'open' || action === 'open-next') {
+    // "Open next" takes the oldest item the app window applies to.
+    const prepared = shown.filter(item => item.state === 'prepared');
+    const next = action === 'open'
+      ? prepared.find(item => item.id === id) : prepared.find(sheet.appBrowser);
+    if (action === 'open-next' && !next && prepared.length) {
+      showError(t('ready-queue.sheet.only_own'));
+      return;
+    }
+    if (next && !(await sheet.explain(next.platform))) return;
+  }
 
   const autoAdvance = { auto_advance: root.querySelector('#ready-queue-auto').checked };
   let url = `/api/queue/${id}/${action}`;
