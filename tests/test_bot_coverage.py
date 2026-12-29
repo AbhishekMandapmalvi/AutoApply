@@ -237,7 +237,7 @@ class TestRunBotReviewStop:
         state.start()
 
         # "stop" is only ever returned once the bot state has been stopped
-        def _stop_during_review(_state):
+        def _stop_during_review(_state, **_kwargs):
             _state.stop()
             return "stop", None
 
