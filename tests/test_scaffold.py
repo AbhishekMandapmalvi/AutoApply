@@ -492,8 +492,7 @@ def test_screens_and_navigation(ui_page):
     for screen in ("applications", "profile", "analytics", "resumes",
                    "knowledge-base", "settings", "dashboard"):
         show_screen(ui_page, screen)
-    assert ui_page.locator("#btn-start").count() == 1
-    assert not ui_page.is_visible("#btn-start")
+    assert ui_page.locator("#btn-start").count() == 0
     assert ui_page.is_visible("#btn-upload-default-resume")
     assert errors == []
 

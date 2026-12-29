@@ -17,11 +17,10 @@
 
   "wizard": {
     "welcome_title": "Bienvenido a AutoApply",
-    "welcome_subtitle": "AutoApply automatiza tu búsqueda de empleo escaneando plataformas, encontrando oportunidades que coincidan con tu perfil, generando CVs y cartas de presentación personalizadas, y postulándote en tu nombre. Vamos a configurarlo en unos sencillos pasos.",
+    "welcome_subtitle": "AutoApply vigila las páginas de empleo de las empresas que elijas, compara las nuevas ofertas con tu perfil y prepara las candidaturas para que las revises. Vamos a configurarlo en unos pocos pasos.",
     "ai_checking": "Verificando proveedor de IA...",
     "ai_configured": "Proveedor de IA configurado",
     "ai_not_configured": "Sin proveedor de IA — configúralo en Configuración después de la instalación",
-    "skip_to_login": "Ir a Inicio de Sesión en Plataformas",
     "get_started": "Comenzar",
     "experience_title": "Carpeta de Experiencia",
     "experience_subtitle": "AutoApply lee tus experiencias profesionales de archivos de texto. Coloca tu historial laboral, proyectos, certificaciones y habilidades en archivos separados en la carpeta de experiencias. La IA los utiliza para crear CVs perfectamente adaptados.",
@@ -33,9 +32,7 @@
     "preferences_title": "Preferencias de Empleo",
     "preferences_subtitle": "Cuéntanos qué estás buscando.",
     "resume_title": "CV de Respaldo",
-    "resume_subtitle": "Sube un CV de respaldo para plataformas que requieren un archivo. Si un proveedor de IA está configurado, AutoApply genera CVs personalizados automáticamente — este solo se usa como respaldo.",
-    "login_title": "Inicio de Sesión en Plataformas",
-    "login_subtitle": "Inicia sesión en cada plataforma para habilitar solicitudes automáticas. Esto abre un navegador real — inicia sesión normalmente y luego ciérralo.",
+    "resume_subtitle": "Sube el currículum que se adjuntará a tus candidaturas. También puedes añadirlo más tarde.",
     "summary_title": "Resumen",
     "back": "Atrás",
     "next": "Siguiente",
@@ -60,18 +57,12 @@
     "app_answers_hint": "Rellena previamente las respuestas a preguntas de selección comunes en Workday, Ashby y otros portales.",
     "upload_cta": "Haz clic para subir o arrastra y suelta",
     "upload_hint": "PDF o DOCX, máximo 5MB",
-    "open_linkedin_login": "Abrir Inicio de Sesión en LinkedIn",
-    "open_indeed_login": "Abrir Inicio de Sesión en Indeed",
-    "job_titles_hint": "Agrega cada título que desees buscar. El bot busca todos ellos.",
-    "locations_hint": "Agrega ciudades o \"Remoto\". El bot busca en todas las ubicaciones.",
     "keywords_include_hint": "Los empleos deben mencionar estas palabras clave para pasar el filtro.",
     "keywords_exclude_hint": "Los empleos con estas palabras clave se omiten automáticamente.",
     "open_folder_alert": "Abre esta ruta en tu explorador de archivos:\n\n~/.autoapply/profile/experiences/",
-    "close_browser": "Cerrar Navegador",
     "skip": "Omitir",
     "experience_level": "Nivel de Experiencia",
-    "resume_upload_aria": "Subir archivo de CV. Haz clic o arrastra y suelta. PDF o DOCX, máximo 5MB",
-    "platform_login_subtitle": "AutoApply abre una ventana del navegador donde puedes iniciar sesión en tus cuentas. Las sesiones se guardan para que solo necesites hacerlo una vez."
+    "resume_upload_aria": "Subir archivo de CV. Haz clic o arrastra y suelta. PDF o DOCX, máximo 5MB"
   },
 
   "form": {
@@ -121,8 +112,8 @@
     "experience_level": "Nivel de Experiencia",
     "yes": "Sí",
     "no": "No",
-    "hint_titles": "Agrega cada título que desees buscar. El bot busca todos ellos.",
-    "hint_locations": "Agrega ciudades o \"Remoto\". El bot busca en todas las ubicaciones.",
+    "hint_titles": "Añade cada puesto que te interese. Las ofertas se comparan con todos ellos.",
+    "hint_locations": "Añade ciudades o \"Remoto\". Las ofertas se comparan con todas las ubicaciones.",
     "hint_include": "Los empleos deben mencionar estas palabras clave para pasar el filtro.",
     "hint_exclude": "Los empleos con estas palabras clave se omiten automáticamente.",
     "filename": "Nombre de Archivo",
@@ -164,9 +155,6 @@
   },
 
   "button": {
-    "start": "Iniciar",
-    "pause": "Pausar",
-    "stop": "Detener",
     "save": "Guardar",
     "cancel": "Cancelar",
     "delete": "Eliminar",
@@ -177,35 +165,23 @@
     "new_file": "+ Nuevo Archivo",
     "save_settings": "Guardar Configuración",
     "validate": "Validar",
-    "approve": "Aprobar",
-    "skip": "Omitir",
-    "manual_apply": "Aplicar Manualmente",
     "save_notes": "Guardar Notas",
     "view": "Ver",
     "download": "Descargar",
-    "clear_feed": "Limpiar",
-    "close_browser": "Cerrar Navegador",
     "add_tag": "Agregar",
-    "approve_and_apply": "Aprobar y Aplicar",
     "upload": "Subir"
   },
 
-  "bot": {
-    "running": "En Ejecución",
-    "paused": "Pausado",
-    "stopped": "Detenido",
-    "uptime_default": "--:--"
-  },
-
   "ai": {
+    "warning_dashboard": "No hay ningún proveedor de IA configurado. Para generar currículums a medida, añade una clave de API en",
     "connected": "IA Conectada",
     "not_configured": "IA (no configurada)",
     "warning_title": "Proveedor de IA No Configurado",
-    "warning_body": "El bot usará plantillas básicas en lugar de CVs generados por IA. Configúralo en",
     "warning_link": "Configuración → Proveedor de IA"
   },
 
   "applications": {
+    "at": "en",
     "no_results": "No se encontraron solicitudes.",
     "load_error": "No se pudieron cargar las solicitudes.",
     "loading": "Cargando...",
@@ -259,6 +235,8 @@
   },
 
   "settings": {
+    "remove_default_resume": "Quitar el currículum predeterminado",
+    "no_default_resume": "Ninguno",
     "select_provider": "Selecciona un proveedor primero",
     "enter_api_key": "Ingresa una clave de API",
     "validating": "Validando...",
@@ -283,48 +261,17 @@
     "section_job_preferences": "Preferencias de Empleo",
     "section_app_answers": "Respuestas de Solicitud",
     "app_answers_hint": "Rellena previamente las respuestas a preguntas comunes de solicitud. Usado por Workday, Ashby y otros portales ATS.",
-    "section_platform_login": "Inicio de Sesión en Plataformas",
-    "platform_login_hint": "Abre un navegador para iniciar sesión en tus plataformas de empleo. Las sesiones se guardan entre reinicios.",
-    "open_linkedin_login": "Abrir Inicio de Sesión en LinkedIn",
-    "open_indeed_login": "Abrir Inicio de Sesión en Indeed",
-    "section_automation": "Opciones de Automatización",
-    "automation_description": "Controla cómo el bot genera documentos para cada solicitud.",
-    "adaptive_resume": "Currículum Adaptativo",
-    "adaptive_resume_hint": "Adapta el currículum a cada empleo usando las entradas de la Base de Conocimientos. Si está desactivado, usa tu currículum predeterminado.",
-    "cover_letter": "Carta de Presentación",
-    "cover_letter_hint": "Genera una carta de presentación personalizada para cada solicitud. Si está desactivado, no se adjunta carta.",
     "default_resume": "Currículum Predeterminado:",
-    "section_schedule": "Programación",
-    "schedule_hint": "Iniciar y detener el bot automáticamente según un horario. El bot solo se ejecuta durante la ventana configurada.",
-    "schedule_active": "Activo",
     "provider_anthropic": "Anthropic (Claude)",
     "provider_openai": "OpenAI (GPT)",
     "provider_google": "Google (Gemini)",
     "provider_deepseek": "DeepSeek",
     "section_eeo": "EEO / Divulgaciones Voluntarias (opcional)",
     "ai_description": "Configura una API de LLM para generar CVs y cartas de presentación personalizadas. Tu clave de API se almacena localmente y nunca se comparte.",
-    "login_description": "Abre un navegador para iniciar sesión en tus plataformas de empleo. Tu sesión se guarda para que el bot pueda postularse en tu nombre.",
-    "schedule_description": "Iniciar y detener el bot automáticamente según un horario. Cuando está habilitado, el bot solo se ejecuta durante los días y la ventana horaria configurados.",
-    "answers_description": "Rellena previamente las respuestas a preguntas comunes de solicitud (Workday, Ashby, etc.). Se usan automáticamente cuando el bot encuentra preguntas coincidentes."
-  },
-
-  "login": {
-    "open_error": "Error al abrir el navegador",
-    "connection_error": "No se pudo conectar al servidor.",
-    "connected": "Conectado",
-    "not_connected": "No conectado"
-  },
-
-  "review": {
-    "unknown": "Desconocido",
-    "at": "en",
-    "match_score_label": "Puntuación de coincidencia:",
-    "cover_letter_heading": "Carta de Presentación",
-    "edit_and_apply": "Editar y Aplicar"
+    "answers_description": "Rellena previamente las respuestas a preguntas comunes de solicitud (Workday, Ashby, etc.). Se usan cuando una solicitud hace una pregunta coincidente."
   },
 
   "feed": {
-    "empty": "Sin actividad aún. Inicia el bot para comenzar.",
     "live_disconnected": "Actualizaciones en vivo desconectadas. Se actualiza cada pocos segundos."
   },
 
@@ -372,7 +319,7 @@
     "response_median": "Mediana",
     "response_average": "Promedio",
     "response_days": "{days} días",
-    "empty_state": "No hay datos de solicitudes aún. Inicia el bot para comenzar a rastrear analíticas.",
+    "empty_state": "No hay datos de solicitudes aún. Las analíticas aparecen cuando tengas solicitudes.",
     "error_loading": "No se pudieron cargar los datos de analíticas."
   },
 
@@ -386,22 +333,6 @@
     "manual_required": "Requiere Acción Manual",
     "failed": "Fallida",
     "unknown": "Desconocido"
-  },
-
-  "schedule": {
-    "enabled": "Habilitado",
-    "days_of_week": "Días de la Semana",
-    "start_time": "Hora de Inicio",
-    "end_time": "Hora de Fin",
-    "mon": "Lun",
-    "tue": "Mar",
-    "wed": "Mié",
-    "thu": "Jue",
-    "fri": "Vie",
-    "sat": "Sáb",
-    "sun": "Dom",
-    "enable_schedule": "Habilitar Programación",
-    "active": "Activo"
   },
 
   "experience_levels": {
@@ -439,18 +370,10 @@
     "invalid_status": "Estado inválido. Debe ser uno de: {valid_statuses}",
     "resume_not_found": "CV no encontrado",
     "description_not_found": "Descripción del puesto no encontrada",
-    "bot_already_running": "El bot ya está en ejecución",
     "platform_retired": "{platforms}: esta fuente de empleo se ha retirado y no se puede activar.",
-    "no_job_sources": "No hay ninguna fuente de empleo activada, así que no hay nada que ejecutar. LinkedIn e Indeed se han retirado.",
-    "config_not_found": "Configuración no encontrada. Complete la configuración primero.",
-    "no_review_pending": "No hay solicitudes pendientes de revisión",
-    "cover_letter_required": "La carta de presentación es requerida",
-    "invalid_days": "Días inválidos: {days}",
-    "invalid_time_format": "Formato de {field} inválido. Use HH:MM (24 horas)",
     "url_required": "La URL es requerida",
     "invalid_url": "URL inválida",
-    "unsupported_login_url": "Solo se admiten URLs de LinkedIn e Indeed",
-    "chrome_not_found": "Google Chrome no encontrado. Por favor instale Chrome.",
+    "chrome_not_found": "No se encontró ningún navegador. Instala Google Chrome o ejecuta: playwright install chromium",
     "chrome_failed": "Error al abrir Chrome: {error}",
     "provider_key_required": "El proveedor y la clave de API son requeridos",
     "unsupported_provider": "Proveedor no soportado: {provider}",
@@ -461,21 +384,6 @@
     "invalid_filename_detail": "Nombre de archivo inválido. Use solo letras, números, guiones, guiones bajos, espacios y extensión .txt",
     "content_required": "El contenido es requerido",
     "file_not_found": "Archivo no encontrado"
-  },
-
-  "dashboard": {
-    "stat_found": "Encontrados",
-    "stat_applied": "Aplicados",
-    "stat_errors": "Errores",
-    "stat_uptime": "Tiempo Activo",
-    "mode_label": "Modo:",
-    "mode_full_auto": "Automático Completo",
-    "mode_review": "Revisión",
-    "mode_watch": "Observación",
-    "activity_feed": "Feed de Actividad",
-    "ai_warning": "Proveedor de IA no configurado — usando plantillas de respaldo. Agrega una clave de API en",
-    "ai_warning_link": "Configuración → Proveedor de IA",
-    "ai_warning_suffix": "para CVs y cartas de presentación personalizadas."
   },
 
   "eeo": {
@@ -679,21 +587,5 @@
     "categories_missing": "Secciones Faltantes",
     "no_gaps": "Sin brechas — ¡excelente coincidencia!",
     "analyzing": "Analizando compatibilidad ATS..."
-  },
-  "portal_auth": {
-    "invalid_decision": "La decisión debe ser 'done' o 'skip'.",
-    "not_awaiting_login": "El bot no está esperando un inicio de sesión.",
-    "decision_set": "Decisión de inicio de sesión recibida.",
-    "sign_in_needed": "Se necesita iniciar sesión en {domain}."
-  },
-  "login_gate": {
-    "title": "Se necesita iniciar sesión",
-    "description": "Este portal requiere iniciar sesión. Inicie sesión usted mismo en la ventana del navegador del bot y haga clic en \"Ya Inicié Sesión\" para continuar.",
-    "domain_label": "Portal:",
-    "type_label": "Tipo:",
-    "open_portal": "Abrir portal",
-    "done_button": "Ya Inicié Sesión",
-    "skip_button": "Omitir Este Trabajo",
-    "unknown": "Portal desconocido"
   }
 }

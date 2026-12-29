@@ -12,7 +12,7 @@ from flask import Blueprint, jsonify, request
 import app_state
 from config.settings import get_data_dir
 from core.i18n import t
-from routes.bot import check_ai_available
+from routes.config import check_ai_available
 
 profile_bp = Blueprint("profile", __name__)
 
