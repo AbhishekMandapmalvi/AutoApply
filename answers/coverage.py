@@ -7,6 +7,7 @@ approval (SAD 5.5).
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Mapping
 from dataclasses import replace
 
@@ -32,11 +33,85 @@ from monitor.models import FeedError, Posting
 logger = logging.getLogger(__name__)
 
 _RESUME_WORDS = frozenset({"resume", "résumé", "cv"})
+_SELECTS = (FieldType.SINGLE_SELECT, FieldType.MULTI_SELECT)
+
+
+# A question about "the country of this role" means something else on each
+# posting: its label gets the posting's location, so that an answer is stored and
+# reused per location.
+_QUALIFIER = " (job location: "
+_PLACE = r"(?:countr\w+|location\w*|jurisdiction\w*|region|office)"
+_HERE = r"(?:appl\w+|this (?:role|job|position)|posted|posting|based|located|selected|listed)"
+_UNNAMED_PLACE = re.compile(
+    rf"\b{_PLACE}\b.{{0,60}}?\b{_HERE}\b|\b(?:this (?:role|job|position)|where)\b"
+    rf".{{0,60}}?\b(?:{_PLACE}|based|located)\b"
+)
+_MENTIONS_PLACE = re.compile(rf"\b(?:{_PLACE}|this (?:role|job|position)|where)\b")
+_WORK_RIGHT = re.compile(
+    r"\b(?:authori[sz]\w*|sponsor\w*|visas?|work(?:ing)? permits?|permit to work|right to work"
+    r"|immigration|legally|lawfully|eligib\w*|(?:able|permitted|entitled) to work"
+    r"|without restrictions?|autorizad[oa]|autorización|patrocinio|visado|permiso de trabajo)\b"
+)
+# A label that names its country asks the same thing on every posting.
+_NAMED_ABBREVIATION = re.compile(r"(?<![\w.])(?:U\.S\.A?\.?|USA?|U\.K\.|UK|EU)(?![\w])")
+_NAMED_COUNTRY = re.compile(
+    r"\b(?:united states|america|united kingdom|great britain|england|european union|canada"
+    r"|mexico|brazil|argentina|colombia|chile|india|china|japan|korea|singapore|australia"
+    r"|new zealand|ireland|france|germany|spain|portugal|italy|netherlands|belgium|switzerland"
+    r"|austria|sweden|norway|denmark|finland|poland|romania|israel|south africa|nigeria|kenya"
+    r"|egypt|turkey|pakistan|bangladesh|philippines|indonesia|vietnam|thailand|malaysia"
+    r"|taiwan|hong kong|united arab emirates|saudi arabia|qatar)\b"
+)
+
+
+def _with_options(question: Question) -> str:
+    """The description plus option labels: some questions only say what they are
+    about in their options."""
+    return " ".join([question.description, *(o.label for o in question.options)])
 
 
 def _classified(question: Question) -> Question:
-    category = classify_category(question.label, question.description, question.category)
+    category = classify_category(question.label, _with_options(question), question.category)
     return replace(question, category=category)
+
+
+def _depends_on_location(question: Question) -> bool:
+    """Whether a classified question asks about a place it does not name."""
+    if question.category == Category.LEGAL:
+        if _is_acknowledgement(question):
+            return False            # approved by its exact text
+    elif question.category != Category.ELIGIBILITY:
+        return False
+    label = normalise_question(question.label)
+    work_right = bool(_WORK_RIGHT.search(
+        f"{label} {normalise_question(_with_options(question))}"))
+    if question.category == Category.LEGAL and not work_right:
+        return False
+    if _UNNAMED_PLACE.search(label):
+        return True
+    if _NAMED_ABBREVIATION.search(question.label) or _NAMED_COUNTRY.search(label):
+        return False
+    return work_right or bool(_MENTIONS_PLACE.search(label))
+
+
+def _suffix(posting: Posting) -> str:
+    location = " ".join(posting.record.location.split())
+    return f"{_QUALIFIER}{location or f'unknown location, posting {posting.id}'})"
+
+
+def _qualified(found: QuestionSet, posting: Posting) -> QuestionSet:
+    """The set as saved, matched and listed. Field names do not change."""
+    suffix = _suffix(posting)
+    return replace(found, questions=tuple(
+        replace(q, label=q.label + suffix) if _depends_on_location(_classified(q)) else q
+        for q in found.questions))
+
+
+def _outdated(found: QuestionSet, posting: Posting) -> bool:
+    """Saved for a location the posting no longer has."""
+    suffix = _suffix(posting)
+    return any(_QUALIFIER in q.label and not q.label.endswith(suffix)
+               for q in found.questions)
 
 
 def _is_acknowledgement(question: Question) -> bool:
@@ -109,8 +184,9 @@ class CoverageService:
         return done
 
     def resolve(self, question: Question, company: str) -> MatchResult:
-        """classify_category, then match against the current store. Legal questions
-        are filled only through approvals."""
+        """classify_category, then match against the current store. Legal
+        acknowledgements are filled only through approvals. A question about an
+        unnamed place is filled only once its label says which place."""
         question = _classified(question)
         if _is_acknowledgement(question):
             if self.legal.is_approved(company, _legal_text(question)):
@@ -118,15 +194,23 @@ class CoverageService:
                          else question.options[0].value)
                 return MatchResult(MatchStatus.FILLED, "exact", 1.0, value)
             return MatchResult(MatchStatus.NEEDS_ANSWER, "protected")
-        return self.matcher.match(question, self.answers.list_all(), company=company)
+        if _QUALIFIER not in question.label and _depends_on_location(question):
+            return MatchResult(MatchStatus.NEEDS_ANSWER, "protected")
+        answers = self.answers.list_all()
+        if question.category == Category.LEGAL and question.field_type in _SELECTS:
+            # A legal choice counts for the company it was answered for, no other.
+            here = normalise_question(company)
+            answers = [a for a in answers
+                       if a.company and normalise_question(a.company) == here]
+        return self.matcher.match(question, answers, company=company)
 
     def _questions(self, posting: Posting, reader: QuestionReader) -> QuestionSet:
         record = posting.record
         version = record.updated_at or posting.first_seen_at
         cached: QuestionSet | None = self.store.get_questions(posting.id, version)
-        if cached is not None:
+        if cached is not None and not _outdated(cached, posting):
             return cached
-        questions = reader.fetch(record.board_id, record.posting_id)
+        questions = _qualified(reader.fetch(record.board_id, record.posting_id), posting)
         self.store.save_questions(posting.id, version, questions)
         return questions
 

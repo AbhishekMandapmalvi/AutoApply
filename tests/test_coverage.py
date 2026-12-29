@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import NamedTuple
 
 import pytest
 
-import answers.coverage as coverage_module
 from answers.coverage import CoverageService
+from answers.matching import Matcher
 from answers.models import (
+    Answer,
     Category,
     FieldType,
     LegalText,
@@ -27,31 +29,21 @@ from monitor.models import Platform, Posting, PostingRecord
 from tests.real_fixtures import load_fixture
 
 
-def fake_classify(label, description, declared):
-    text = f"{label} {description}".casefold()
-    if declared != Category.GENERAL:
-        return declared
-    if "sponsorship" in text or "authorized" in text:
-        return Category.ELIGIBILITY
-    if "agree" in text or "acknowledge" in text:
-        return Category.LEGAL
-    return declared
-
-
-@pytest.fixture(autouse=True)
-def _classify(monkeypatch):
-    monkeypatch.setattr(coverage_module, "classify_category", fake_classify)
+class Known(NamedTuple):
+    question: str            # normalised
+    result: MatchResult
+    company: str | None = None
 
 
 class FakeMatcher:
-    """`answers` maps a normalised question to a MatchResult."""
+    """Answers each question it knows with the given MatchResult."""
 
     def __init__(self) -> None:
         self.asked: list[Question] = []
 
     def match(self, question, answers, *, company):
         self.asked.append(question)
-        return dict(answers).get(
+        return {a.question: a.result for a in answers}.get(
             normalise_question(question.label),
             MatchResult(MatchStatus.NEEDS_ANSWER, "none"))
 
@@ -99,10 +91,11 @@ class Reader:
         return self.result
 
 
-def posting(posting_id=1, platform=Platform.GREENHOUSE, updated_at="2026-01-01T00:00:00Z"):
+def posting(posting_id=1, platform=Platform.GREENHOUSE, updated_at="2026-01-01T00:00:00Z",
+            location="Austin, TX", company="Acme"):
     record = PostingRecord(platform, "board", str(posting_id), "Role", "u", "a",
-                           updated_at=updated_at)
-    return Posting(posting_id, 1, "Acme", record, "2025-01-01T00:00:00Z",
+                           location=location, updated_at=updated_at)
+    return Posting(posting_id, 1, company, record, "2025-01-01T00:00:00Z",
                    "2026-01-01T00:00:00Z", None, "new", "none", 80, True, None)
 
 
@@ -127,7 +120,7 @@ def build(questions=(), *, legal_texts=(), postings=None, answers=None, resume=T
     reader, bus = Reader(found), EventBus()
     service = CoverageService(
         postings or Postings(posting()), Store(), {platform: reader},
-        SimpleNamespace(list_all=lambda: list((answers or {}).items())),
+        SimpleNamespace(list_all=lambda: [Known(*item) for item in (answers or {}).items()]),
         FakeMatcher(), Legal(), SimpleNamespace(available=lambda: resume), bus)
     return service, reader, bus
 
@@ -228,7 +221,12 @@ def test_required_legal_texts_count():
 def test_resolve_uses_the_classified_category():
     service, _, _ = build(answers={"do you need sponsorship": FILLED})
     question = q("a", "Do you need sponsorship?", FieldType.BOOLEAN)
-    assert service.resolve(question, "Acme") == FILLED
+    assert service.resolve(question, "Acme").reason == "protected"    # which country?
+    assert service.matcher.asked == []
+    placed = q("a", "Do you need sponsorship? (job location: X)", FieldType.BOOLEAN)
+    service.answers = SimpleNamespace(list_all=lambda: [
+        Known("do you need sponsorship job location x", FILLED)])
+    assert service.resolve(placed, "Acme") == FILLED
     assert service.matcher.asked[0].category == Category.ELIGIBILITY
 
     ack = q("b", "I agree", FieldType.SINGLE_SELECT, options=ONE)
@@ -319,3 +317,118 @@ def test_every_required_question_of_a_saved_list_is_accounted_for(board):
         legal = any(text.startswith(question.label + "\n") for text in pending_texts)
         assert answered or legal or question.field_name in listed, question.label
     assert result.status == "gaps"
+
+
+WORK = "Are you legally authorized to work in the country in which you are applying?"
+
+
+def stored(question, value="Yes", company=None, answer_id=1,
+           category=Category.ELIGIBILITY):
+    return Answer(answer_id, "standing", None, question, value, "choice", category,
+                  company, "needs_answer", (), (), "t", "t")
+
+
+def real(questions, answers, postings):
+    """The real matcher over a mutable list of answers."""
+    service, reader, _ = build(questions, postings=Postings(*postings))
+    service.matcher = Matcher()
+    service.answers = SimpleNamespace(list_all=lambda: list(answers))
+    return service, reader
+
+
+def real_question(board, start):
+    data = load_fixture("greenhouse", f"job_questions_{board}")
+    return next(x for x in parse_questions(data, board, str(data["id"])).questions
+                if x.label.startswith(start))
+
+
+def test_an_answer_for_one_country_does_not_fill_another():
+    question = real_question("databricks", "Are you legally authorized")
+    answers = [stored(WORK)]             # saved without a place
+    us = posting(1, location="Remote - United States")
+    uk = posting(2, location="London, United Kingdom")
+    us_too = posting(3, location="Remote - United States")
+    service, _ = real([question], answers, [us, uk, us_too])
+    first = service.refresh_posting(1)
+    assert first.required_filled == 0
+    gap = first.gaps[0]
+    assert gap.question == f"{WORK} (job location: Remote - United States)"
+    assert gap.field_name == question.field_name
+
+    answers.append(stored(gap.question, answer_id=2))
+    assert service.refresh_posting(1).status == "complete"
+    assert service.refresh_posting(3).status == "complete"
+    other = service.refresh_posting(2)
+    assert other.status == "gaps"
+    assert other.gaps[0].question_key != gap.question_key
+
+
+@pytest.mark.parametrize(("board", "start"), [
+    ("anthropic", "Do you require visa sponsorship?"),
+    ("anthropic", "Will you now or will you in the future require employment visa"),
+    ("databricks", "Do you now or will you in the future need sponsorship"),
+    ("figma", "Are you authorized to work in the country"),
+    ("stripe", "Are you authorized to work in the location(s)"),
+    ("stripe", "Will you require Stripe to sponsor you"),
+])
+def test_saved_questions_about_an_unnamed_place_are_qualified(board, start):
+    service, _ = real([real_question(board, start)], [], [posting(location="Berlin")])
+    assert service.refresh_posting(1).gaps[0].question.endswith(" (job location: Berlin)")
+
+
+@pytest.mark.parametrize(("label", "qualified"), [
+    ("Are you legally authorized to work?", True),
+    ("Do you require sponsorship?", True),
+    ("Are you authorized to work in the United States?", False),
+    ("Do you require sponsorship to work in the U.S.?", False),
+    ("Do you have the right to work in the UK?", False),
+    ("Are you authorized to work in Canada?", False),
+    ("Are you authorized to work in the US or the country where this role is based?", True),
+    ("Would you require sponsorship from us?", True),
+])
+def test_only_a_named_country_is_left_alone(label, qualified):
+    service, _ = real([q("a", label, FieldType.SINGLE_SELECT, options=YES_NO)], [],
+                      [posting()])
+    question = service.refresh_posting(1).gaps[0].question
+    assert question == (f"{label} (job location: Austin, TX)" if qualified else label)
+
+
+def test_a_saved_question_naming_a_country_is_left_alone():
+    export = real_question("databricks", "Please confirm whether any of the below")
+    service, _ = real([export], [], [posting()])
+    assert "(job location" not in service.refresh_posting(1).gaps[0].question
+
+
+def test_a_posting_without_a_location_is_asked_about_itself():
+    service, _ = real([q("a", "Do you require sponsorship?")], [],
+                      [posting(5, location="")])
+    assert service.refresh_posting(5).gaps[0].question == (
+        "Do you require sponsorship? (job location: unknown location, posting 5)")
+
+
+def test_a_changed_location_is_qualified_again():
+    service, reader = real([q("a", "Do you require sponsorship?")], [], [posting()])
+    service.refresh_posting(1)
+    service.refresh_posting(1)
+    assert reader.calls == 1
+    service.postings.items[1] = posting(location="Paris")
+    assert service.refresh_posting(1).gaps[0].question.endswith("(job location: Paris)")
+    assert reader.calls == 2
+
+
+def test_option_labels_decide_the_category():
+    follow_up = q("a", "Which of these applies to you?", FieldType.MULTI_SELECT,
+                  options=(Option("U.S. citizen", "1"), Option("None of these", "2")))
+    service, _ = real([follow_up], [], [posting()])
+    assert service.refresh_posting(1).gaps[0].category == Category.ELIGIBILITY
+
+
+@pytest.mark.parametrize(("company", "status"), [
+    (None, "gaps"), ("Other", "gaps"), ("Acme", "complete"),
+])
+def test_a_legal_choice_fills_only_from_the_same_company(company, status):
+    question = q("a", "Do you agree to the terms?", FieldType.SINGLE_SELECT,
+                 options=YES_NO)
+    answer = stored(question.label, company=company, category=Category.LEGAL)
+    service, _ = real([question], [answer], [posting()])
+    assert service.refresh_posting(1).status == status
