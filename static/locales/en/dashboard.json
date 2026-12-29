@@ -19,5 +19,7 @@
     "any": "Any date",
     "week": "Last 7 days"
   },
-  "platform_manual": "Added by hand"
+  "platform_manual": "Added by hand",
+  "all_statuses": "All Statuses",
+  "all_platforms": "All Platforms"
 }

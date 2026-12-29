@@ -19,5 +19,7 @@
     "any": "Cualquier fecha",
     "week": "Últimos 7 días"
   },
-  "platform_manual": "Añadidas a mano"
+  "platform_manual": "Añadidas a mano",
+  "all_statuses": "Todos los estados",
+  "all_platforms": "Todas las plataformas"
 }
