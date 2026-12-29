@@ -19,6 +19,7 @@ from playwright.sync_api import Error as PlaywrightError
 from answers.coverage import LOCATION_QUALIFIER
 from answers.matching import classify_category
 from answers.models import Category, FieldType, MatchStatus, Option, Question, normalise_question
+from applyflow.employer_page import is_employer_page
 from applyflow.models import Page, PrepareOutcome, PrepareRequest, PrepareResult, QueueItem
 
 logger = logging.getLogger(__name__)
@@ -253,6 +254,8 @@ class GreenhousePreparer:
         check = self._check(page.main_frame)
         if frame is None:
             return self._no_form(page, check["name"])
+        if not is_employer_page(frame.url, request.item):
+            return self._failed("prepare_failed", "unexpected_page")
         if frame != page.main_frame:
             if not request.is_allowed(frame.url):
                 return self._failed("disallowed_by_rules", "framed_form")
