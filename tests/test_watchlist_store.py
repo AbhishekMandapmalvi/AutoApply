@@ -201,13 +201,16 @@ def test_record_poll_keeps_validators_unless_ok(store):
 
 
 def test_starting_list_loads_once(store):
-    assert store.load_starting_file() == (10, 0)
-    assert store.load_starting_file() == (0, 10)
+    assert store.load_starting_file() == (11, 0)
+    assert store.load_starting_file() == (0, 11)
     companies = {c.name: c for c in store.list_all()}
-    assert len(companies) == 10
+    assert len(companies) == 11
     assert all(not c.unattended_submit and c.careers_url for c in companies.values())
     assert (companies["Linear"].status, companies["Linear"].board_id) == ("supported", "linear")
-    assert sum(c.status == "supported" for c in companies.values()) == 8
+    assert sum(c.status == "supported" for c in companies.values()) == 9
+    palantir = companies["Palantir"]
+    assert (palantir.status, palantir.platform, palantir.board_id) == (
+        "supported", "lever", "palantir")
     nvidia = companies["NVIDIA"]
     assert (nvidia.status, nvidia.reason_code, nvidia.needs_sign_in) == (
         "not_yet_supported", "workday_from_m6", True)
@@ -215,7 +218,7 @@ def test_starting_list_loads_once(store):
 
 def test_starting_file_holds_only_the_four_fields():
     entries = json.loads(STARTING_FILE.read_text(encoding="utf-8"))["companies"]
-    assert len(entries) == 10
+    assert len(entries) == 11
     assert all(set(e) == {"name", "platform", "board_id", "careers_url"} for e in entries)
 
 
