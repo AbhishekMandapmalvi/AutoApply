@@ -11,10 +11,12 @@ import logging
 import math
 from dataclasses import replace
 from datetime import date
+from functools import wraps
 from typing import Any
 
 from flask import Blueprint, jsonify
 
+from answers.coverage import COVERAGE_LOCK
 from answers.models import (
     FIELD_KEY_MAP,
     Category,
@@ -186,7 +188,18 @@ def _recheck(item: dict) -> int:
     return cleared
 
 
+def _exclusive(view):
+    """No coverage check runs between storing a decision and rechecking the postings."""
+    @wraps(view)
+    def held():
+        with COVERAGE_LOCK:
+            return view()
+
+    return held
+
+
 @needs_answer_bp.route("/api/needs-answer/answer", methods=["POST"])
+@_exclusive
 def answer_question():
     body = json_body()
     if body is None:
@@ -241,6 +254,7 @@ def answer_question():
 
 
 @needs_answer_bp.route("/api/needs-answer/confirm", methods=["POST"])
+@_exclusive
 def confirm_suggestion():
     body = json_body()
     if body is None:
