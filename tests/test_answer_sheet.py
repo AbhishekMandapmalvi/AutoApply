@@ -36,6 +36,9 @@ from db.database import Database
 from monitor.models import FeedResult, Platform, PostingRecord, Resolution, ScoreResult
 from routes.answer_sheet import answer_sheet_bp
 from routes.queue import queue_bp
+from tests.ashby_pages import entry, text_input
+from tests.ashby_pages import page as ashby_page
+from tests.ui_harness import ui_browser  # noqa: F401
 
 S = ItemState
 QUALIFIER = " (job location: Berlin)"
@@ -134,10 +137,49 @@ def test_refresh_queues_own_browser_platforms_without_questions(world):
     assert item(world, "ashby").state == S.PREPARED
 
 
-def test_refresh_keeps_app_browser_platforms_strict(world):
+def test_app_browser_wants_complete_coverage_where_questions_can_be_read(world):
     world.svc.coverage_store.save(Coverage(world.ids["greenhouse"], "unknown"))
     world.client.put("/api/apply-methods/ashby", json={"method": "app_browser"})
-    assert world.svc.queue_store.list_items() == []
+    # Ashby has no question reader: preparing the form is what reads its questions.
+    assert [i.platform for i in world.svc.queue_store.list_items()] == ["ashby"]
+
+
+def test_the_real_ashby_preparer_reads_the_questions_of_an_unknown_item(
+        world, ui_browser):  # noqa: F811
+    context = ui_browser.new_context()
+    page = context.new_page()
+    body = ashby_page(
+        entry("Name", text_input("_systemfield_name")),
+        entry("Why us?", text_input("why")),
+    )
+    address = "https://jobs.ashbyhq.com/acme/acme-1/application"
+    context.route("**/*", lambda route: (
+        route.fulfill(body=body, content_type="text/html; charset=utf-8")
+        if route.request.url == address else route.abort()))
+    queue = world.svc.queue
+    queue.browser = SimpleNamespace(run=lambda fn, **kwargs: fn(page))
+    queue.guard = SimpleNamespace(check=lambda url: SimpleNamespace(allowed=True),
+                                  wait_turn=lambda url: None)
+    for name, label, value in (("first_name", "First name", "Jane"),
+                               ("last_name", "Last name", "Doe")):
+        answer(world, label, value, kind="profile", key=f"profile.{name}")
+    world.client.put("/api/apply-methods/ashby", json={"method": "app_browser"})
+
+    target = item(world, "ashby")
+    assert queue.open(target.id).state == S.PREPARING
+    queue.run_once()
+
+    done = item(world, "ashby")
+    assert done.state == S.READY, (done.reason_code, done.reason_detail)
+    assert [u["label"] for u in done.unfilled] == ["Why us?"]
+    assert page.input_value("#_systemfield_name") == "Jane Doe"
+    coverage = world.svc.coverage_store.get(world.ids["ashby"])
+    assert (coverage.status, [g.question for g in coverage.gaps]) == ("gaps", ["Why us?"])
+    data = sheet(world, "ashby")
+    assert data["questions_known"]
+    assert by_label(data)["Name"]["value"] == "Jane Doe"
+    assert not by_label(data)["Why us?"]["answered"]
+    context.close()
 
 
 def test_own_browser_still_leaves_gaps_to_needs_your_answer(world):
@@ -165,7 +207,8 @@ def test_the_setting_is_saved(world):
     listed = {p["platform"]: p for p in
               world.client.get("/api/apply-methods").get_json()["platforms"]}
     assert listed["greenhouse"]["method"] == "own_browser"
-    assert listed["greenhouse"]["app_available"] and not listed["ashby"]["app_available"]
+    assert listed["greenhouse"]["app_available"] and listed["ashby"]["app_available"]
+    assert not listed["lever"]["app_available"]
 
 
 @pytest.mark.parametrize(("method", "path", "body", "status"), [

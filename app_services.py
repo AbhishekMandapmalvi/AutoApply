@@ -154,6 +154,7 @@ def build_services() -> Services:
         human_check=_plugin("applyflow.human_check", "detect_human_check"),
         apply_method=lambda platform: settings.apply_method(load(), platform),
         app_can_fill=settings.app_can_fill,
+        has_question_reader=lambda platform: platform in coverage.question_readers,
     )
     answer_sheet = AnswerSheetService(
         store=queue_store, postings=postings, coverage_store=coverage_store,

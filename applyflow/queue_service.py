@@ -90,6 +90,7 @@ class QueueService:
         human_check: Callable[[object], str | None] | None = None,
         apply_method: Callable[[str], str] | None = None,
         app_can_fill: Callable[[str, str], bool] | None = None,
+        has_question_reader: Callable[[str], bool] | None = None,
     ) -> None:
         self.store: QueueStore = store
         self.postings = postings
@@ -113,6 +114,7 @@ class QueueService:
         self.apply_method = apply_method or (lambda platform: "app_browser")
         # False for a posting whose form the app window cannot fill (platform, address).
         self.app_can_fill = app_can_fill or (lambda platform, url: True)
+        self.has_question_reader = has_question_reader or (lambda platform: True)
         self._jobs: queue.Queue[tuple[int, bool] | None] = queue.Queue()
         self._approved: deque[int] = deque()
         self._watch: _Watch | None = None
@@ -124,10 +126,11 @@ class QueueService:
     # -- called by routes and workers (database only) -------------------------
 
     def refresh(self) -> int:
-        """Enqueue actionable postings with no earlier application that either have
-        'complete' coverage and a preparer, or are applied to in the owner's own
-        browser (#203: no preparer needed, and 'unknown' coverage counts, because
-        those platforms' questions cannot be read ahead); dismiss prepared items whose posting closed
+        """Enqueue actionable postings of a trusted board with no earlier application:
+        those with 'complete' coverage and a preparer; also 'unknown' coverage where
+        the questions cannot be read ahead (#203): applied to in the owner's own
+        browser (no preparer needed), or in the app window on a platform without a
+        question reader. Dismiss prepared items whose posting closed
         ('posting_closed'), was dismissed or applied by hand. Returns added."""
         added = 0
         changed = False
@@ -143,7 +146,10 @@ class QueueService:
                 if not own and platform not in self.preparers:
                     continue
                 coverage = self.coverage_store.get(posting.id)
-                ready = ("complete", "unknown") if own else ("complete",)
+                # 'unknown' is all there can be before the first look at a form whose
+                # platform has no question reader: preparing it is what reads them.
+                unread = own or not self.has_question_reader(platform)
+                ready = ("complete", "unknown") if unread else ("complete",)
                 if coverage is None or coverage.status not in ready:
                     continue
                 if self.applications.is_applied(platform, record.posting_id):
