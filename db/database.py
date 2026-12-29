@@ -494,6 +494,20 @@ class Database:
         if "retry_at" not in wc_columns:
             conn.execute("ALTER TABLE watched_companies ADD COLUMN retry_at TEXT")
 
+        # TASK-032: application limits (NULL means the default).
+        if "limit_count" not in wc_columns:
+            conn.execute("ALTER TABLE watched_companies ADD COLUMN limit_count INTEGER")
+        if "limit_days" not in wc_columns:
+            conn.execute("ALTER TABLE watched_companies ADD COLUMN limit_days INTEGER")
+        queue_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(application_queue)").fetchall()
+        }
+        if "limit_override" not in queue_columns:
+            conn.execute(
+                "ALTER TABLE application_queue"
+                " ADD COLUMN limit_override INTEGER NOT NULL DEFAULT 0"
+            )
+
         # TASK-032: how an application was recorded, and a duplicate check that
         # ignores failed attempts so the same posting can be tried again.
         if "source" not in columns:

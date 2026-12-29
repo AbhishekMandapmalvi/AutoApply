@@ -184,6 +184,16 @@ class QueueStore:
         logger.info("Queue item %s: %s -> %s", item_id, current.state, item.state)
         return item
 
+    def set_limit_override(self, item_id: int) -> QueueItem:           # NotFound
+        with self._write() as conn:
+            _fetch(conn, item_id)
+            conn.execute(
+                "UPDATE application_queue SET limit_override = 1, updated_at = ? "
+                "WHERE id = ?", (utcnow(), item_id))
+            item = _fetch(conn, item_id)
+        logger.info("Queue item %s: company limit overridden by the owner", item_id)
+        return item
+
     def mark_applied(self, item_id: int, evidence_id: int,
                      application_id: int | None) -> QueueItem:
         """EvidenceRequired unless that evidence row belongs to this item."""

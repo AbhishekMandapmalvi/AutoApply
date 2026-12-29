@@ -168,12 +168,20 @@ function createRow(id) {
   const location = el('span', 'postings-location', meta);
   const published = el('span', 'postings-published', meta);
   const score = el('span', 'postings-score', meta);
+  const limit = el('p', 'alert-warning postings-limit hidden', node);
+  limit.id = `postings-limit-${id}`;
   const actions = el('div', 'postings-actions', node);
   const link = el('a', 'btn btn-primary btn-sm postings-apply', actions);
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.dataset.role = 'open';
-  const row = { node, title, newBadge, company, location, published, score, link, posting: null };
+  link.addEventListener('click', event => {
+    // The owner may still go ahead, after being warned.
+    if (row.posting.limit_until && !window.confirm(t('postings.confirm_limit', {
+      company: row.posting.company_name, when: formatTime(row.posting.limit_until),
+    }))) event.preventDefault();
+  });
+  const row = { node, title, newBadge, company, location, published, score, limit, link, posting: null };
   row.applied = button('btn btn-success btn-sm', null, actions, () => markApplied(row.posting));
   row.applied.dataset.role = 'applied';
   row.dismiss = button('btn btn-ghost btn-sm', null, actions, () => dismiss(row.posting));
@@ -212,6 +220,12 @@ function updateRow(row, p) {
   const time = formatTime(p.published_at);
   setText(row.published, time ? t('postings.published', { time }) : t('postings.published_unknown'));
   setText(row.score, t('postings.score', { score: p.score }));
+
+  const until = p.limit_until ? formatTime(p.limit_until) : null;
+  setText(row.limit, until ? t('postings.limit_reached', { when: until }) : '');
+  row.limit.classList.toggle('hidden', !until);
+  if (until) row.link.setAttribute('aria-describedby', row.limit.id);
+  else row.link.removeAttribute('aria-describedby');
 
   const href = webUrl(p.apply_url) || webUrl(p.url);
   row.link.classList.toggle('hidden', !href);

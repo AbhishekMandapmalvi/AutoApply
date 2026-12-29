@@ -45,5 +45,9 @@
   "confirm_board": "Sí, es la bolsa correcta",
   "open_board": "Abrir la bolsa de empleo",
   "board_confirmed": "Se confirmó la bolsa de empleo de {name}.",
-  "retry_at": "La búsqueda se volverá a intentar después de {when}."
+  "retry_at": "La búsqueda se volverá a intentar después de {when}.",
+  "limit_label": "Límite de solicitudes",
+  "limit_value": "{count} en {days} días",
+  "limit_count": "Solicitudes permitidas",
+  "limit_days": "En cuántos días"
 }

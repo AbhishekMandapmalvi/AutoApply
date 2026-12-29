@@ -9,6 +9,7 @@ from urllib.parse import quote, urlsplit
 
 from flask import Blueprint, jsonify
 
+from applyflow.limits import DEFAULT_COUNT, DEFAULT_DAYS, MAX_COUNT, MAX_DAYS
 from core.i18n import t
 from db.errors import Duplicate, NotFound
 from db.watchlist_store import BoardChanged, InvalidUrl
@@ -45,11 +46,17 @@ def _to_json(company: Company) -> dict:
     data["reason"] = t(f"common.reason.{code}") if code else None
     data["board_unconfirmed"] = company.board_unconfirmed
     data["board_url"] = _board_url(company)
+    data["limit_count"] = company.limit_count or DEFAULT_COUNT
+    data["limit_days"] = company.limit_days or DEFAULT_DAYS
     return data
 
 
 def _publish(company_id: int, status: str) -> None:
     services().bus.publish("watchlist_updated", {"company_id": company_id, "status": status})
+
+
+def _queue_changed() -> None:
+    services().bus.publish("queue_updated", {"id": None, "state": None, "reason_code": None})
 
 
 def _wake_monitor() -> None:
@@ -120,16 +127,24 @@ def update_company(company_id: int):
     if not (name is None or isinstance(name, str)) or not all(
             v is None or isinstance(v, bool) for v in (enabled, unattended)):
         return api_error("invalid_value", 400)
+    limits = {key: body.get(key) for key in ("limit_count", "limit_days")}
+    for key, most in (("limit_count", MAX_COUNT), ("limit_days", MAX_DAYS)):
+        value = limits[key]
+        # type(): true is not a number here.
+        if value is not None and not (type(value) is int and 1 <= value <= most):
+            return api_error("invalid_value", 400)
     if name is not None and not name.strip():
         return api_error("name_or_url_required", 400)
     try:
         company = services().watchlist.update(
             company_id, name=name,
             careers_url=None if url is None else _checked_url(url),
-            enabled=enabled, unattended_submit=unattended)
+            enabled=enabled, unattended_submit=unattended, **limits)
     except (NotFound, Duplicate, ValueError) as e:
         return _error(e)
     _publish(company.id, company.status)
+    if any(v is not None for v in limits.values()):
+        _queue_changed()        # holds may have changed
     if company.enabled and company.status == "supported":
         _wake_monitor()
     return jsonify(_to_json(company))

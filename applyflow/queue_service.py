@@ -45,6 +45,7 @@ from db.errors import NotFound
 if TYPE_CHECKING:
     from applyflow.browser_session import BrowserSession
     from applyflow.evidence import EvidenceStore
+    from applyflow.limits import ApplicationLimits
     from db.applications_store import ApplicationsStore
     from db.queue_store import QueueStore
     from db.watchlist_store import WatchlistStore
@@ -64,7 +65,7 @@ _AUTO_DISMISSED = ("posting_closed", "posting_dismissed", "posting_unmatched")
 
 class QueueError(Exception):
     """code: queue_empty | queue_busy | item_awaiting_owner | unsupported_platform |
-    employer_hosted | signin_in_progress"""
+    employer_hosted | signin_in_progress | company_limit"""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -93,6 +94,7 @@ class QueueService:
         app_can_fill: Callable[[str, str], bool] | None = None,
         has_question_reader: Callable[[str], bool] | None = None,
         signing_in: Callable[[], bool] | None = None,
+        limits: ApplicationLimits | None = None,
     ) -> None:
         self.store: QueueStore = store
         self.postings = postings
@@ -119,6 +121,7 @@ class QueueService:
         self.has_question_reader = has_question_reader or (lambda platform: True)
         # True while the owner signs in: no form is opened or brought forward then.
         self.signing_in = signing_in or (lambda: False)
+        self.limits = limits            # employers' application limits (#207)
         # Automatic steps a sign-in held back (queue thread only).
         self._deferred: tuple[int, bool] | None = None
         self._advance_pending = False
@@ -226,6 +229,7 @@ class QueueService:
             self._check_free(item_id)
             if item.state != ItemState.PREPARED:
                 raise InvalidTransition(f"{item.state} -> preparing")
+            self.check_limit(item_id)
             self.resume.path()
             item = self.store.transition(item_id, ItemState.PREPARING, unfilled=())
         self._publish(item)
@@ -236,10 +240,29 @@ class QueueService:
         with self._lock:
             self._check_free(None)
             # Own-browser items are opened by their own button, never from here.
-            item = self.store.next_prepared(self._uses_app_browser)
+            held = self._holds()
+            item = self.store.next_prepared(
+                lambda i: i.id not in held and self._uses_app_browser(i))
             if item is None:
-                raise QueueError("queue_empty")
+                waiting = held and self.store.next_prepared(self._uses_app_browser)
+                raise QueueError("company_limit" if waiting else "queue_empty")
             return self.open(item.id, auto_advance=auto_advance)
+
+    def check_limit(self, item_id: int) -> None:
+        """Call before leading the owner to a form, in either browser. QueueError."""
+        if item_id in self._holds():
+            raise QueueError("company_limit")
+
+    def override_limit(self, item_id: int) -> QueueItem:
+        """The owner was warned and goes ahead with this one posting."""
+        with self._lock:
+            item = self.store.get(item_id)
+            if item.state not in (ItemState.PREPARED, ItemState.FAILED,
+                                  ItemState.UNKNOWN, ItemState.NEEDS_SIGNIN):
+                raise InvalidTransition(f"{item.state}: nothing to override")
+            item = self.store.set_limit_override(item_id)
+        self._publish(item)
+        return item
 
     def release(self, item_id: int) -> QueueItem:        # ready -> prepared
         return self._move(item_id, ItemState.PREPARED, (ItemState.READY,), unfilled=())
@@ -311,7 +334,10 @@ class QueueService:
         unattended: list[int] = []
         one_click: list[int] = []
         possible = self._gate_can_allow()
+        held = self._holds()
         for item in self.store.list_items([ItemState.PREPARED]):
+            if item.id in held:
+                continue
             candidate = (possible and self._opted_in(item)
                          and self._uses_app_browser(item)
                          and self._coverage_complete(item))
@@ -617,6 +643,9 @@ class QueueService:
             logger.info("Approved queue item %s skipped: %s", item_id, e)
 
     # -- helpers --------------------------------------------------------------
+
+    def _holds(self) -> dict:
+        return self.limits.holds() if self.limits is not None else {}
 
     def _uses_app_browser(self, item: QueueItem) -> bool:
         return (item.platform in self.preparers

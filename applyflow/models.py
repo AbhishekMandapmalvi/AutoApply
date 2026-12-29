@@ -51,6 +51,7 @@ class QueueItem(NewQueueItem):
     attempts: int = 0
     created_at: str = ""
     updated_at: str = ""
+    limit_override: int = 0              # the owner chose to exceed the company's limit
 
 
 @dataclass(frozen=True)

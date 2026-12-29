@@ -30,10 +30,15 @@ or null), `board_id`, `status` (`resolving`, `supported`, `not_yet_supported`,
 |---|---|---|---|
 | GET `/api/watchlist` | | list of Company | |
 | POST `/api/watchlist` | `name?`, `careers_url?` (one is required), `unattended_submit?` | 201 Company | 400 `name_or_url_required`, `invalid_url`, `invalid_value`; 409 `duplicate_company` |
-| PATCH `/api/watchlist/<id>` | `name?`, `careers_url?`, `enabled?`, `unattended_submit?` | Company | 400, 404, 409 |
+| PATCH `/api/watchlist/<id>` | `name?`, `careers_url?`, `enabled?`, `unattended_submit?`, `limit_count?` (1-100), `limit_days?` (1-730) | Company | 400, 404, 409 |
 | DELETE `/api/watchlist/<id>` | | `{"success": true}` | 404 |
 | POST `/api/watchlist/<id>/confirm-board` | `board_id` (the one shown) | Company | 404; 409 `board_changed` |
 | POST `/api/watchlist/load-starting` | | `{"added", "skipped"}` | 500 `starting_file_invalid` |
+
+A company also has `limit_count` and `limit_days` (default 5 in 30). A queue item has
+`hold` (null, or `until`, `used`, `count`, `days`, `reached`), `limit_override` and
+`limit_statement`; a listed posting of a company at its limit has `limit_until`. Opening a held item answers 409
+`company_limit`.
 
 `unattended_submit` is stored but has no effect.
 
@@ -129,6 +134,7 @@ Item: `question_key`, `question`, `field_type` (`text`, `long_text`, `single_sel
 | POST `/api/queue/refresh` | | `{"added"}` |
 | POST `/api/queue/open-next` | `{"auto_advance"?: bool}` | 202 Item |
 | POST `/api/queue/<id>/open` | `{"auto_advance"?: bool}` | 202 Item |
+| POST `/api/queue/<id>/override-limit` | `confirm: true` | Item | 400 `confirm_required`; 404, 409 `invalid_transition` |
 | POST `/api/queue/<id>/release` | | Item |
 | POST `/api/queue/<id>/submitted` | | Item |
 | POST `/api/queue/<id>/retry` | | Item |

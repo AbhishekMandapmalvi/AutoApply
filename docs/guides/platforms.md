@@ -62,6 +62,29 @@ Submit. An application sent from your own browser is an ordinary one.
   recognise. This has been run only on pages written for its tests, never on a signed-in Workday
   page: watch it and check every step. You [sign in](signing-in.md) yourself first.
 
+## Employers' application limits
+
+Some employers take only so many applications, for example 5 in 30 days. The app uses that
+figure for every company unless you change it (**Watched companies**, **Edit**).
+
+- Everything recorded for the company counts: from the app's browser, your own browser, entries
+  you type in and **Mark applied**. Failed and unknown attempts do not count. An application you
+  do not record is not counted.
+- Places left go to the highest-scoring, then newest, postings. The others wait under
+  **Held by the company's limit**, with the date each can go.
+- **Go ahead anyway** releases one posting after a warning.
+- If a posting states a limit, the queue shows that sentence. The app does not read a number from
+  it: change the company's limit yourself.
+- The same posting is never queued again while you have an application for it.
+
+Check the employer's own rules. Some also refuse a new application for the same role for some
+months after a rejection; the app cannot know that.
+
+## Resumes are uploaded before Submit
+
+In the app's browser, a resume is sent to the job board **as soon as it is attached to the form**,
+before anyone presses Submit. Closing the form does not take it back.
+
 ## Human checks
 
 The app never solves, bypasses or hides from a human check. In its browser a blocking check stops

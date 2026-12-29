@@ -19,5 +19,7 @@
   "marked_applied": "Marked as applied: {title} at {company}.",
   "dismissed": "Dismissed: {title} at {company}.",
   "undo": "Undo",
-  "restored": "The posting is back in the list."
+  "restored": "The posting is back in the list.",
+  "limit_reached": "This company's application limit is reached. Next possible: {when}.",
+  "confirm_limit": "{company}'s application limit is reached; the next application is possible on {when}. Open the posting anyway?"
 }

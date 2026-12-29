@@ -13,7 +13,8 @@
     "current": "Solicitud actual",
     "prepared": "Listas para abrir",
     "attention": "Requieren tu atención",
-    "applied": "Enviadas recientemente"
+    "applied": "Enviadas recientemente",
+    "held": "Retenidas por el límite de la empresa"
   },
   "state": {
     "prepared": "Lista",
@@ -22,7 +23,8 @@
     "submitted": "Enviada",
     "applied": "Postulación confirmada",
     "failed": "Fallida",
-    "unknown": "Resultado desconocido"
+    "unknown": "Resultado desconocido",
+    "held": "Retenida"
   },
   "action": {
     "open": "Abrir",
@@ -33,12 +35,14 @@
     "unsure": "No estoy seguro",
     "retry": "Reintentar",
     "dismiss": "Descartar",
-    "evidence": "Comprobante"
+    "evidence": "Comprobante",
+    "override_limit": "Continuar de todos modos"
   },
   "confirm": {
     "applied": "¿Registrar esta solicitud como recibida? No se puede deshacer.",
     "retry": "Puede que esta solicitud ya se haya enviado. Reintentar podría enviarla dos veces. ¿Reintentar de todos modos?",
-    "dismiss": "¿Quitar esta solicitud de la cola?"
+    "dismiss": "¿Quitar esta solicitud de la cola?",
+    "override_limit": "{company} puede rechazar o ignorar las solicitudes que superen su límite ({count} en {days} días; {used} usadas). Si no, esta oferta podría enviarse el {when}. ¿Continuar con esta de todos modos?"
   },
   "announce": {
     "ready": "Formulario listo: {title} en {company}.",
@@ -96,5 +100,11 @@
     "recorded": "Registrada como enviada según tu palabra: {title} en {company}.",
     "nothing_recorded": "No se ha registrado nada. Sigue en la cola.",
     "only_own": "Las solicitudes pendientes están configuradas para tu navegador. Usa su propio botón."
+  },
+  "limit": {
+    "reached": "{company}: {used} de {count} solicitudes usadas en {days} días. La próxima posible: {when}.",
+    "ranked": "{company} admite {count} solicitudes en {days} días. Las plazas que quedan son para ofertas con más puntuación o más recientes. Lo antes para esta: {when}.",
+    "overridden": "Decidiste continuar a pesar del límite de la empresa.",
+    "stated": "La oferta dice:"
   }
 }

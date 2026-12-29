@@ -183,6 +183,7 @@ function createRow(id) {
   const address = el('span');
   const careers = el('dd', { cls: 'watchlist-url' }, link, address);
   const checked = el('dd', { cls: 'watchlist-checked' });
+  const limit = el('dd', { cls: 'watchlist-limit' });
   const reason = el('p', { cls: 'watchlist-reason' });
   const signIn = el('p', { cls: 'watchlist-signin', i18n: 'watchlist.needs_sign_in' });
   const paused = el('p', { cls: 'watchlist-paused', i18n: 'watchlist.paused' });
@@ -212,12 +213,17 @@ function createRow(id) {
   const url = field(`${titleId}-url`, 'watchlist.url_label',
     { maxlength: URL_MAX, type: 'url', inputmode: 'url' });
   const enabled = el('input', { type: 'checkbox' });
+  const limitCount = field(`${titleId}-limit-count`, 'watchlist.limit_count',
+    { type: 'number', min: 1, max: 100, step: 1 });
+  const limitDays = field(`${titleId}-limit-days`, 'watchlist.limit_days',
+    { type: 'number', min: 1, max: 730, step: 1 });
   const save = button('watchlist.save', 'btn-primary', 'submit');
   const cancel = button('watchlist.cancel', 'btn-ghost');
   const form = el('form', {
     cls: 'watchlist-edit hidden', novalidate: '', 'aria-labelledby': titleId,
   },
   el('div', { cls: 'watchlist-fields' }, name.group, url.group),
+  el('div', { cls: 'watchlist-fields' }, limitCount.group, limitDays.group),
   el('label', { cls: 'watchlist-check' }, enabled, el('span', { i18n: 'watchlist.monitor_company' })),
   el('div', { cls: 'watchlist-actions' }, save, cancel));
 
@@ -227,7 +233,8 @@ function createRow(id) {
     el('dl', { cls: 'watchlist-details' },
       el('dt', { i18n: 'watchlist.platform_label' }), platform,
       el('dt', { i18n: 'watchlist.url_label' }), careers,
-      el('dt', { i18n: 'watchlist.last_checked' }), checked),
+      el('dt', { i18n: 'watchlist.last_checked' }), checked,
+      el('dt', { i18n: 'watchlist.limit_label' }), limit),
     reason, retrying, signIn, paused, guess,
     el('div', { cls: 'watchlist-unattended' },
       el('label', { cls: 'watchlist-check' }, unattended,
@@ -238,6 +245,7 @@ function createRow(id) {
   const row = {
     li, title, status, platform, link, address, checked, reason, signIn, paused, unattended,
     edit, actions, form, save, rowError, retrying, guess, boardLink, confirmBoard, name: name.input, url: url.input, enabled,
+    limit, limitCount: limitCount.input, limitDays: limitDays.input,
     company: null, original: null,
   };
 
@@ -279,6 +287,8 @@ function update(row, company) {
     }
   }
   setText(row.checked, checked);
+  setText(row.limit, t('watchlist.limit_value',
+    { count: company.limit_count, days: company.limit_days }));
   setText(row.reason, company.reason || '');
   setText(row.retrying, company.retry_at ? t('watchlist.retry_at', {
     when: new Date(company.retry_at).toLocaleString(getLocale()),
@@ -297,7 +307,11 @@ function openEdit(row) {
     name: row.company.name,
     careers_url: row.company.careers_url || '',
     enabled: row.company.enabled !== false,
+    limit_count: row.company.limit_count,
+    limit_days: row.company.limit_days,
   };
+  row.limitCount.value = row.original.limit_count;
+  row.limitDays.value = row.original.limit_days;
   row.name.value = row.original.name;
   row.url.value = row.original.careers_url;
   row.enabled.checked = row.original.enabled;
@@ -319,6 +333,8 @@ async function saveEdit(row) {
     name: row.name.value.trim(),
     careers_url: row.url.value.trim(),
     enabled: row.enabled.checked,
+    limit_count: Number(row.limitCount.value) || row.original.limit_count,
+    limit_days: Number(row.limitDays.value) || row.original.limit_days,
   };
   const changes = Object.fromEntries(
     Object.entries(values).filter(([key, value]) => value !== row.original[key]));

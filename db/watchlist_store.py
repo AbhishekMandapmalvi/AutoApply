@@ -129,6 +129,8 @@ def _company(row: sqlite3.Row) -> Company:
         found_by=row["found_by"] or "",
         lookup_attempts=row["lookup_attempts"],
         retry_at=row["retry_at"],
+        limit_count=row["limit_count"],
+        limit_days=row["limit_days"],
     )
 
 
@@ -225,7 +227,8 @@ class WatchlistStore:
 
     def update(self, company_id: int, *, name: str | None = None,
                careers_url: str | None = None, enabled: bool | None = None,
-               unattended_submit: bool | None = None) -> Company:
+               unattended_submit: bool | None = None, limit_count: int | None = None,
+               limit_days: int | None = None) -> Company:
         """A changed careers_url (or name without one) returns to 'resolving'.
 
         None leaves a field as it is; an empty ``careers_url`` removes the address.
@@ -249,6 +252,8 @@ class WatchlistStore:
                 "enabled": int(old.enabled if enabled is None else enabled),
                 "unattended_submit": int(
                     old.unattended_submit if unattended_submit is None else unattended_submit),
+                "limit_count": old.limit_count if limit_count is None else limit_count,
+                "limit_days": old.limit_days if limit_days is None else limit_days,
                 "updated_at": utcnow(),
             }
             if resolve:
