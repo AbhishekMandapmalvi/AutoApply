@@ -48,6 +48,38 @@ def test_the_local_host_names_work(client, host):
     assert client.get("/", headers={"Host": host}).status_code == 200
 
 
+# -- stored data is really removed ------------------------------------------------
+
+def test_purge_leaves_no_remnant_of_earlier_credentials(tmp_path, monkeypatch):
+    """Older versions updated and deleted rows without overwriting them."""
+    monkeypatch.setitem(__import__("sys").modules, "keyring", SimpleNamespace(
+        get_password=lambda *a: None, delete_password=lambda *a: None))
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA secure_delete = OFF")
+    conn.execute(
+        "CREATE TABLE portal_credentials (id INTEGER PRIMARY KEY, domain TEXT UNIQUE, "
+        "portal_type TEXT, username TEXT, password_hash TEXT, "
+        "has_keyring_password INTEGER, notes TEXT)")
+    conn.executemany(
+        "INSERT INTO portal_credentials VALUES (?, ?, 'x', ?, ?, 0, NULL)",
+        [(i, f"d{i}.example", f"USERMARK{i}", "HASHMARK" * 40) for i in range(40)])
+    conn.commit()
+    conn.execute("UPDATE portal_credentials SET username = 'USERMARK-changed'")
+    conn.execute("DELETE FROM portal_credentials WHERE id < 20")
+    conn.commit()
+    conn.close()
+    copy = tmp_path / "copy.db"
+    shutil.copy(path, copy)
+
+    Database(copy)
+
+    raw = b"".join(p.read_bytes() for p in tmp_path.glob("copy.db*"))
+    assert b"USERMARK" not in raw
+    assert b"HASHMARK" not in raw
+
+
 # -- the employer's own page --------------------------------------------------------
 
 ITEM = SimpleNamespace(platform="greenhouse", board_id="Acme", external_id="42",
