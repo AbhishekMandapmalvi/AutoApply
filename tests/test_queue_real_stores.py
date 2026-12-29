@@ -125,6 +125,7 @@ class World:
         self.preparer = preparer or FakePreparer()
         self.browser = FakeBrowser()
         self.detector = FakeDetector()
+        self.detector.url = "https://example.com/thanks"  # the employer's own site
         self.clock = FakeClock()
         self.stored = None
         self.svc = self.service()

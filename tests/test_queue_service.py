@@ -246,12 +246,13 @@ class FakeDetector:
     def __init__(self):
         self.signal = PageSignal.FORM_OPEN
         self.text = ""
+        self.url = "https://example.test/done"
         self.fail: Exception | None = None
 
     def classify(self, page, platform):
         if self.fail:
             raise self.fail
-        return Detection(self.signal, self.text, "https://boards.test/done")
+        return Detection(self.signal, self.text, self.url)
 
 
 class FakeResume:
@@ -754,3 +755,14 @@ def test_approved_items_are_opened_one_by_one_and_left_at_submit(svc):
     svc.run_once()
     assert state(svc, 2) == S.PREPARING
     assert svc.store.get(1).submitted_by is None
+
+
+def test_thanks_on_another_page_is_not_proof(svc):
+    ready(svc)
+    svc.detector.url = "https://mail.example/inbox"
+    look(svc, PageSignal.CONFIRMED, "Thank you for applying")
+    assert state(svc) == S.READY
+    assert svc.evidence.rows == {}
+    svc.clock.advance(LAPSE_SECONDS)
+    look(svc, PageSignal.CONFIRMED, "Thank you for applying")
+    assert (state(svc), reason(svc)) == (S.UNKNOWN, "no_confirmation")

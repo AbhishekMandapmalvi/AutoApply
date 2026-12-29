@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from answers.resume_file import ResumeError
 from applyflow.browser_session import BrowserClosed, BrowserError
+from applyflow.employer_page import is_employer_page
 from applyflow.models import (
     Detection,
     Evidence,
@@ -418,6 +419,10 @@ class QueueService:
         def look(page) -> tuple[Detection, Evidence | None]:
             detection = self.detector.classify(page, item.platform)
             proof = None
+            if (detection.signal == PageSignal.CONFIRMED
+                    and not is_employer_page(detection.url or "", item)):
+                # The owner browsed elsewhere: another page's thanks prove nothing.
+                detection = Detection(PageSignal.FORM_GONE, url=detection.url)
             if detection.signal == PageSignal.CONFIRMED:
                 proof = self.evidence.capture(page, item.id, detection)
             return detection, proof

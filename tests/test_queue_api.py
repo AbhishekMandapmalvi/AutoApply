@@ -83,7 +83,7 @@ def test_whole_flow_is_visible_by_socket_events_and_polling(client, svc):
     assert counts["applied"] == 1
     assert client.get("/api/queue/1/evidence").get_json() == {"items": [{
         "id": 1, "kind": "confirmation", "confirmation_text": "Thank you",
-        "url": "https://boards.test/done", "note": None,
+        "url": "https://example.test/done", "note": None,
         "captured_at": "2026-01-01T00:00:00Z", "has_screenshot": True,
     }]}
 
