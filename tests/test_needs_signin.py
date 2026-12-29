@@ -22,6 +22,7 @@ from applyflow.models import (
     SessionStatus,
 )
 from applyflow.needs_signin import NeedsSignin
+from applyflow.queue_service import QueueError
 from applyflow.states import InvalidTransition
 from core.events import EventBus
 from core.request_guard import DisallowedByRules
@@ -263,6 +264,53 @@ def test_refresh_dismisses_a_waiting_item_whose_posting_closed(svc):
     svc.refresh()
     assert (queue_states(svc)[0], svc.store.get(1).reason_code) == (
         S.DISMISSED, "posting_closed")
+
+
+# -- apply method (#203) ------------------------------------------------------
+
+def portal_queue(tmp_path, method):
+    """Two portal postings; the owner applies to them with `method`."""
+    bus = EventBus()
+    service = build(tmp_path, bus=bus, preparers={"workday": PortalPreparer()},
+                    apply_method=lambda platform: method["value"],
+                    has_question_reader=lambda platform: False)
+    service.needs_signin = NeedsSignin(service.store, FakeSessions(bus), bus)
+    service.preparers["workday"].result = PrepareResult(PrepareOutcome.SIGN_IN_REQUIRED)
+    for row_id in (1, 2, 3):
+        service.postings.add(row_id, platform="workday")
+    service.watchlist.get = lambda i: SimpleNamespace(
+        board_unconfirmed=False, platform="workday", board_id="acme",
+        unattended_submit=False)
+    service.postings.rows.pop(3)
+    return service
+
+
+def test_own_browser_items_never_wait_for_a_sign_in(tmp_path):
+    svc = portal_queue(tmp_path, {"value": "own_browser"})
+    del svc.coverage_store.rows[1]
+    svc.coverage_store.rows[2] = SimpleNamespace(status="unknown", legal_pending=())
+    assert svc.refresh() == 1                   # own browser needs a coverage record
+    with pytest.raises(QueueError, match="queue_empty"):
+        svc.open_next()
+    svc.run_once()
+    assert svc.browser.reopen == [] and svc.needs_signin.waiting() == []
+
+
+def test_app_browser_items_wait_until_the_owner_switches(tmp_path):
+    method = {"value": "app_browser"}
+    svc = portal_queue(tmp_path, method)
+    svc.coverage_store.rows.clear()
+    assert svc.refresh() == 2                   # no coverage asked of the portal
+    svc.open(1)
+    svc.run_once()
+    assert [i.external_id for i in svc.needs_signin.waiting()] == ["job1", "job2"]
+    svc.refresh()
+    assert len(svc.needs_signin.waiting()) == 2
+
+    method["value"] = "own_browser"
+    svc.refresh()
+    assert [(i.state, i.reason_code) for i in svc.store.list_items()] == [
+        (S.PREPARED, None), (S.PREPARED, None)]
 
 
 # -- the API ------------------------------------------------------------------

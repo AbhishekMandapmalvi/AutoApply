@@ -13,6 +13,7 @@ from answers.importer import AnswersImporter
 from answers.legal import LegalApprovals
 from answers.matching import Matcher
 from answers.resume_file import ResumeFile
+from applyflow.answer_sheet import AnswerSheetService
 from applyflow.browser_session import BrowserSession
 from applyflow.evidence import ConfirmationDetector, EvidenceStore
 from applyflow.gate import create_gate
@@ -76,6 +77,7 @@ class Services:
     evidence: EvidenceStore
     queue_store: QueueStore
     queue: QueueService
+    answer_sheet: AnswerSheetService
     sessions: SessionStatusService
     needs_signin: NeedsSignin
     session_report: SessionReport
@@ -150,6 +152,14 @@ def build_services() -> Services:
         preparers=_per_platform("applyflow.preparers.{}", "create_preparer"),
         gate=create_gate(), bus=bus, clock=clock, needs_signin=needs_signin,
         human_check=_plugin("applyflow.human_check", "detect_human_check"),
+        apply_method=lambda platform: settings.apply_method(load(), platform),
+        app_can_fill=settings.app_can_fill,
+        has_question_reader=lambda platform: platform in coverage.question_readers,
+    )
+    answer_sheet = AnswerSheetService(
+        store=queue_store, postings=postings, coverage_store=coverage_store,
+        coverage=coverage, legal=legal, resume=resume, answers=answers,
+        applications=applications,
     )
 
     def resolve_pending() -> None:
@@ -175,7 +185,7 @@ def build_services() -> Services:
         coverage_store=coverage_store, coverage=coverage, resume=resume,
         importer=AnswersImporter(answers, load), resolver=resolver, poller=poller,
         monitor=monitor, browser=browser, evidence=evidence, queue_store=queue_store,
-        queue=queue, sessions=sessions, needs_signin=needs_signin,
+        queue=queue, answer_sheet=answer_sheet, sessions=sessions, needs_signin=needs_signin,
         session_report=SessionReport(sessions, watchlist), resolve_worker=resolve_worker,
         coverage_worker=coverage_worker, queue_worker=queue_worker,
     )

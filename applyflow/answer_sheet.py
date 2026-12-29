@@ -1,0 +1,267 @@
+"""The answer sheet for applying in the owner's own browser (#203).
+
+The app cannot see that browser. It opens the posting's application page there, lists
+what to copy, and records only what the owner says afterwards.
+
+An answer is shown only when ``CoverageService.resolve`` would fill it, so the
+location-qualified and legal rules of the app window hold here too. Values are never
+logged and never put into events.
+"""
+
+from __future__ import annotations
+
+import logging
+import subprocess
+import sys
+import webbrowser
+from collections.abc import Callable
+from pathlib import Path
+from urllib.parse import urlsplit
+
+# The rules coverage applies, reused so that the sheet cannot drift from them.
+from answers.coverage import (
+    LOCATION_QUALIFIER,
+    _classified,
+    _is_acknowledgement,
+    _is_resume,
+    _legal_text,
+    _outdated,
+    _suffix,
+)
+from answers.models import (
+    SENSITIVE_CATEGORIES,
+    SENSITIVE_KEYS,
+    Answer,
+    Category,
+    FieldType,
+    MatchResult,
+    MatchStatus,
+    Question,
+    QuestionSet,
+    normalise_question,
+)
+from answers.resume_file import ResumeError
+from applyflow.models import ItemState, QueueItem
+from applyflow.states import InvalidTransition
+from core.i18n import t
+from db.errors import NotFound
+from monitor.models import Posting
+
+logger = logging.getLogger(__name__)
+
+# States in which the owner may still have to send the application themselves.
+_OPENABLE = (ItemState.PREPARED, ItemState.READY, ItemState.FAILED, ItemState.UNKNOWN,
+             ItemState.NEEDS_SIGNIN)
+
+
+class SheetError(Exception):
+    """code: invalid_url | browser_not_opened | folder_not_opened"""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def reveal_in_folder(path: Path) -> None:
+    """Show the file in the system's file manager. OSError."""
+    if sys.platform == "win32":
+        command = ["explorer", "/select,", str(path)]
+    elif sys.platform == "darwin":
+        command = ["open", "-R", str(path)]
+    else:
+        command = ["xdg-open", str(path.parent)]
+    subprocess.Popen(command)  # noqa: S603 - fixed program; the path is the saved resume
+
+
+def web_url(url: str) -> str | None:
+    """`url` if it is a plain http(s) address, else None."""
+    if not url or any(c <= " " or c == "\x7f" for c in url):
+        return None
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+    except ValueError:
+        logger.info("A posting address could not be parsed")
+        return None
+    return url if parts.scheme in ("http", "https") and host else None
+
+
+class AnswerSheetService:
+    def __init__(
+        self, *, store, postings, coverage_store, coverage, legal, resume, answers,
+        applications, open_url: Callable[[str], bool] | None = None,
+        reveal: Callable[[Path], None] = reveal_in_folder,
+    ) -> None:
+        self.store = store
+        self.postings = postings
+        self.coverage_store = coverage_store
+        self.coverage = coverage
+        self.legal = legal
+        self.resume = resume
+        self.answers = answers
+        self.applications = applications
+        self.open_url = open_url
+        self.reveal = reveal
+
+    def open_in_browser(self, item_id: int) -> QueueItem:
+        """Open the item's own application page in the default browser. Call only on
+        the owner's action. NotFound, InvalidTransition, SheetError."""
+        item: QueueItem = self.store.get(item_id)
+        if (item.state not in _OPENABLE
+                or self.applications.is_applied(item.platform, item.external_id)):
+            raise InvalidTransition(f"{item.state}: nothing to apply to")
+        url = web_url(item.apply_url)
+        if url is None:
+            raise SheetError("invalid_url")
+        try:
+            opened = (self.open_url or webbrowser.open)(url)
+        except (OSError, webbrowser.Error) as e:
+            logger.warning("No browser for queue item %s: %s", item_id, type(e).__name__)
+            opened = False
+        if not opened:
+            raise SheetError("browser_not_opened")
+        logger.info("Opened the application page of queue item %s", item_id)
+        return item
+
+    def show_resume(self) -> None:
+        """ResumeError, SheetError."""
+        path = self.resume.path()
+        try:
+            self.reveal(path)
+        except OSError as e:
+            logger.warning("Folder not opened: %s", type(e).__name__)
+            raise SheetError("folder_not_opened") from e
+
+    def build(self, item_id: int) -> dict:
+        """What to copy into the form of this item. NotFound."""
+        item = self.store.get(item_id)
+        posting = self._posting(item)
+        found = self._questions(posting)
+        resume = self._resume()
+        if found is None:
+            entries = self._stored_entries(item, posting)
+            texts: list[dict] = []
+        else:
+            entries = [self._question_entry(q, item.company, resume) for q in found.questions]
+            texts = [self._legal_entry(item.company, x.text, x.required)
+                     for x in found.legal_texts]
+        return {
+            "item_id": item.id,
+            "apply_url": web_url(item.apply_url),
+            "questions_known": found is not None,
+            "entries": entries,
+            "legal_texts": texts,
+            "resume": resume,
+        }
+
+    # -- helpers --------------------------------------------------------------
+
+    def _posting(self, item: QueueItem) -> Posting | None:
+        if item.posting_id is None:
+            return None
+        try:
+            posting: Posting = self.postings.get(item.posting_id)
+            return posting
+        except NotFound:
+            logger.info("Posting of queue item %s no longer exists", item.id)
+            return None
+
+    def _questions(self, posting: Posting | None) -> QuestionSet | None:
+        """The saved question set, unless it was saved for another location."""
+        if posting is None:
+            return None
+        version = posting.record.updated_at or posting.first_seen_at
+        found = self.coverage_store.get_questions(posting.id, version)
+        if found is None or _outdated(found, posting):
+            return None
+        return found if found.questions or found.legal_texts else None
+
+    def _resume(self) -> dict | None:
+        try:
+            path = self.resume.path()
+        except ResumeError as e:
+            logger.info("No resume for the answer sheet: %s", e.code)
+            return None
+        return {"path": str(path), "name": path.name}
+
+    def _question_entry(self, question: Question, company: str,
+                        resume: dict | None) -> dict:
+        question = _classified(question)
+        value = None
+        sensitive = question.category in SENSITIVE_CATEGORIES
+        if question.field_type == FieldType.FILE:
+            if resume and _is_resume(question):
+                value = resume["name"]
+        elif question.field_type != FieldType.UNSUPPORTED:
+            result = self.coverage.resolve(question, company)
+            if result.status == MatchStatus.FILLED:
+                value = _display(question, result.value)
+                sensitive = sensitive or self._sensitive_answer(result)
+        entry = _entry(question.label, value, required=question.required, sensitive=sensitive)
+        if _is_acknowledgement(question):
+            record = self._legal_entry(company, _legal_text(question), question.required)
+            entry.update(approval=record["status"], text=record["text"])
+        return entry
+
+    def _legal_entry(self, company: str, text: str, required: bool) -> dict:
+        if self.legal.is_approved(company, text):
+            status = "approved"
+        elif required:
+            status = self.legal.require(company, text).status    # queued for approval
+        else:
+            status = "pending"
+        return {"text": text, "required": required, "status": status}
+
+    def _sensitive_answer(self, result: MatchResult) -> bool:
+        if result.answer_id is None:
+            return False
+        try:
+            return _is_sensitive(self.answers.get(result.answer_id))
+        except NotFound:
+            logger.info("Answer %s was deleted meanwhile", result.answer_id)
+            return True
+
+    def _stored_entries(self, item: QueueItem, posting: Posting | None) -> list[dict]:
+        """For a form that could not be read ahead: the stored profile and standing
+        answers, each put to resolve() as if the form asked it."""
+        here = _suffix(posting) if posting else None
+        company = normalise_question(item.company)
+        entries: dict[str, dict] = {}
+        for answer in self.answers.list_all():
+            # Legal choices belong to the form that asks them; essays are not facts.
+            if (answer.kind not in ("profile", "standing")
+                    or answer.category == Category.LEGAL
+                    or (answer.company and normalise_question(answer.company) != company)):
+                continue
+            label = answer.question
+            if LOCATION_QUALIFIER in label and not (here and label.endswith(here)):
+                continue                      # answered for another location
+            key = normalise_question(label)
+            if key in entries:
+                continue
+            question = Question(field_name="", label=label, field_type=FieldType.TEXT,
+                                required=False, category=answer.category)
+            result = self.coverage.resolve(question, item.company)
+            value = (_display(question, result.value)
+                     if result.status == MatchStatus.FILLED else None)
+            entries[key] = _entry(label, value, required=False,
+                                  sensitive=_is_sensitive(answer))
+        return list(entries.values())
+
+
+def _is_sensitive(answer: Answer) -> bool:
+    return answer.category in SENSITIVE_CATEGORIES or answer.key in SENSITIVE_KEYS
+
+
+def _entry(label: str, value: str | None, *, required: bool, sensitive: bool) -> dict:
+    return {"label": label, "value": value, "answered": value is not None,
+            "required": required, "sensitive": sensitive}
+
+
+def _display(question: Question, value: object) -> str:
+    """The text the owner reads on the form: option labels, not option values."""
+    if isinstance(value, bool):
+        return t("ready-queue.sheet.tick" if value else "ready-queue.sheet.no_tick")
+    labels = {o.value: o.label for o in question.options}
+    values = value if isinstance(value, list) else [value]
+    return ", ".join(labels.get(str(v), str(v)) for v in values)
