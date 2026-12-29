@@ -106,6 +106,9 @@ def _connect_websocket(port: int, origin: str) -> str:
     ws = simple_websocket.Client(
         f"ws://127.0.0.1:{port}/socket.io/?EIO=4&transport=websocket",
         headers={"Origin": origin},
+        # The client overlooks a packet that came together with the handshake answer
+        # until more data arrives. The answer to its own ping is such data.
+        ping_interval=1,
     )
     packet = ws.receive(timeout=10)
     ws.close()
