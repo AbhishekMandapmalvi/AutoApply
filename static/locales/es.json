@@ -413,6 +413,10 @@
     "lead_short": "Líder"
   },
 
+  "retired": {
+    "title": "LinkedIn e Indeed retirados",
+    "notice": "AutoApply ya no busca ni envía solicitudes en LinkedIn ni en Indeed. Las páginas de empleo de las empresas los sustituirán."
+  },
   "errors": {
     "unauthorized": "No autorizado",
     "too_many_requests": "Demasiadas solicitudes",
@@ -429,6 +433,8 @@
     "resume_not_found": "CV no encontrado",
     "description_not_found": "Descripción del puesto no encontrada",
     "bot_already_running": "El bot ya está en ejecución",
+    "platform_retired": "{platforms}: esta fuente de empleo se ha retirado y no se puede activar.",
+    "no_job_sources": "No hay ninguna fuente de empleo activada, así que no hay nada que ejecutar. LinkedIn e Indeed se han retirado.",
     "config_not_found": "Configuración no encontrada. Complete la configuración primero.",
     "no_review_pending": "No hay solicitudes pendientes de revisión",
     "cover_letter_required": "La carta de presentación es requerida",

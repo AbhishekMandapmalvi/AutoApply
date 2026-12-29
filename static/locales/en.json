@@ -413,6 +413,10 @@
     "lead_short": "Lead"
   },
 
+  "retired": {
+    "title": "LinkedIn and Indeed retired",
+    "notice": "AutoApply no longer searches or applies on LinkedIn or Indeed. Company career sites will replace them."
+  },
   "errors": {
     "unauthorized": "Unauthorized",
     "too_many_requests": "Too many requests",
@@ -429,6 +433,8 @@
     "resume_not_found": "Resume not found",
     "description_not_found": "Job description not found",
     "bot_already_running": "Bot is already running",
+    "platform_retired": "{platforms}: this job source has been retired and cannot be enabled.",
+    "no_job_sources": "No job sources are enabled, so there is nothing to run. LinkedIn and Indeed have been retired.",
     "config_not_found": "Configuration not found. Complete setup first.",
     "no_review_pending": "No application awaiting review",
     "cover_letter_required": "cover_letter is required",

@@ -385,3 +385,39 @@ class TestGenerateDocumentsSkipCL:
 
         # Only one call for resume, none for cover letter
         assert mock_llm.call_count == 1
+
+
+# ---------------------------------------------------------------------------
+# Retired job sources
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name,label", [("linkedin", "LinkedIn"), ("Indeed", "Indeed")])
+def test_put_config_rejects_retired_source(app_client, name, label):
+    client, tmp_path = app_client
+    before = (tmp_path / "config.json").read_text(encoding="utf-8")
+
+    resp = client.put("/api/config", json={"bot": {"enabled_platforms": [name]}})
+
+    assert resp.status_code == 400
+    assert label in resp.get_json()["error"]
+    assert (tmp_path / "config.json").read_text(encoding="utf-8") == before
+
+
+@pytest.mark.parametrize("platforms", [["linkedin", "indeed"], []])
+def test_start_refused_for_saved_config_without_usable_source(app_client, platforms):
+    import app_state
+    from core.i18n import t
+    from routes.bot import _scheduler_start_bot
+
+    client, tmp_path = app_client
+    _write_config(tmp_path, {"bot": {"enabled_platforms": platforms}})
+
+    with patch.object(app_state.bot_state, "start") as start:
+        resp = client.post("/api/bot/start")
+        scheduled = _scheduler_start_bot()
+
+    assert resp.status_code == 400
+    assert resp.get_json()["error"] == t("errors.no_job_sources")
+    assert scheduled == "no_platforms"
+    start.assert_not_called()

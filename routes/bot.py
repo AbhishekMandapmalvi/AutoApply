@@ -11,7 +11,7 @@ import threading
 from flask import Blueprint, jsonify, request
 
 import app_state
-from config.settings import ScheduleConfig, load_config, save_config
+from config.settings import ScheduleConfig, load_config, retired_platforms, save_config
 from core.i18n import t
 
 logger = logging.getLogger(__name__)
@@ -38,13 +38,21 @@ def _get_schedule() -> ScheduleConfig | None:
 
 
 def _scheduler_start_bot() -> str:
-    """Start bot thread. Returns 'started', 'already_running', or 'no_config'."""
+    """Start bot thread.
+
+    Returns 'started', 'already_running', 'no_config', or 'no_platforms'
+    (no job source left once retired ones are excluded).
+    """
     with app_state.bot_lock:
         if app_state.bot_thread and app_state.bot_thread.is_alive():
             return "already_running"
         config = load_config()
         if config is None:
             return "no_config"
+        platforms = config.bot.enabled_platforms
+        if len(retired_platforms(platforms)) == len(platforms):
+            logger.warning("Not starting bot: no job sources are enabled")
+            return "no_platforms"
         app_state.bot_state.start()
 
         def _run():
@@ -116,6 +124,8 @@ def bot_start():
         return jsonify({"error": t("errors.bot_already_running")}), 409
     if result == "no_config":
         return jsonify({"error": t("errors.config_not_found")}), 400
+    if result == "no_platforms":
+        return jsonify({"error": t("errors.no_job_sources")}), 400
     return jsonify({"status": "running"})
 
 
