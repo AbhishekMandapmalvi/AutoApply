@@ -35,7 +35,7 @@ def app_client(tmp_path, monkeypatch):
             "bio": "Test bio",
         },
         "search_criteria": {"job_titles": ["Engineer"], "locations": ["Remote"]},
-        "bot": {"enabled_platforms": ["linkedin"]},
+        "bot": {},
     }
     (tmp_path / "config.json").write_text(json.dumps(minimal_config), encoding="utf-8")
 
@@ -54,7 +54,7 @@ def app_client(tmp_path, monkeypatch):
 
 
 class TestLoginOpen:
-    """POST /api/login/open — opens system Chrome for platform login."""
+    """POST /api/login/open — opens the sign-in browser."""
 
     def test_missing_url_returns_400(self, app_client):
         client, _ = app_client
@@ -71,49 +71,38 @@ class TestLoginOpen:
         )
         assert rv.status_code == 400
 
-    def test_disallowed_domain_returns_400(self, app_client):
+    @pytest.mark.parametrize("url", ["file:///etc/passwd", "chrome://flags", "not a url", 7])
+    def test_non_web_address_returns_400(self, app_client, url):
         client, _ = app_client
-        rv = client.post("/api/login/open", json={"url": "https://evil.com/login"})
+        rv = client.post("/api/login/open", json={"url": url})
         assert rv.status_code == 400
-        assert "Only LinkedIn and Indeed" in rv.get_json()["error"]
 
-    @patch("routes.login._find_system_chrome", return_value=None)
+    @patch("routes.login.find_browser", return_value=None)
     def test_no_chrome_returns_500(self, _mock, app_client):
         client, _ = app_client
         rv = client.post(
             "/api/login/open",
-            json={"url": "https://www.linkedin.com/login"},
+            json={"url": "https://jobs.example.com/login"},
         )
         assert rv.status_code == 500
-        assert "Chrome not found" in rv.get_json()["error"]
+        assert "No browser found" in rv.get_json()["error"]
 
     @patch("routes.login.subprocess.Popen")
-    @patch("routes.login._find_system_chrome", return_value="C:/chrome.exe")
-    def test_valid_linkedin_url_returns_opening(self, _chrome, mock_popen, app_client):
-        client, _ = app_client
+    @patch("routes.login.find_browser", return_value="C:/chrome.exe")
+    def test_any_web_address_opens_on_the_app_profile(self, _chrome, mock_popen, app_client):
+        client, tmp_path = app_client
         mock_popen.return_value = MagicMock(pid=1234)
-        rv = client.post(
-            "/api/login/open",
-            json={"url": "https://www.linkedin.com/login"},
-        )
+        url = "https://acme.wd1.myworkdayjobs.com/en-US/careers/login"
+        rv = client.post("/api/login/open", json={"url": url})
         assert rv.status_code == 200
         assert rv.get_json()["status"] == "opening"
-        mock_popen.assert_called_once()
+        command = mock_popen.call_args.args[0]
+        assert command[0] == "C:/chrome.exe"
+        assert f"--user-data-dir={tmp_path / 'browser_profile'}" in command
+        assert command[-1] == url
 
     @patch("routes.login.subprocess.Popen")
-    @patch("routes.login._find_system_chrome", return_value="C:/chrome.exe")
-    def test_valid_indeed_url_returns_opening(self, _chrome, mock_popen, app_client):
-        client, _ = app_client
-        mock_popen.return_value = MagicMock(pid=1234)
-        rv = client.post(
-            "/api/login/open",
-            json={"url": "https://secure.indeed.com/auth"},
-        )
-        assert rv.status_code == 200
-        assert rv.get_json()["status"] == "opening"
-
-    @patch("routes.login.subprocess.Popen")
-    @patch("routes.login._find_system_chrome", return_value="C:/chrome.exe")
+    @patch("routes.login.find_browser", return_value="C:/chrome.exe")
     def test_already_open_terminates_old(self, _chrome, mock_popen, app_client, monkeypatch):
         """If a browser is already open, it terminates the old process."""
         client, _ = app_client
@@ -126,7 +115,7 @@ class TestLoginOpen:
         mock_popen.return_value = MagicMock(pid=5678)
         rv = client.post(
             "/api/login/open",
-            json={"url": "https://www.linkedin.com/login"},
+            json={"url": "https://jobs.example.com/login"},
         )
         assert rv.status_code == 200
         fake_proc.terminate.assert_called_once()
@@ -194,43 +183,6 @@ class TestLoginStatus:
 
 
 # ===================================================================
-# _find_system_chrome (routes/login.py)
-# ===================================================================
-
-
-class TestLoginFindSystemChrome:
-    """Platform-specific Chrome detection in routes/login.py."""
-
-    @patch("platform.system", return_value="Windows")
-    @patch("routes.login.os.path.isfile", return_value=False)
-    def test_windows_no_chrome(self, mock_isfile, mock_sys):
-        from routes.login import _find_system_chrome
-        assert _find_system_chrome() is None
-
-    @patch("platform.system", return_value="Windows")
-    @patch("routes.login.os.path.isfile")
-    def test_windows_chrome_found(self, mock_isfile, mock_sys):
-        from routes.login import _find_system_chrome
-        mock_isfile.side_effect = lambda p: "chrome.exe" in p.lower()
-        result = _find_system_chrome()
-        assert result is not None
-        assert "chrome.exe" in result.lower()
-
-    @patch("platform.system", return_value="Darwin")
-    @patch("routes.login.os.path.isfile", return_value=True)
-    def test_darwin_chrome_found(self, mock_isfile, mock_sys):
-        from routes.login import _find_system_chrome
-        result = _find_system_chrome()
-        assert "Google Chrome" in result
-
-    @patch("platform.system", return_value="Linux")
-    @patch("routes.login.os.path.isfile", return_value=False)
-    def test_linux_no_chrome(self, mock_isfile, mock_sys):
-        from routes.login import _find_system_chrome
-        assert _find_system_chrome() is None
-
-
-# ===================================================================
 # login_open — error paths
 # ===================================================================
 
@@ -239,15 +191,15 @@ class TestLoginOpenErrors:
     """Error paths in POST /api/login/open."""
 
     @patch("routes.login.subprocess.Popen", side_effect=OSError("Permission denied"))
-    @patch("routes.login._find_system_chrome", return_value="C:/chrome.exe")
+    @patch("routes.login.find_browser", return_value="C:/chrome.exe")
     def test_popen_failure_returns_500(self, _chrome, _popen, app_client):
         client, _ = app_client
-        rv = client.post("/api/login/open", json={"url": "https://www.linkedin.com/login"})
+        rv = client.post("/api/login/open", json={"url": "https://jobs.example.com/login"})
         assert rv.status_code == 500
         assert "Failed to open Chrome" in rv.get_json()["error"]
 
     @patch("routes.login.subprocess.Popen")
-    @patch("routes.login._find_system_chrome", return_value="C:/chrome.exe")
+    @patch("routes.login.find_browser", return_value="C:/chrome.exe")
     def test_terminate_old_proc_exception_handled(self, _chrome, mock_popen, app_client, monkeypatch):
         """Exception during terminate of old login proc is caught."""
         client, _ = app_client
@@ -256,7 +208,7 @@ class TestLoginOpenErrors:
         monkeypatch.setattr("app_state.login_proc", old_proc)
 
         mock_popen.return_value = MagicMock(pid=999)
-        rv = client.post("/api/login/open", json={"url": "https://www.linkedin.com/login"})
+        rv = client.post("/api/login/open", json={"url": "https://jobs.example.com/login"})
         assert rv.status_code == 200
 
 
@@ -276,66 +228,3 @@ class TestLoginCloseErrors:
         rv = client.post("/api/login/close")
         assert rv.status_code == 200
         assert rv.get_json()["status"] == "closed"
-
-
-# ===================================================================
-# login_sessions
-# ===================================================================
-
-
-class TestLoginSessions:
-    """GET /api/login/sessions — cookie-based session detection."""
-
-    def test_no_cookies_file(self, app_client):
-        """When no cookies DB exists, returns all false."""
-        client, _ = app_client
-        rv = client.get("/api/login/sessions")
-        assert rv.status_code == 200
-        data = rv.get_json()
-        assert data["linkedin"] is False
-        assert data["indeed"] is False
-
-    def test_with_cookies_db(self, app_client):
-        """When cookies DB has LinkedIn session cookie, returns linkedin=True."""
-        client, tmp_path = app_client
-        import sqlite3
-
-        cookies_dir = tmp_path / "browser_profile" / "Default" / "Network"
-        cookies_dir.mkdir(parents=True)
-        cookies_db = cookies_dir / "Cookies"
-
-        conn = sqlite3.connect(str(cookies_db))
-        conn.execute(
-            "CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT, "
-            "path TEXT, expires_utc INTEGER, is_secure INTEGER, is_httponly INTEGER, "
-            "last_access_utc INTEGER, has_expires INTEGER, is_persistent INTEGER, "
-            "priority INTEGER, encrypted_value BLOB, samesite INTEGER, "
-            "source_scheme INTEGER, source_port INTEGER, last_update_utc INTEGER)"
-        )
-        conn.execute(
-            "INSERT INTO cookies (host_key, name, value) VALUES (?, ?, ?)",
-            (".linkedin.com", "li_at", "session_token"),
-        )
-        conn.commit()
-        conn.close()
-
-        rv = client.get("/api/login/sessions")
-        assert rv.status_code == 200
-        data = rv.get_json()
-        assert data["linkedin"] is True
-        assert data["indeed"] is False
-
-    def test_cookies_db_error_handled(self, app_client):
-        """Corrupted cookies DB is handled gracefully."""
-        client, tmp_path = app_client
-
-        cookies_dir = tmp_path / "browser_profile" / "Default" / "Network"
-        cookies_dir.mkdir(parents=True)
-        # Write garbage to the cookies file
-        (cookies_dir / "Cookies").write_bytes(b"not a sqlite db")
-
-        rv = client.get("/api/login/sessions")
-        assert rv.status_code == 200
-        data = rv.get_json()
-        assert data["linkedin"] is False
-        assert data["indeed"] is False

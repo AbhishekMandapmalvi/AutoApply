@@ -2,7 +2,6 @@
 
 Covers:
   - FR-XXX: Default resume upload/get/delete endpoints
-  - BotConfig.cover_letter_enabled default and toggle
   - LatexConfig.template default
   - generate_documents skip_cover_letter parameter
 """
@@ -16,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from config.settings import BotConfig, LatexConfig
+from config.settings import LatexConfig
 from db.database import Database
 
 # ---------------------------------------------------------------------------
@@ -255,45 +254,17 @@ class TestDefaultResumeAPI:
 
 
 # ---------------------------------------------------------------------------
-# TestBotConfigFields
+# TestConfigDefaults
 # ---------------------------------------------------------------------------
 
 
-class TestBotConfigFields:
-    """Tests for BotConfig and LatexConfig default values."""
-
-    def test_cover_letter_enabled_default(self):
-        """BotConfig().cover_letter_enabled defaults to True."""
-        config = BotConfig()
-        assert config.cover_letter_enabled is True
+class TestConfigDefaults:
+    """Tests for LatexConfig default values."""
 
     def test_latex_config_template_default(self):
         """LatexConfig().template defaults to 'classic'."""
         config = LatexConfig()
         assert config.template == "classic"
-
-    def test_cover_letter_enabled_toggle(self, app_client):
-        """PUT /api/config with bot.cover_letter_enabled=false: persists."""
-        client, tmp_path = app_client
-
-        # Set cover_letter_enabled to false
-        resp = client.put(
-            "/api/config",
-            data=json.dumps({"bot": {"cover_letter_enabled": False}}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 200
-
-        # Verify it persisted
-        config_data = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
-        assert config_data["bot"]["cover_letter_enabled"] is False
-
-        # GET should also reflect the change
-        resp = client.get("/api/config")
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["bot"]["cover_letter_enabled"] is False
-
 
 # ---------------------------------------------------------------------------
 # TestGenerateDocumentsSkipCL
@@ -402,22 +373,3 @@ def test_put_config_rejects_retired_source(app_client, name, label):
     assert resp.status_code == 400
     assert label in resp.get_json()["error"]
     assert (tmp_path / "config.json").read_text(encoding="utf-8") == before
-
-
-@pytest.mark.parametrize("platforms", [["linkedin", "indeed"], []])
-def test_start_refused_for_saved_config_without_usable_source(app_client, platforms):
-    import app_state
-    from core.i18n import t
-    from routes.bot import _scheduler_start_bot
-
-    client, tmp_path = app_client
-    _write_config(tmp_path, {"bot": {"enabled_platforms": platforms}})
-
-    with patch.object(app_state.bot_state, "start") as start:
-        resp = client.post("/api/bot/start")
-        scheduled = _scheduler_start_bot()
-
-    assert resp.status_code == 400
-    assert resp.get_json()["error"] == t("errors.no_job_sources")
-    assert scheduled == "no_platforms"
-    start.assert_not_called()

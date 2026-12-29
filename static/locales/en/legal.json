@@ -1,0 +1,17 @@
+{
+  "title": "Legal texts",
+  "intro": "Forms can ask you to accept legal texts. Nothing is accepted unless you approved that exact text for that employer. Read each one before approving it.",
+  "position": "Text {current} of {total} waiting",
+  "review_heading": "{employer}: text to approve",
+  "approve": "Approve this text",
+  "previous": "Previous text",
+  "next": "Next text",
+  "none_pending": "No legal texts are waiting for approval.",
+  "decided_title": "Approved and withdrawn texts",
+  "approved_on": "{employer}: approved on {date}",
+  "withdrawn_on": "{employer}: withdrawn on {date}",
+  "withdraw": "Withdraw approval",
+  "review_again": "Review again",
+  "approved_status": "Text approved.",
+  "withdrawn_status": "Approval withdrawn."
+}

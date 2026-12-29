@@ -11,6 +11,12 @@
      t('errors.invalid_status', { valid_statuses: 'a, b' })  // => interpolation
 */
 
+// Per-area files static/locales/<locale>/<area>.json, merged under `<area>`.
+const AREAS = [
+  'common', 'watchlist', 'postings', 'monitor', 'reports', 'needs-answer',
+  'stored-info', 'legal', 'ready-queue', 'signin', 'dashboard',
+];
+
 let _strings = {};
 let _locale = 'en';
 let _ready = false;
@@ -46,7 +52,9 @@ export async function setLocale(locale) {
   try {
     const res = await fetch(`/static/locales/${locale}.json`);
     if (!res.ok) throw new Error(`Locale ${locale} not found (${res.status})`);
-    _strings = await res.json();
+    const strings = await res.json();
+    await Promise.all(AREAS.map(area => _mergeArea(strings, locale, area)));
+    _strings = strings;
     _locale = locale;
     _ready = true;
     document.documentElement.lang = locale;
@@ -67,6 +75,16 @@ export async function setLocale(locale) {
       console.warn('[i18n] Falling back to "en"');
       await setLocale('en');
     }
+  }
+}
+
+/** Merge one area file into `strings`. A missing file is ignored. */
+async function _mergeArea(strings, locale, area) {
+  try {
+    const res = await fetch(`/static/locales/${locale}/${area}.json`);
+    if (res.ok) strings[area] = await res.json();
+  } catch (e) {
+    console.warn(`[i18n] Failed to load "${locale}/${area}":`, e);
   }
 }
 

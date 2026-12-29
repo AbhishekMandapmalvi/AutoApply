@@ -73,7 +73,7 @@ def _make_config_payload() -> dict:
 
 
 @pytest.fixture
-def app_client(tmp_path, monkeypatch, idle_bot):
+def app_client(tmp_path, monkeypatch):
     """Yield (test_client, db, tmp_path) with all paths redirected to tmp_path."""
     # Redirect data dir to tmp_path everywhere it is referenced
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
@@ -115,141 +115,6 @@ def app_client(tmp_path, monkeypatch, idle_bot):
 
     app.config["TESTING"] = True
     return app.test_client(), test_db, tmp_path
-
-
-# ===================================================================
-# FR-006 — Bot Control
-# ===================================================================
-
-
-class TestBotControl:
-    """FR-006: Bot start / pause / stop / status."""
-
-    def test_bot_start(self, app_client):
-        """AC-006-1: POST /api/bot/start returns running status."""
-        client, _db, _tmp = app_client
-        resp = client.post("/api/bot/start")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["status"] == "running"
-
-    def test_bot_pause(self, app_client):
-        """AC-006-2: POST /api/bot/pause returns paused status."""
-        client, _db, _tmp = app_client
-        client.post("/api/bot/start")
-        resp = client.post("/api/bot/pause")
-        assert resp.status_code == 200
-        assert resp.get_json()["status"] == "paused"
-
-    def test_bot_stop(self, app_client):
-        """AC-006-3: POST /api/bot/stop returns stopped status."""
-        client, _db, _tmp = app_client
-        client.post("/api/bot/start")
-        resp = client.post("/api/bot/stop")
-        assert resp.status_code == 200
-        assert resp.get_json()["status"] == "stopped"
-
-    def test_bot_status_structure(self, app_client):
-        """AC-006-4: GET /api/bot/status returns full status dict with expected keys."""
-        client, _db, _tmp = app_client
-        resp = client.get("/api/bot/status")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        expected_keys = {
-            "status",
-            "stop_flag",
-            "jobs_found_today",
-            "applied_today",
-            "errors_today",
-            "start_time",
-            "uptime_seconds",
-            "ai_available",
-            "awaiting_review",
-        }
-        assert expected_keys.issubset(data.keys())
-
-
-# ===================================================================
-# FR-053 — Review Gate
-# ===================================================================
-
-
-class TestReviewGate:
-    """FR-053: Review mode pause and decision endpoints."""
-
-    def test_review_approve_no_pending(self, app_client):
-        """AC-053-N1: Approve with no pending review returns 409."""
-        client, _db, _tmp = app_client
-        resp = client.post("/api/bot/review/approve")
-        assert resp.status_code == 409
-
-    def test_review_skip_no_pending(self, app_client):
-        """AC-053-N2: Skip with no pending review returns 409."""
-        client, _db, _tmp = app_client
-        resp = client.post("/api/bot/review/skip")
-        assert resp.status_code == 409
-
-    def test_review_edit_no_pending(self, app_client):
-        """AC-053-N3: Edit with no pending review returns 409."""
-        client, _db, _tmp = app_client
-        resp = client.post(
-            "/api/bot/review/edit",
-            json={"cover_letter": "edited"},
-        )
-        assert resp.status_code == 409
-
-    def test_review_edit_missing_cover_letter(self, app_client, monkeypatch):
-        """AC-053-N4: Edit without cover_letter field returns 400."""
-        client, _db, _tmp = app_client
-        from app import bot_state
-        monkeypatch.setattr(bot_state, "_awaiting_review", True)
-        resp = client.post("/api/bot/review/edit", json={})
-        assert resp.status_code == 400
-
-    def test_review_approve_pending(self, app_client, monkeypatch):
-        """AC-053-1: Approve a pending review returns 200."""
-        client, _db, _tmp = app_client
-        from app import bot_state
-        monkeypatch.setattr(bot_state, "_awaiting_review", True)
-        resp = client.post("/api/bot/review/approve")
-        assert resp.status_code == 200
-        assert resp.get_json()["status"] == "approved"
-
-    def test_review_skip_pending(self, app_client, monkeypatch):
-        """AC-053-2: Skip a pending review returns 200."""
-        client, _db, _tmp = app_client
-        from app import bot_state
-        monkeypatch.setattr(bot_state, "_awaiting_review", True)
-        resp = client.post("/api/bot/review/skip")
-        assert resp.status_code == 200
-        assert resp.get_json()["status"] == "skipped"
-
-    def test_review_edit_pending(self, app_client, monkeypatch):
-        """AC-053-3: Edit a pending review with cover letter returns 200."""
-        client, _db, _tmp = app_client
-        from app import bot_state
-        monkeypatch.setattr(bot_state, "_awaiting_review", True)
-        resp = client.post(
-            "/api/bot/review/edit",
-            json={"cover_letter": "Updated cover letter text"},
-        )
-        assert resp.status_code == 200
-        assert resp.get_json()["status"] == "edited"
-
-    def test_review_manual_no_pending(self, app_client):
-        """Manual submit with no pending review returns 409."""
-        client, _db, _tmp = app_client
-        resp = client.post("/api/bot/review/manual")
-        assert resp.status_code == 409
-
-    def test_review_manual_pending(self, app_client, monkeypatch):
-        """Manual submit with pending review returns 200."""
-        client, _db, _tmp = app_client
-        from app import bot_state
-        monkeypatch.setattr(bot_state, "_awaiting_review", True)
-        resp = client.post("/api/bot/review/manual")
-        assert resp.status_code == 200
-        assert resp.get_json()["status"] == "manual"
 
 
 # ===================================================================
@@ -712,15 +577,15 @@ class TestAIDetection:
     def test_ai_available_true(self, app_client, monkeypatch):
         """AC-031-1: AI configured -> ai_available is True."""
         client, _db, _tmp = app_client
-        monkeypatch.setattr("routes.bot.check_ai_available", lambda: True)
-        resp = client.get("/api/bot/status")
+        monkeypatch.setattr("routes.config.check_ai_available", lambda: True)
+        resp = client.get("/api/setup/status")
         assert resp.get_json()["ai_available"] is True
 
     def test_ai_available_false(self, app_client, monkeypatch):
         """AC-031-2: AI not configured -> ai_available is False."""
         client, _db, _tmp = app_client
-        monkeypatch.setattr("routes.bot.check_ai_available", lambda: False)
-        resp = client.get("/api/bot/status")
+        monkeypatch.setattr("routes.config.check_ai_available", lambda: False)
+        resp = client.get("/api/setup/status")
         assert resp.get_json()["ai_available"] is False
 
 
@@ -743,7 +608,7 @@ class TestErrorHandlers:
     def test_405_returns_json(self, app_client):
         """NFR-009: Wrong HTTP method returns JSON 405."""
         client, _db, _tmp = app_client
-        resp = client.delete("/api/bot/start")
+        resp = client.delete("/api/health")
         assert resp.status_code == 405
         data = resp.get_json()
         assert "error" in data

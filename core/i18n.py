@@ -25,17 +25,25 @@ _locales_dir: Path = Path(__file__).resolve().parent.parent / "static" / "locale
 
 
 def _load_locale(locale: str) -> dict[str, object]:
-    """Load a locale JSON file and return the parsed dict."""
+    """Load a locale file and merge its per-area files under the area name.
+
+    ``locales/en/watchlist.json`` is read as ``t("watchlist. ...")``.
+    """
     path = _locales_dir / f"{locale}.json"
     if not path.exists():
         logger.warning("Locale file not found: %s", path)
         return {}
     try:
         result: dict[str, object] = json.loads(path.read_text(encoding="utf-8"))
-        return result
     except (json.JSONDecodeError, OSError) as e:
         logger.warning("Failed to load locale %s: %s", locale, e)
         return {}
+    for area_path in sorted((_locales_dir / locale).glob("*.json")):
+        try:
+            result[area_path.stem] = json.loads(area_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning("Failed to load locale file %s: %s", area_path, e)
+    return result
 
 
 def set_locale(locale: str) -> None:

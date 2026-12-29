@@ -1,0 +1,25 @@
+{
+  "new_postings": "New matching postings",
+  "questions": "Questions waiting for an answer",
+  "legal_texts": "Legal texts to read",
+  "ready": "Applications ready to open",
+  "needs_signin": "Waiting for sign-in",
+  "applied_week": "Applied in the last 7 days",
+  "next": {
+    "title": "Next step",
+    "add_company": "Add a company whose career page you want watched.",
+    "add_company_action": "Add a company",
+    "add_resume": "Add a resume. Without one no application can be prepared.",
+    "add_resume_action": "Upload a resume",
+    "answer_questions": "Applications are waiting for your answers.",
+    "answer_questions_action": "Answer questions"
+  },
+  "period": {
+    "label": "Filter by date",
+    "any": "Any date",
+    "week": "Last 7 days"
+  },
+  "platform_manual": "Added by hand",
+  "all_statuses": "All Statuses",
+  "all_platforms": "All Platforms"
+}

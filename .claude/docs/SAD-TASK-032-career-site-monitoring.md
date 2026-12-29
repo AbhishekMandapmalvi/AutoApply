@@ -1966,6 +1966,9 @@ def create_gate() -> Gate:
 
 ### 5.8 M5 and M6 stubs (interfaces fixed now, built in wave F)
 
+For M6, **section 13 extends and, where they differ, replaces** the blocks here and the
+`/api/signin` rows of 6.2.
+
 ```python
 # file: applyflow/session_status.py
 from __future__ import annotations
@@ -2547,3 +2550,371 @@ Other wave-F files are new and need no stub.
   INFO line per poll (company, result, counts); ids and counts only for answers, legal
   texts and queue items; no silent `except`.
 - **Translation**: section 8.1. **Accessibility**: section 8.
+
+## 13. M6: account portals (Workday) (#131)
+
+Requirements: SRS section 13. Builders: #164, #165, #166, #182, #183, #184, #188. Sections 0,
+1, 2.1, 3, 11 and 12 apply unchanged. The state machine and the database schema do **not**
+change (`account_sessions` already exists).
+
+### 13.1 Decisions
+
+| ADR | Decision | Why / consequence |
+|-----|----------|-------------------|
+| 032-8 | A Workday tenant is listed only from the `Sitemap:` line its robots.txt gives for the watched site | Permission is per employer. No Workday JSON endpoint and no search page is called. |
+| 032-9 | A human check or 401/403 from a tenant ends monitoring (`not_monitored_rules`); the owner uses the careers link and hand entry | Two of three watchlist tenants answered robots.txt with 429 and a check. Never retried around. |
+| 032-10 | Sign-in happens in a second tab of the app's `BrowserSession`, same profile. `routes/login.py` is not used | It needs a system Chrome (often absent; BrowserSession falls back to Playwright's Chromium), and a second browser process would lock the profile. |
+| 032-11 | Session state is observed, never probed: when the owner presses Sign in and when an application is prepared | No extra traffic. Lifetimes are bounds, not exact. |
+| 032-12 | Workday items skip coverage and are never unattended | Questions are only visible inside the signed-in application. |
+
+### 13.2 Files: what exists and who owns it
+
+"Stub" exists on the integration branch and raises `NotImplementedError` (or is an empty
+module or catalog). "New" does not exist yet.
+
+| Issue | File | Now |
+|---|---|---|
+| #164 | `monitor/feeds/workday.py`, `tests/test_feed_workday.py` | new |
+| #164 | `db/watchlist_store.py`, `tests/test_watchlist_store.py` (13.3 only) | built |
+| #165 | `static/js/signin-panel.js`, `static/css/signin-panel.css`, `static/locales/{en,es}/signin.json` | stub |
+| #165 | `tests/test_signin_panel_ui.py` | new |
+| #166 | `tests/fixtures/real/workday/**`, the `workday` entries of `tests/fixtures/real/manifest.json` | robots files exist |
+| #182 | `applyflow/session_status.py` | stub |
+| #182 | `applyflow/browser_session.py`, `tests/test_browser_session.py` (add `run_tab`) | built |
+| #182 | `applyflow/session_patterns.json`, `tests/test_session_status.py`, `tests/fixtures/synthetic/workday_session/**` | new |
+| #183 | `applyflow/needs_signin.py`, `routes/signin.py`, `static/js/needs-signin.js` | stub |
+| #183 | `applyflow/queue_service.py`, `tests/test_queue_service.py` (13.6 only) | built |
+| #183 | `tests/test_needs_signin.py` | new |
+| #184 | `applyflow/preparers/workday.py`, `tests/test_preparer_workday.py`, `tests/fixtures/synthetic/workday_apply/**` | new |
+| #184 | `applyflow/confirmation_patterns.json`, `tests/test_evidence.py` (add the `workday` entry) | built |
+| #184 | delete `bot/apply/workday.py` and its mock tests (13.8) | built |
+| #188 | `applyflow/session_report.py` | stub |
+| #188 | `tests/test_session_report.py` | new |
+| #167 | **new** `core/chrome.py`: `def find_system_chrome() -> str \| None` (moved from `bot/browser.py`); change the one import in `applyflow/browser_session.py` | before #182 |
+
+Already wired, edit nothing: `app_services.py` (builds the three services; finds
+`monitor.feeds.workday.create_reader(guard)` and `applyflow.preparers.workday.create_preparer()`
+by name), `signin_bp`, `templates/index.html` (`#screen-signin`, `#signin-panel-root`,
+`#needs-signin-root`, nav tab, CSS link), `navigation.js`, `live.js` (`signin_updated`),
+`common.json`.
+
+Order: #167 merges before #182. Everything else is parallel. `tests/test_scaffold.py` asserts
+the reader and preparer sets; the lead adds `workday` to them when merging #164 and #184.
+
+### 13.3 Monitoring (#164)
+
+```python
+# file: monitor/feeds/workday.py
+from __future__ import annotations
+
+from core.request_guard import DisallowedByRules, RequestGuard
+from monitor.models import FeedResult, Platform
+
+
+class TenantRefused(DisallowedByRules):
+    """The tenant will not be read. `code` becomes the company's reason_code."""
+
+    def __init__(self, message: str, code: str) -> None:
+        super().__init__(message)
+        self.code = code          # challenge_page | request_failed
+
+
+class WorkdayReader:
+    platform = Platform.WORKDAY
+
+    def __init__(self, guard: RequestGuard) -> None: ...
+    def fetch(self, board_id: str, *, etag: str | None = None,
+              last_modified: str | None = None) -> FeedResult: ...
+
+
+def create_reader(guard: RequestGuard) -> WorkdayReader:
+    return WorkdayReader(guard)
+```
+
+`board_id` is `host/site`, or `host/recruiting/tenant/site` (resolver). `site` is the last
+segment; `host` must end in `myworkdayjobs.com` or `myworkdaysite.com`, else `FeedError`.
+
+1. `guard.get("https://{host}/robots.txt")`; read its `Sitemap:` lines.
+2. Take the line that is `https`, on `host`, with a path ending `/{site}/siteMap.xml`
+   (compare without case). No such line: raise `DisallowedByRules`. A rules file that cannot
+   be fetched never gets this far: the guard raises (see Refusals below; a 404 is a
+   `RequestFailed`, so a failed poll).
+3. `guard.get(that_url, etag=..., last_modified=...)`; 304 gives `FeedResult(not_modified=True)`.
+4. Parse with `xml.etree.ElementTree`, ignoring namespaces. Content containing `<!DOCTYPE` or
+   `<!ENTITY`, or that does not parse: `FeedFormatError`. A `sitemapindex` is followed one
+   level (same host, at most 10 children); any child failing fails the whole fetch.
+5. Keep `<loc>` URLs on `host` whose path contains `/{site}/job/`. None kept:
+   `FeedFormatError` (never "all postings gone").
+
+| `PostingRecord` field | From the URL `.../{site}/job/[{Place}/]{Slug}_{ReqId}` |
+|---|---|
+| `posting_id` | text after the last `_` of the last segment; the whole segment if there is no `_`. First URL wins for a repeated id |
+| `title` | the slug: `---` becomes ` - `, other `-` become spaces |
+| `location` | `Place` with `-` as spaces, else empty |
+| `url`, `apply_url` | the `<loc>` |
+| `updated_at` | `<lastmod>` as `YYYY-MM-DDTHH:MM:SSZ`, else None |
+| `department`, `description_text` | empty |
+
+Refusals: catch `ChallengeBlocked` around steps 1-3 and raise
+`TenantRefused(..., "challenge_page")`; `RequestFailed` with status 401 or 403 becomes
+`TenantRefused(..., "request_failed")`. `DisallowedByRules` and everything else
+(`RulesUnavailable`, other `RequestFailed`) passes through. The existing poller then does the
+rest: it sets `not_monitored_rules` with `e.code` for any `DisallowedByRules`, and records a
+failed poll otherwise. No poller, resolver or guard change.
+
+`db/watchlist_store.py`: (a) `load_starting_file` stores Workday entries with a board as
+`supported`, `needs_sign_in=1`, no reason; (b) `list_resolving()` first turns rows with
+`reason_code='workday_from_m6'` and a `careers_url` into `resolving` (clearing the reason), so
+companies added before M6 are picked up once.
+
+Fixtures (from #166): `load_fixture("workday", "robots_salesforce")`,
+`"sitemap_salesforce"`, and the two captured challenge pages `robots_nvidia`,
+`robots_adobe` (serve as status 429 with `cf-mitigated: challenge`). The sitemap test skips if
+that fixture is not there yet; edge cases use small inline XML.
+
+### 13.4 Browser tab and session status (#182)
+
+```python
+# file: applyflow/browser_session.py (add; run() keeps its signature)
+def run_tab(self, name: str, fn: Callable[[Page], T], *, timeout: float = 120.0,
+            reopen: bool = True) -> T:
+    """As run(), on a second page called `name` in the same context. The tab is
+    brought to the front when first opened or reopened. Closing it does not affect
+    run()'s page; with reopen=False a closed or never opened tab raises BrowserClosed."""
+```
+
+`run()` with `reopen=True` brings its own page to the front if any tab has been opened.
+
+```python
+# file: applyflow/session_status.py
+@dataclass(frozen=True)
+class SessionSpan:
+    first_seen_at: str
+    last_seen_at: str
+    expired_at: str | None = None        # None while the session is believed to live
+
+
+class SessionStatusService:
+    def __init__(self, db_path: Path, browser, watchlist, guard, bus) -> None: ...
+    def classify(self, page: Page, platform: str) -> SessionState: ...   # read only
+    def list_all(self) -> list[SessionStatus]:     # companies with needs_sign_in
+    def get(self, company_id: int) -> SessionStatus:        # NotFound; no row: NO_SESSION
+    def history(self, company_id: int) -> list[SessionSpan]:     # NotFound; oldest first
+    def record(self, company_id: int, state: SessionState) -> SessionStatus: ...
+    def open_sign_in(self, company_id: int) -> None:
+        """NotFound; DisallowedByRules if the company is not_monitored_rules;
+        BrowserError after shutdown. Otherwise start a thread and return at once."""
+```
+
+`classify`, from `applyflow/session_patterns.json`
+(`{"workday": {"verified": false, "signed_out_selectors": [css], "signed_in_selectors": [css]}}`):
+any visible signed-out selector gives `NO_SESSION`; else any visible signed-in selector gives
+`SIGNED_IN`; else `UNKNOWN`. Starting guesses, unverified: signed out
+`input[type=password]`, `[data-automation-id="signInSubmitButton"]`,
+`[data-automation-id="createAccountSubmitButton"]`, `[data-automation-id="signInLink"]`;
+signed in `[data-automation-id="utilityButtonSignOut"]`,
+`[data-automation-id="navigationItem-Candidate Home"]`.
+
+`record(state)` updates `account_sessions` (`history_json` is the list of spans):
+
+| Observed | Effect | Stored state |
+|---|---|---|
+| `SIGNED_IN` | open a span if none is open; set its `last_seen_at` | `signed_in` |
+| `NO_SESSION` or `EXPIRED` | close the open span, set `expired_at` | `expired` if any span exists, else `no_session` |
+| `UNKNOWN` | only `checked_at` | unchanged |
+
+Every call sets `checked_at` and publishes `signin_updated`.
+
+Sign-in thread (one at a time; a newer call ends the older): URL is `company.careers_url` or
+`https://{board_id}`; `guard.require`, `guard.wait_turn`, `browser.run_tab("signin", goto)`;
+then every 2 s `run_tab("signin", classify, reopen=False)`, for at most 15 minutes. Each call uses
+`timeout=200`, because the queue may be preparing on the same browser thread. Only a
+page whose host equals the URL's host is classified (single sign-on pages on other hosts are
+left alone). `SIGNED_IN`: record and stop. `NO_SESSION` seen for 10 s without break: record
+once, keep watching. Tab closed: stop, record nothing. `GuardError` or `BrowserError`: publish
+`signin_updated` with `error: e.code` and stop. The thread only navigates once and reads: no
+click, no key press. A human check on that page is the owner's to deal with.
+
+### 13.5 API, events, objects (#183 serves all of `routes/signin.py`)
+
+```text
+GET  /api/signin?limit&offset                              200
+     {"items": [{"company_id": 3, "name": "Example", "platform": "workday",
+                 "status": "no_session|signed_in|expired|unknown",
+                 "first_seen_at": null, "expired_at": null, "checked_at": null,
+                 "available": true, "careers_url": "https://...", "reason": null}],
+      "total": 1}
+     available = company status is not not_monitored_rules; reason = translated
+     common.reason.<reason_code> or null.
+POST /api/signin/<company_id>/open                         202 {"success": true}
+     404 not_found; 409 disallowed_by_rules | browser_unavailable
+POST /api/signin/<company_id>/resume                       200 {"resumed": 2}
+     404 not_found
+GET  /api/signin/waiting?limit&offset                      200 {"items": [QueueItem], "total": 2}
+     QueueItem as in 6.1 (reuse routes.queue's serialiser).
+GET  /api/signin/report                                    200
+     {"items": [{"company_id": 3, "name": "Example", "current_state": "expired",
+                 "lifetimes_hours": [47.5], "min_lifetimes_hours": [24.0]}]}
+```
+
+Event `signin_updated`: `{"company_id": int, "status": "<state>", "error"?: "<error code>"}`.
+`status` is the stored state; `error` (a `common.errors` key) only when a sign-in attempt
+failed. Changes to waiting items are announced with the existing `queue_updated`
+(`{"id": null, "state": "prepared"|"needs_signin", "reason_code": ...}`).
+
+### 13.6 Needs sign-in and the queue (#183)
+
+```python
+# file: applyflow/needs_signin.py
+class NeedsSignin:
+    def __init__(self, store, sessions, bus) -> None:
+        """Subscribes: signin_updated with status 'signed_in' -> resume(company_id)."""
+    def waiting(self) -> list[QueueItem]: ...            # state needs_signin, oldest first
+    def resume(self, company_id: int) -> int:
+        """needs_signin -> prepared for that company; returns how many. Database only."""
+    def signin_required(self, item: QueueItem) -> int:
+        """sessions.record(NO_SESSION), then move the company's other prepared items to
+        needs_signin (reason sign_in_required). Returns how many it moved."""
+    def signed_in(self, item: QueueItem) -> None:        # sessions.record(SIGNED_IN)
+```
+
+Both do nothing for an item without `company_id`. A sessions error is logged, not raised.
+
+Preparers may declare two class attributes, read with `getattr`:
+`needs_coverage: bool = True` and `uses_account: bool = False`. Changes to `queue_service.py`:
+
+- `refresh()`: the `complete` coverage test is skipped when `needs_coverage` is False; the
+  closed/dismissed/applied sweep covers `needs_signin` as well as `prepared` items.
+- `SIGN_IN_REQUIRED`: as now to `needs_signin`; then `needs_signin.signin_required(item)` if
+  `uses_account`; then, with `auto_advance` and no approved items pending, `_advance()`.
+- `READY` or `INCOMPLETE` from a `uses_account` preparer: `needs_signin.signed_in(item)`.
+
+`open` of a `needs_signin` item stays `invalid_transition`. `/api/queue/<id>/retry` and
+`/dismiss` already accept it.
+
+`static/js/needs-signin.js` (root `#needs-signin-root`, hidden when empty;
+`subscribe('queue', ['queue_updated', 'signin_updated'], load)`): items grouped by company;
+per company "Sign in" (`open`) and "I have signed in" (`resume`); per item "Dismiss".
+Announce changes in `#screen-queue-status`. It styles with `main.css` classes and uses these
+keys, which **#165 writes** (en / es):
+
+| Key | en | es |
+|---|---|---|
+| `signin.waiting.title` | Waiting for sign-in | Esperando inicio de sesión |
+| `signin.waiting.sign_in` | Sign in | Iniciar sesión |
+| `signin.waiting.resume` | I have signed in | Ya inicié sesión |
+| `signin.waiting.dismiss` | Dismiss | Descartar |
+| `signin.waiting.announce` | {count} applications are waiting for sign-in. | {count} solicitudes esperan inicio de sesión. |
+
+### 13.7 Sign-in panel (#165) and report (#188)
+
+`static/js/signin-panel.js` (root `#signin-panel-root`; `subscribe('signin',
+['signin_updated', 'watchlist_updated'], load)`, so it also polls every 10 s): one row per
+`GET /api/signin` item: name, translated status, last checked, and either a "Sign in" button
+(`available`) or `reason` plus a careers link (`rel="noopener noreferrer"`, http(s) only).
+An event with `error` shows `common.errors.<error>`. A fixed note says the owner signs in
+themselves and the app never sees the password, and that accounts are created by hand.
+Empty state links to the companies screen. `#screen-signin-status` announces status changes.
+
+```python
+# file: applyflow/session_report.py
+class SessionReport:
+    def __init__(self, sessions, watchlist) -> None: ...
+    def report(self) -> list[dict]:
+        """One per watched company with needs_sign_in, by name: company_id, name,
+        current_state (sessions.get), lifetimes_hours (expired_at - first_seen_at) and
+        min_lifetimes_hours (last_seen_at - first_seen_at), ended spans only, 2 decimals."""
+```
+
+#188 uses only `watchlist.list_all()`, `sessions.get()` and `sessions.history()`; test with a
+fake whose spans have the three `SessionSpan` attributes.
+
+### 13.8 Workday preparer (#184)
+
+```python
+# file: applyflow/preparers/workday.py
+class WorkdayPreparer:
+    platform = "workday"
+    needs_coverage = False
+    uses_account = True
+
+    def form_urls(self, item: QueueItem) -> list[str]:      # [item.apply_url] if http(s)
+    def prepare(self, page: Page, request: PrepareRequest) -> PrepareResult: ...
+
+
+def create_preparer() -> WorkdayPreparer: ...
+```
+
+Flow: `goto`; `request.is_allowed(page.url)`; human check; "Apply", then "Apply Manually";
+for each wizard step fill, read back, advance. `request.questions` is None.
+
+| Situation | Outcome |
+|---|---|
+| password field, sign-in or create-account page, at any point | `SIGN_IN_REQUIRED` |
+| visible human check | `HUMAN_CHECK`, page untouched |
+| review step reached, nothing required missing | `READY` |
+| inside the wizard: required field unfilled, unknown button, unknown layout, step limit (12) or 150 s used | `INCOMPLETE` (the owner finishes) |
+| wizard never reached (no Apply button, unrecognised page, navigation error) | `FAILED`, `prepare_failed` |
+| redirect or frame refused by rules | `FAILED`, `disallowed_by_rules` |
+
+`READY` and `INCOMPLETE` are returned **only** once inside the signed-in wizard (13.6 relies
+on it). `submit_selector` is always None; `steps` counts steps visited; `reason_detail` holds
+no values.
+
+Safety rules, each with a test:
+
+1. The only clicks: the Apply and Apply Manually controls, form controls (options,
+   checkboxes, radios, file input), and the next-step button **only if** its normalised
+   visible text is exactly `next`, `save and continue` or `continue`. The same element is
+   Workday's Submit button on the review step, so the label is checked immediately before
+   every click and the review step is never advanced. No `press("Enter")`, no
+   `form.submit()`.
+2. Never touch a password field, a sign-in control or a create-account control.
+3. Never overwrite a non-empty value or attach a second resume.
+4. Questions go through `request.resolve`; legal texts through `request.is_approved` with the
+   exact text; no default or guessed values. Unanswered required questions are returned in
+   `unfilled_required` (field_name, label, type, options).
+
+`confirmation_patterns.json`, `workday` entry: `"verified": false`;
+`form_selectors`: `[data-automation-id="bottom-navigation-next-button"]`,
+`[data-automation-id="applyFlowPage"]`, `input[type="password"]`;
+`error_selectors`: **empty** (a step's validation message while the owner is still working
+must not mark the application failed); `confirm_url`: empty; `confirm_text`:
+`^\s*thank you for applying\b`, `^\s*your application has been submitted\b` (anchored: a
+candidate's home page lists past applications). Without this entry every Workday item would
+become `unknown` after 30 s. If nothing matches after submitting, the item becomes `unknown`
+and the owner marks it applied (`owner_statement`).
+
+Old applier: delete `bot/apply/workday.py`, its registration in `bot/bot.py` if #167 has not
+already removed the file, the Workday classes in `tests/test_appliers_coverage.py` and
+`tests/test_appliers_workday_ashby.py`, and its path in `tests/test_quick_wins.py`. #177
+edits the same test files for Ashby; the lead merges one after the other.
+
+### 13.9 Fixtures (#166) and how signed-in behaviour is tested
+
+#166 captures with plain GET, within each tenant's rules (README): `sitemap_salesforce`
+(`.xml`, trimmed by whole entries under 200 KB) and `job_salesforce` (one public posting
+page; expect a script shell). NVIDIA and Adobe are **not** retried: their saved challenge
+pages are the evidence.
+
+Signed-in pages can only come from the owner, by hand: DevTools, copy the outer HTML of
+`<html>` (or "Save page as, complete"), scripts and styles removed, **all personal data,
+tokens, employer and tenant names replaced**. Fixed names, each optional:
+`page_signed_out`, `page_signed_in`, `page_my_information`, `page_my_experience`,
+`page_questions`, `page_disclosures`, `page_self_identify`, `page_review`,
+`page_confirmation`. Manifest: `url` on `https://tenant.wd0.myworkdayjobs.com/`, `robots`
+`{"url": ".../robots.txt", "http_status": 0, "result": "owner-saved, not requested"}`.
+#166 documents these steps in the manifest notes and README is left unchanged.
+
+| Level | What | Proves |
+|---|---|---|
+| Synthetic pages (`tests/fixtures/synthetic/`), real browser | wizard steps, review page with a Submit-labelled next button, password page, check page | the safety rules and control flow only. Not evidence of real Workday |
+| Owner-saved pages (tests `pytest.skip` when absent) | classify, fill, confirmation patterns | recognition of those saved pages |
+| Owner's first real use (M6 exit check) | the whole flow | everything else |
+
+**Unverified until first real use**: every Workday selector and label above; the sitemap URL
+shape (until `sitemap_salesforce` is saved) and whether it lists all open postings; whether
+sessions survive an app restart (session cookies may end with the browser); single sign-on
+tenants; non-English tenants (the preparer stops at the first button); the confirmation text.
+Until then #182 "correct on saved real pages" and #184 "fills each step on saved real pages"
+are **not met**, and the PRs must say so.

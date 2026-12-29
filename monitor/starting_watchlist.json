@@ -1,0 +1,15 @@
+{
+  "companies": [
+    {"name": "Stripe", "platform": "greenhouse", "board_id": "stripe", "careers_url": "https://job-boards.greenhouse.io/stripe"},
+    {"name": "Anthropic", "platform": "greenhouse", "board_id": "anthropic", "careers_url": "https://job-boards.greenhouse.io/anthropic"},
+    {"name": "Databricks", "platform": "greenhouse", "board_id": "databricks", "careers_url": "https://job-boards.greenhouse.io/databricks"},
+    {"name": "Coinbase", "platform": "greenhouse", "board_id": "coinbase", "careers_url": "https://job-boards.greenhouse.io/coinbase"},
+    {"name": "Figma", "platform": "greenhouse", "board_id": "figma", "careers_url": "https://job-boards.greenhouse.io/figma"},
+    {"name": "OpenAI", "platform": "ashby", "board_id": "openai", "careers_url": "https://jobs.ashbyhq.com/openai"},
+    {"name": "Notion", "platform": "ashby", "board_id": "notion", "careers_url": "https://jobs.ashbyhq.com/notion"},
+    {"name": "Linear", "platform": "ashby", "board_id": "linear", "careers_url": "https://jobs.ashbyhq.com/linear"},
+    {"name": "Palantir", "platform": "lever", "board_id": "palantir", "careers_url": "https://jobs.lever.co/palantir"},
+    {"name": "NVIDIA", "platform": "workday", "board_id": "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite", "careers_url": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/"},
+    {"name": "Adobe", "platform": "workday", "board_id": "adobe.wd5.myworkdayjobs.com/external_experienced", "careers_url": "https://adobe.wd5.myworkdayjobs.com/external_experienced/"}
+  ]
+}

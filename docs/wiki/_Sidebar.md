@@ -5,7 +5,6 @@
 **User Guide**
 - [Getting Started](Getting-Started)
 - [Configuration](Configuration-Guide)
-- [Bot Operations](Bot-Operations)
 
 **Technical**
 - [Architecture](Architecture-Overview)
@@ -13,10 +12,9 @@
 - [Security](Security)
 - [Internationalization](Internationalization)
 
-**Build & Deploy**
-- [Distribution](Distribution-and-Packaging)
+**Build**
 - [Development Guide](Development-Guide)
+- [Distribution (frozen)](Distribution-and-Packaging)
 
 **Project**
 - [Changelog](Changelog)
-- [Roadmap](Roadmap)

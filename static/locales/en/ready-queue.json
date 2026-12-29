@@ -1,0 +1,110 @@
+{
+  "open_next": "Open next",
+  "check_new": "Check for new",
+  "auto_advance": "Open the next one after a submission",
+  "empty": "Nothing is in the queue yet.",
+  "more": "Showing {shown} of {total}.",
+  "posting_link": "View posting",
+  "hint_ready": "The form is open in the browser window. Check it and press Submit there.",
+  "hint_submitted": "Waiting for the site to confirm.",
+  "human_check": "Human check on the page: {name}",
+  "unfilled": "Still to fill in:",
+  "section": {
+    "current": "Current application",
+    "prepared": "Ready to open",
+    "attention": "Needs your attention",
+    "applied": "Recently applied",
+    "held": "Held by the company's limit"
+  },
+  "state": {
+    "prepared": "Ready",
+    "preparing": "Preparing…",
+    "ready": "Waiting for you",
+    "submitted": "Submitted",
+    "applied": "Applied",
+    "failed": "Failed",
+    "unknown": "Result unknown",
+    "held": "Held"
+  },
+  "action": {
+    "open": "Open",
+    "submitted": "I submitted it",
+    "release": "Put back",
+    "applied": "Mark as applied",
+    "not_applied": "Mark as failed",
+    "unsure": "I am not sure",
+    "retry": "Retry",
+    "dismiss": "Dismiss",
+    "evidence": "Proof",
+    "override_limit": "Go ahead anyway"
+  },
+  "confirm": {
+    "applied": "Record this application as received? This cannot be undone.",
+    "retry": "This application may already have been sent. Retrying could submit it twice. Retry anyway?",
+    "dismiss": "Remove this application from the queue?",
+    "override_limit": "{company} may refuse or ignore applications over its limit ({count} in {days} days; {used} used). This posting could otherwise go on {when}. Go ahead with this one anyway?"
+  },
+  "announce": {
+    "ready": "Form ready: {title} at {company}.",
+    "applied": "Applied: {title} at {company}.",
+    "failed": "Failed: {title} at {company}.",
+    "unknown": "Result unknown: {title} at {company}.",
+    "added": "New applications added: {count}."
+  },
+  "evidence": {
+    "none": "No proof is recorded.",
+    "confirmation": "Confirmation from the site",
+    "owner_statement": "Recorded by you",
+    "page_link": "Confirmation page",
+    "show_screenshot": "Show screenshot",
+    "screenshot_alt": "Screenshot of the confirmation"
+  },
+  "sheet": {
+    "employer_hosted": "This employer hosts the form on its own site, so you apply in your own browser.",
+    "try_own": "The app could not use this page. You can apply in your own browser instead.",
+    "apply_own": "Apply in my browser",
+    "open_app": "Open in the app's browser",
+    "show": "Answer sheet",
+    "title": "Answer sheet",
+    "settings": "Where to apply, per platform",
+    "settings_hint": "Your own browser: you apply there and copy the answers from here. App's browser: the app fills the form and you press Submit.",
+    "method": {
+      "own_browser": "My own browser",
+      "app_browser": "The app's browser"
+    },
+    "risk": "For {platform}, the app would control the browser window. Some sites check for automated browsers and may mark your application as spam or reject it, even though you press Submit yourself. The app does not hide this. Applying in your own browser avoids it. Use the app's browser?",
+    "unknown_questions": "The questions of this form could not be read ahead. These are your stored profile and standing answers; check the form for anything else.",
+    "resume": "Resume file",
+    "no_resume": "No usable default resume is set.",
+    "show_folder": "Show in folder",
+    "copy": "Copy",
+    "copied": "Copied.",
+    "copy_failed": "Could not copy. Select the text and copy it yourself.",
+    "reveal": "Show value",
+    "required": "Required",
+    "unanswered": "No stored answer. Answer this on the form.",
+    "unanswered_required": "Unanswered and required. You must fill this in yourself.",
+    "tick": "Tick this box",
+    "no_tick": "Leave this box unticked",
+    "legal": "Legal texts",
+    "approval": {
+      "approved": "You approved this text.",
+      "pending": "Not approved. Read it before accepting.",
+      "withdrawn": "You withdrew your approval."
+    },
+    "asking": "Did you apply?",
+    "not_said": "You have not said whether you applied.",
+    "yes_applied": "Yes, I applied",
+    "not_applied": "No, I did not",
+    "later": "Ask me later",
+    "recorded": "Recorded as applied on your word: {title} at {company}.",
+    "nothing_recorded": "Nothing was recorded. It stays in the queue.",
+    "only_own": "The waiting applications are set to your own browser. Use their own button."
+  },
+  "limit": {
+    "reached": "{company}: {used} of {count} applications used in {days} days. Next possible: {when}.",
+    "ranked": "{company} takes {count} applications in {days} days. The places left go to higher-scoring or newer postings. Earliest for this one: {when}.",
+    "overridden": "You chose to go ahead despite the company's limit.",
+    "stated": "The posting says:"
+  }
+}

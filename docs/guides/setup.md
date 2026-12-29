@@ -1,64 +1,51 @@
-# Setup & Installation
+# Setup
 
-## What You Need
+## What you need
 
-- **Python 3.11 or newer** — [Download from python.org](https://python.org/downloads/)
-- **Node.js 18+** — [Download](https://nodejs.org)
-- **AI API key** (optional) — For AI-generated resumes and cover letters. Supports Anthropic, OpenAI, Google, or DeepSeek. Configure in Settings → AI Provider.
+- Python 3.11 or newer.
+- Google Chrome, if you have it. Without it the app uses the Chromium that setup installs.
 
-Without an API key, AutoApply still works — it just uses generic templates instead of tailored documents.
+No AI key is needed. An AI provider is only used by the frozen [resume builder](knowledge-base.md).
 
-## Install and Run
+## Install
 
 ```bash
-# Set up Python
+git clone https://github.com/AbhishekMandapmalvi/AutoApply.git
+cd AutoApply
 python -m venv venv
-
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
-
+venv\Scripts\activate          # Windows
+source venv/bin/activate       # macOS/Linux
 python setup_env.py
-
-# Install Playwright's Chromium browser (required for job searching/applying)
-playwright install chromium
-
-# Launch the desktop app
-cd electron
-npm install
-npm start
 ```
 
-A native app window opens with the dashboard.
+`setup_env.py` installs the Python packages and the Playwright Chromium browser, and creates the
+data folder.
 
-## First Launch: Setup Wizard
+## Start
 
-On first launch, a wizard walks you through 7 steps:
+```bash
+python run.py --gui            # desktop window with a tray icon
+python run.py                  # server only: open the address it prints
+```
 
-1. **Personal Info** — Name, email, phone, address, bio, LinkedIn/portfolio URLs. Includes a collapsible **Application Answers** section for screening questions (work authorization, visa sponsorship, years of experience, salary, relocation, start date).
-2. **Job Preferences** — Job titles you're targeting, preferred locations, remote preference
-3. **Filters** — Minimum salary, keywords to include or exclude
-4. **Experience Level** — Mid, senior, staff, etc.
-5. **Fallback Resume** — Upload a PDF resume for when no AI provider is configured
-6. **Platform Login** — Log into LinkedIn and/or Indeed
-7. **Done** — Summary and go to dashboard
+The server picks the first free port from 5000 to 5010, and listens on this computer only. Set
+`AUTOAPPLY_PORT` to choose a port. To keep it running without a window, see
+[Running in the background](background-running.md).
 
-Everything is editable later in the Settings tab. The full set of Application Answers (including EEO disclosures) is available in **Settings → Application Answers**.
+Closing the desktop window hides it in the tray; checks continue. Choose **Quit** from the tray
+icon to stop.
 
-## Log Into Your Job Platforms
+Run one copy at a time: two would share one database and check the same companies.
 
-This step is important. AutoApply uses a real browser to search and apply, so it needs your login sessions.
+## First start
 
-1. Start the bot once (hit the **Start** button)
-2. A browser window opens in the background
-3. Go to LinkedIn and/or Indeed and log in normally
-4. Stop the bot
+A setup wizard asks for your name and contact details, job preferences and the resume to attach.
+Then follow [Your first day](first-day.md). You can change everything later in **Settings**.
 
-Your login sessions are saved. You won't need to log in again — AutoApply reuses the saved session on future runs.
+If you used an earlier version, any job-site passwords it saved are deleted on first start.
+Passwords may still be in your own backups of the data folder; change any you reused.
 
-## Next Steps
+## Packaged builds (frozen)
 
-1. **[Write your experience files](experience-files.md)** — This is how AutoApply learns about your background to generate tailored resumes
-2. **Review your settings** — Make sure job titles and locations match what you want
-3. **Start the bot** — Hit Start on the dashboard and watch the activity feed
+Release downloads are zip files built with PyInstaller. Desktop packaging is frozen: it is not
+being developed or checked in this version, and the builds are unsigned.

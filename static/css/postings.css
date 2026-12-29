@@ -1,0 +1,28 @@
+/* postings screen (TASK-032). Classes are prefixed with the area name. */
+.postings-intro, .postings-summary, .postings-empty { color: var(--text-dim); margin-bottom: 12px; }
+.postings-new-only { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.postings-notice {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 10px 14px; margin-bottom: 12px;
+  background: var(--panel-alt); border: 1px solid var(--info); border-radius: var(--radius-sm);
+}
+.postings-notice.hidden { display: none; }
+.postings-notice.postings-error { border-color: var(--danger); }
+.postings-list { list-style: none; display: flex; flex-direction: column; gap: 12px; padding: 0; margin: 0 0 12px; }
+.postings-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.postings-head h3 { margin: 0; overflow-wrap: anywhere; }
+.postings-badge {
+  font-size: .75rem; font-weight: 700; padding: 2px 8px;
+  border: 1px solid var(--info); border-radius: var(--radius-sm); color: var(--info);
+}
+.postings-company { color: var(--text); font-weight: 600; margin: 4px 0; }
+.postings-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--text-dim); font-size: .85rem; margin-bottom: 12px; }
+.postings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+a.postings-apply { text-decoration: none; }
+.postings-apply:focus-visible, .postings-actions button:focus-visible,
+.postings-list:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .postings-actions .btn, .postings-notice .btn { transition: none; }
+  .postings-actions .btn:active, .postings-notice .btn:active { transform: none; }
+}

@@ -1,0 +1,29 @@
+{
+  "title": "Platform split",
+  "intro": "Which job platforms your watched companies use, and how many the app can monitor.",
+  "caption": "Watched companies per platform",
+  "empty": "No companies are on your list yet.",
+  "load_failed": "The platform report could not be loaded.",
+  "unsorted": "Still being checked or not monitored: {count}",
+  "summary": {
+    "total": "Watched companies",
+    "supported": "Supported",
+    "not_yet_supported": "Not yet supported",
+    "needs_sign_in": "Need sign-in"
+  },
+  "column": {
+    "platform": "Platform",
+    "count": "Companies",
+    "supported": "Supported",
+    "not_yet_supported": "Not yet supported",
+    "needs_sign_in": "Need sign-in",
+    "no_sign_in": "No sign-in"
+  },
+  "platform": {
+    "greenhouse": "Greenhouse",
+    "ashby": "Ashby",
+    "lever": "Lever",
+    "workday": "Workday",
+    "other": "Other or unknown"
+  }
+}

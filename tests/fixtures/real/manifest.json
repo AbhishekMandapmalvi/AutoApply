@@ -360,6 +360,36 @@
         "result": "allowed"
       },
       "notes": ""
+    },
+    {
+      "platform": "workday",
+      "name": "job_salesforce",
+      "status": "captured",
+      "file": "workday/job_salesforce.html",
+      "url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/California---San-Francisco/Principal-Product-Designer--3rd-Party-Connections---Productivity_JR373318",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://salesforce.wd12.myworkdayjobs.com/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Initial server HTML only; no script was run. A script shell with an empty body, but the head holds og:title, og:description and a JSON-LD JobPosting (title, full description, datePosted, jobLocation). Session token and visitor country code replaced with REDACTED. Signed-in pages are not captured here: only the owner can save them, by hand, from DevTools (copy the outer HTML of <html>) or 'Save page as, complete', with scripts and styles removed and all personal data, tokens, employer and tenant names replaced. Names, each optional: page_signed_out, page_signed_in, page_my_information, page_my_experience, page_questions, page_disclosures, page_self_identify, page_review, page_confirmation; url on https://tenant.wd0.myworkdayjobs.com/, robots {url: .../robots.txt, http_status: 0, result: 'owner-saved, not requested'}."
+    },
+    {
+      "platform": "workday",
+      "name": "sitemap_salesforce",
+      "status": "captured",
+      "file": "workday/sitemap_salesforce.xml",
+      "url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site/siteMap.xml",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://salesforce.wd12.myworkdayjobs.com/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Unchanged and untrimmed. Each entry is a <loc> and alternate-language links only: no title, date (<lastmod>) or location element. Exactly 100 entries, so the list is probably capped and may not hold every open posting (not confirmed)."
     }
   ]
 }

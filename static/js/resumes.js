@@ -5,6 +5,7 @@
    ═══════════════════════════════════════════════════════════════ */
 import { apiFetch, escHtml } from './api.js';
 import { t, _applyDataI18n } from './i18n.js';
+import { downloadFile, fileAction, pdfUrl } from './files.js';
 
 let currentPage = 1;
 let currentPerPage = 50;
@@ -137,7 +138,7 @@ export async function loadResumes(page) {
           <button type="button" class="btn btn-sm btn-primary" onclick="viewResume(${item.id})"
                   aria-label="${escHtml(t('resumes.view'))} ${escHtml(item.company)}"
                   data-i18n="resumes.view">${escHtml(t('resumes.view'))}</button>
-          ${item.resume_pdf_exists ? `<button type="button" class="btn btn-sm btn-secondary" onclick="downloadResume(${item.id})"
+          ${item.resume_pdf_exists ? `<button type="button" class="btn btn-sm btn-secondary" onclick="downloadResume(${item.id}, this)"
                   aria-label="${escHtml(t('resumes.download'))} ${escHtml(item.company)}"
                   data-i18n="resumes.download">${escHtml(t('resumes.download'))}</button>` : ''}
         </td>
@@ -353,9 +354,9 @@ export async function viewResume(id) {
 
       <div class="resume-detail-actions">
         ${data.resume_pdf_exists ? `
-          <button type="button" class="btn btn-primary" onclick="previewResumePdf(${id})"
+          <button type="button" class="btn btn-primary" onclick="previewResumePdf(${id}, this)"
                   data-i18n="resumes.view_pdf">${escHtml(t('resumes.view_pdf'))}</button>
-          <button type="button" class="btn btn-secondary" onclick="downloadResume(${id})"
+          <button type="button" class="btn btn-secondary" onclick="downloadResume(${id}, this)"
                   data-i18n="resumes.download_pdf">${escHtml(t('resumes.download_pdf'))}</button>
         ` : `<p class="text-muted" data-i18n="resumes.file_missing">${escHtml(t('resumes.file_missing'))}</p>`}
         ${data.application_id ? `
@@ -387,25 +388,41 @@ export function closeResumeDetail() {
   if (overlay) overlay.classList.add('hidden');
   const pdfContainer = document.getElementById('resume-pdf-container');
   if (pdfContainer) {
-    pdfContainer.innerHTML = '';
+    clearPdfPreview();
     pdfContainer.classList.add('hidden');
   }
 }
 
-export function previewResumePdf(id) {
+export function previewResumePdf(id, control) {
   const container = document.getElementById('resume-pdf-container');
   if (!container) return;
-  container.innerHTML = `<iframe src="/api/resumes/${id}/pdf" title="Resume PDF preview"
-    style="width:100%;height:600px;border:1px solid var(--border-color,#333);border-radius:8px;"
-    ></iframe>`;
+  clearPdfPreview();
   container.classList.remove('hidden');
+  return fileAction(control, async () => {
+    const url = await pdfUrl(`/api/resumes/${id}/pdf`);
+    // The detail may have been closed, or the button pressed again, meanwhile.
+    if (!container.isConnected || container.classList.contains('hidden')) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    clearPdfPreview();
+    const frame = document.createElement('iframe');
+    frame.src = url;
+    frame.title = t('resumes.pdf_preview_title');
+    frame.className = 'resume-pdf-frame';
+    container.append(frame);
+  });
 }
 
-export function downloadResume(id) {
-  const link = document.createElement('a');
-  link.href = `/api/resumes/${id}/pdf?download=true`;
-  link.download = `resume_${id}.pdf`;
-  link.click();
+function clearPdfPreview() {
+  const container = document.getElementById('resume-pdf-container');
+  const frame = container?.querySelector('iframe');
+  if (frame) URL.revokeObjectURL(frame.src);
+  if (container) container.replaceChildren();
+}
+
+export function downloadResume(id, control) {
+  return fileAction(control, () => downloadFile(`/api/resumes/${id}/pdf?download=true`, `resume_${id}.pdf`));
 }
 
 export function switchResumePage(page) {

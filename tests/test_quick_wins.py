@@ -4,17 +4,17 @@ Requirement traceability:
     NFR-QW1  SECRET_KEY + Keyring for API Keys
     NFR-QW2  No Silent Exception Suppression
     NFR-QW3  Structured Logging at Startup
-    NFR-QW4  Thread-Safe Access to _bot_thread
-    NFR-QW5  Temporary Files Must Be Cleaned Up
+        NFR-QW5  Temporary Files Must Be Cleaned Up
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import threading
 from pathlib import Path
 from unittest.mock import MagicMock
+
+import pytest
 
 from config.settings import (
     AppConfig,
@@ -217,14 +217,11 @@ class TestNoSwallowedExceptions:
     """NFR-QW2: Verify no bare except:pass without logging exists."""
 
     _SOURCE_FILES = [
-        "bot/bot.py",
-        "bot/browser.py",
         "app.py",
         "core/ai_engine.py",
-        "bot/search/linkedin.py",
-        "bot/search/indeed.py",
-        "bot/apply/workday.py",
-        "bot/apply/ashby.py",
+        "core/chrome.py",
+        "applyflow/browser_session.py",
+        "routes/login.py",
     ]
 
     def test_no_bare_except_pass(self):
@@ -365,52 +362,6 @@ class TestStructuredJsonLogging:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# NFR-QW4: Thread-Safe _bot_thread Access
-# ═══════════════════════════════════════════════════════════════════════════
-
-
-class TestBotThreadSafety:
-    """NFR-QW4: _bot_lock protects _bot_thread access."""
-
-    def test_bot_lock_exists(self):
-        """A threading.Lock guards _bot_thread.  # AC-QW4.1"""
-        import app as app_module
-
-        assert hasattr(app_module, "_bot_lock")
-        assert isinstance(app_module._bot_lock, type(threading.Lock()))
-
-    def test_scheduler_start_returns_status(self, tmp_path, monkeypatch):
-        """_scheduler_start_bot returns status strings.  # AC-QW4.1"""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-
-        import app as app_module
-
-        # No config → returns 'no_config'
-        result = app_module._scheduler_start_bot()
-        assert result == "no_config"
-
-    def test_is_bot_running_thread_safe(self):
-        """_is_bot_running uses the lock.  # AC-QW4.1"""
-        import inspect
-
-        import app as app_module
-
-        source = inspect.getsource(app_module._is_bot_running)
-        assert "bot_lock" in source
-
-    def test_scheduler_stop_uses_lock(self):
-        """_scheduler_stop_bot uses the lock.  # AC-QW4.1"""
-        import inspect
-
-        import app as app_module
-
-        source = inspect.getsource(app_module._scheduler_stop_bot)
-        assert "bot_lock" in source
-
-
-# ═══════════════════════════════════════════════════════════════════════════
 # NFR-QW5: Temp File Leak in CSV Export
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -419,7 +370,7 @@ class TestExportCleanup:
     """NFR-QW5: export_applications cleans up temp files."""
 
     def test_export_uses_bytesio(self):
-        """export_applications reads CSV into memory and deletes temp file.  # AC-QW5.1"""
+        """export_applications builds the CSV in memory, not in a temp file.  # AC-QW5.1"""
         import inspect
 
         import app as app_module
@@ -427,8 +378,8 @@ class TestExportCleanup:
         source = inspect.getsource(app_module.export_applications)
         # Must use BytesIO pattern
         assert "BytesIO" in source
-        # Must call unlink for cleanup
-        assert "unlink" in source
+        # Nothing on disk to clean up
+        assert "NamedTemporaryFile" not in source
 
     def test_export_no_leftover_files(self, tmp_path, monkeypatch):
         """After export, no temp CSV files remain.  # AC-QW5.2"""
@@ -495,7 +446,7 @@ class TestAPIAuth:
         app.config["TESTING"] = True
         client = app.test_client()
 
-        resp = client.get("/api/bot/status")
+        resp = client.get("/api/setup/status")
         assert resp.status_code == 401
         assert resp.get_json()["error"] == "Unauthorized"
 
@@ -542,7 +493,7 @@ class TestAPIAuth:
         app.config["TESTING"] = True
         client = app.test_client()
 
-        resp = client.get("/api/bot/status")
+        resp = client.get("/api/setup/status")
         assert resp.status_code == 200
 
     def test_wrong_token_returns_401(self, tmp_path, monkeypatch):
@@ -566,7 +517,7 @@ class TestAPIAuth:
         client = app.test_client()
 
         resp = client.get(
-            "/api/bot/status",
+            "/api/setup/status",
             headers={"Authorization": "Bearer wrong-token"},
         )
         assert resp.status_code == 401
@@ -810,67 +761,22 @@ class TestPathTraversalProtection:
 class TestLoginURLValidation:
     """NFR-SEC3: Login open endpoint validates URLs properly."""
 
-    def test_rejects_non_allowed_domain(self, tmp_path, monkeypatch):
-        """AC-SEC3.1: URLs to non-allowed domains are rejected."""
+    @pytest.mark.parametrize("url", [
+        "file:///etc/passwd", "javascript:alert(1)", "chrome://settings",
+        "--remote-debugging-port=9222", "https://", "",
+    ])
+    def test_rejects_non_web_addresses(self, tmp_path, monkeypatch, url):
+        """AC-SEC3.1: only http(s) addresses reach the browser command line."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-
-        _write_config(tmp_path)
+        monkeypatch.setattr("routes.login.find_browser", lambda: pytest.fail("browser"))
 
         from app import app
 
         app.config["TESTING"] = True
-        client = app.test_client()
 
-        resp = client.post(
-            "/api/login/open",
-            data=json.dumps({"url": "https://evil.com/phish"}),
-            content_type="application/json",
-        )
+        resp = app.test_client().post("/api/login/open", json={"url": url})
+
         assert resp.status_code == 400
-
-    def test_rejects_subdomain_trick(self, tmp_path, monkeypatch):
-        """AC-SEC3.2: URLs like linkedin.com.evil.com are rejected."""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-
-        _write_config(tmp_path)
-
-        from app import app
-
-        app.config["TESTING"] = True
-        client = app.test_client()
-
-        resp = client.post(
-            "/api/login/open",
-            data=json.dumps({"url": "https://linkedin.com.evil.com/login"}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 400
-
-    def test_accepts_valid_linkedin_url(self, tmp_path, monkeypatch):
-        """AC-SEC3.3: Valid LinkedIn URLs are accepted."""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.login._find_system_chrome", lambda: None)
-
-        _write_config(tmp_path)
-
-        from app import app
-
-        app.config["TESTING"] = True
-        client = app.test_client()
-
-        # Will fail with 500 (no Chrome) but NOT 400 — URL validation passes
-        resp = client.post(
-            "/api/login/open",
-            data=json.dumps({"url": "https://www.linkedin.com/login"}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 500  # No Chrome, but URL was accepted
 
     def test_ci_workflow_runs_pytest(self):
         """AC-ME1.1: CI workflow runs pytest."""

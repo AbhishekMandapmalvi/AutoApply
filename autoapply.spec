@@ -16,6 +16,20 @@ from pathlib import Path
 block_cipher = None
 project_root = Path(SPECPATH)
 
+# Per-platform modules are imported by name (app_services.py) and data files sit
+# beside them, so collect both from these packages.
+plugin_packages = ("answers", "applyflow", "monitor")
+plugin_modules = [
+    ".".join(p.relative_to(project_root).with_suffix("").parts).removesuffix(".__init__")
+    for package in plugin_packages
+    for p in (project_root / package).rglob("*.py")
+]
+plugin_data = [
+    (str(p), str(p.parent.relative_to(project_root)))
+    for package in plugin_packages
+    for p in (project_root / package).rglob("*.json")
+]
+
 a = Analysis(
     [str(project_root / "run.py")],
     pathex=[str(project_root)],
@@ -23,6 +37,7 @@ a = Analysis(
     datas=[
         (str(project_root / "templates"), "templates"),
         (str(project_root / "static"), "static"),
+        *plugin_data,
     ],
     hiddenimports=[
         # Gevent + SocketIO
@@ -42,10 +57,8 @@ a = Analysis(
         # App modules
         "app",
         "app_state",
-        "bot",
-        "bot.bot",
-        "bot.state",
-        "bot.apply",
+        "app_services",
+        *plugin_modules,
         "config",
         "config.settings",
         "core",

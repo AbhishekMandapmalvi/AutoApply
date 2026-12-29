@@ -1,0 +1,83 @@
+# Ready queue
+
+**Apply queue** lists the applications you can send now. Nothing is sent without you.
+
+No real application has been submitted with this version yet. Treat the first ones with care and
+check your email for the employer's confirmation.
+
+## What gets queued
+
+A matching, open job you have not dismissed or applied to, from a board you have confirmed, when:
+
+- you apply to that platform in the **app's browser** and the questions are all answered (for
+  Ashby, Lever and Workday, whose questions are not known in advance, they are queued anyway);
+  or
+- you apply in **your own browser** and the questions are all answered or not known in advance.
+
+A job with unanswered questions waits on **Needs answers**. **Check for new** looks again at once.
+You also need a default resume.
+
+The queue lists the most recently published jobs first, and **Open next** takes the top one.
+
+## Choosing where to apply
+
+**Where to apply, per platform** sets **My own browser** or **The app's browser**. The defaults
+are the app's browser for Greenhouse and your own browser for the rest. The first time you choose
+the app's browser for a platform, you are told the risk: the browser window is controlled by
+software, some sites check for that, and your application may be marked as spam or rejected even
+though you press Submit. The app does not hide this.
+
+A job whose form is on the employer's own site always uses your browser.
+
+## Apply in your own browser
+
+1. Choose **Apply in my browser**. The page opens in your normal browser and an **answer sheet**
+   opens in the app.
+2. Copy each answer into the form. **Show in folder** shows your resume file. Hidden values have
+   **Show value**. "No stored answer" means you answer it yourself; "Tick this box" and "Leave
+   this box unticked" apply to checkboxes.
+3. Submit on the site.
+4. Back in the app, answer **Did you apply?** with **Yes, I applied**, **No, I did not** or **Ask
+   me later**.
+
+The app cannot see your browser. It records only what you say.
+
+## Apply in the app's browser
+
+1. Choose **Open**, or **Open next**. A browser window opens and the form is filled.
+2. Check **every** field. Fields listed under **Still to fill in** are yours to complete, and any
+   human check is yours to solve.
+3. Press the site's Submit button. The app never presses it. (On Workday the app does press the
+   buttons that move between steps; see [Platforms](platforms.md#workday).)
+4. The app watches the page. If it recognises a confirmation, it saves its text and a screenshot
+   and marks the entry **Applied**.
+
+Only one application is open at a time. **Put back** returns it to the queue. With **Open the
+next one after a submission** ticked, the next one opens after a recognised confirmation.
+
+If the app cannot use the page, it suggests applying in your own browser.
+
+## What counts as applied
+
+Only one of these:
+
+- **A confirmation page** the app recognised. The recognition patterns have not been checked on
+  any real submission, so it may well miss yours.
+- **Your statement**: **Mark as applied**, **Yes, I applied**, **Mark applied** on Postings, or
+  setting the status to Applied on **Applications**.
+
+The **Proof** button shows which it was.
+
+| State | Meaning | What to do |
+|---|---|---|
+| Ready | Waiting to be opened | |
+| Waiting for you | Filled; not submitted | Check and submit |
+| Submitted | You said you submitted it | |
+| Result unknown | No confirmation was seen, the page was closed, or the app restarted | Check your email, then **Mark as applied** or **Mark as failed** |
+| Failed | The form reported an error or could not be prepared | **Retry**, or apply in your browser |
+| Applied | Proof recorded | |
+
+**Retry** after "Result unknown" can send a second application; check first. A job recorded as
+applied cannot be queued again.
+
+There is no unattended submit: you press Submit on every application.

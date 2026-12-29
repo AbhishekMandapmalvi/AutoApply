@@ -119,6 +119,7 @@ def _start_flask_thread(host: str, port: int) -> threading.Thread:
             from app import app, socketio
 
             logger.info("Starting Flask on %s:%d", host, port)
+            app.extensions["autoapply"].start(socketio)
             socketio.run(app, host=host, port=port, debug=False)
         except Exception as e:
             logger.error("Flask thread crashed: %s", e)
@@ -175,7 +176,9 @@ def launch_gui(host: str = "127.0.0.1", port: int = 5000) -> None:
     flask_url = f"http://{host}:{port}"
     _start_flask_thread(host, port)
 
-    # 3. Create window with loading HTML
+    # 3. Create window with loading HTML. Saving a resume, a CSV export or stored
+    # information needs downloads, which PyWebView cancels unless allowed.
+    webview.settings["ALLOW_DOWNLOADS"] = True
     window = webview.create_window(
         title="AutoApply",
         html=_LOADING_HTML,

@@ -1,0 +1,31 @@
+/* Ready queue screen (#161). */
+.ready-queue-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+.ready-queue-auto { display: flex; gap: 6px; align-items: center; color: var(--text-dim); }
+.ready-queue-auto input:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.ready-queue-section { margin-bottom: 20px; }
+.ready-queue-heading { color: var(--text-bright); margin-bottom: 8px; }
+.ready-queue-list { list-style: none; display: grid; gap: 10px; padding: 0; }
+.ready-queue-item { transition: border-color var(--transition); overflow-wrap: anywhere; }
+.ready-queue-item:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.ready-queue-title { color: var(--text-bright); margin-bottom: 4px; }
+.ready-queue-meta { display: flex; flex-wrap: wrap; gap: 10px; color: var(--text-dim); }
+.ready-queue-state { font-weight: 600; color: var(--info); }
+.ready-queue-state-applied { color: var(--success); }
+.ready-queue-state-failed { color: var(--danger); }
+.ready-queue-state-unknown { color: var(--warning); }
+.ready-queue-reason { color: var(--warning); }
+.ready-queue-unfilled { padding-left: 20px; }
+.ready-queue-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.ready-queue-link { color: var(--info); }
+.ready-queue-link:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.ready-queue-evidence { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+.ready-queue-screenshot { display: block; max-width: 100%; margin-top: 8px; border: 1px solid var(--border); }
+.ready-queue-empty, .ready-queue-more { color: var(--text-dim); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ready-queue-item, #ready-queue-root .btn { transition: none; }
+  #ready-queue-root .btn:active { transform: none; }
+}
+
+/* Applications waiting for a sign-in are listed below (#183). */
+#screen-queue.needs-signin-waiting .ready-queue-empty { display: none; }

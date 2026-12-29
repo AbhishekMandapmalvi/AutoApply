@@ -1,0 +1,85 @@
+{
+  "_note": "UNVERIFIED: no real confirmation or validation-error page has been saved yet. URL and text follow the confirmationPath and confirmation_message embedded in a saved application page; error selectors follow its aria attributes and the classic board markup. Re-check after the first real application (#118, M3.10).",
+  "greenhouse": {
+    "verified": false,
+    "confirm_url": [
+      "^https://(job-boards|boards)(\\.eu)?\\.greenhouse\\.io/[^/?#]+/jobs/\\d+/confirmation/?([?#].*)?$"
+    ],
+    "confirm_text": [
+      "^\\s*(thank you|thanks) for applying\\b",
+      "^\\s*your application (has been|was) (successfully )?(received|submitted)\\b",
+      "^\\s*application (successfully )?(submitted|received)\\s*[.!]?\\s*$"
+    ],
+    "error_selectors": [
+      "[id$='-error']",
+      ".helper-text--error",
+      "#application_errors",
+      ".field_with_errors .error",
+      "[aria-invalid='true']"
+    ],
+    "form_selectors": [
+      "#application-form",
+      "#application_form",
+      "#submit_app",
+      "button[type='submit']:has-text('Submit application')"
+    ]
+  },
+  "ashby": {
+    "_note": "UNVERIFIED: no rendered Ashby form, confirmation or error has been saved. Selectors are Ashby's documented embed class hooks; the text patterns are guesses, and an employer may set its own success message, which then stays unconfirmed.",
+    "verified": false,
+    "confirm_url": [],
+    "text_counts_on": ["/application/?([?#].*)?$"],
+    "confirm_text": [
+      "^\\s*(thank you|thanks) for applying\\b",
+      "^\\s*your application (has been|was) (successfully )?(received|submitted)\\b",
+      "^\\s*application (successfully )?(submitted|received)\\s*[.!]?\\s*$"
+    ],
+    "error_selectors": [
+      ".ashby-application-form-failure-container",
+      "[aria-invalid='true']"
+    ],
+    "form_selectors": [
+      ".ashby-application-form-field-entry",
+      ".ashby-application-form-submit-button"
+    ]
+  },
+  "lever": {
+    "_note": "UNVERIFIED: no Lever application, confirmation or error page has been saved. The address, text and selectors are guesses from public documentation and common form markup.",
+    "verified": false,
+    "confirm_url": [
+      "^https://jobs\\.lever\\.co/[^/?#]+/[^/?#]+/thanks/?([?#].*)?$"
+    ],
+    "text_counts_on": ["/(apply|thanks)/?([?#].*)?$"],
+    "confirm_text": [
+      "^\\s*(thank you|thanks) for applying\\b",
+      "^\\s*your application (has been|was) (successfully )?(received|submitted)\\b",
+      "^\\s*application (successfully )?(submitted|received)\\s*[.!]?\\s*$"
+    ],
+    "error_selectors": [
+      ".error-message",
+      "[aria-invalid='true']"
+    ],
+    "form_selectors": [
+      "#application-form",
+      "form input[type='file'][name='resume']",
+      "form input[type='email']",
+      "form input[name='email']"
+    ]
+  },
+  "workday": {
+    "_note": "UNVERIFIED and synthetic: no signed-in Workday page, confirmation or error has ever been saved. Selectors and texts are assumptions, tested only on synthetic pages. No error selectors: a step's validation message while the owner is still working must not mark the application failed.",
+    "verified": false,
+    "confirm_url": [],
+    "text_counts_on": ["^https://(?!.*/(job|details)/(?!.*/apply([/?#]|$)))"],
+    "confirm_text": [
+      "^\\s*thank you for applying\\b",
+      "^\\s*your application has been submitted\\b"
+    ],
+    "error_selectors": [],
+    "form_selectors": [
+      "[data-automation-id=\"bottom-navigation-next-button\"]",
+      "[data-automation-id=\"applyFlowPage\"]",
+      "input[type=\"password\"]"
+    ]
+  }
+}

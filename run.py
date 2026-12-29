@@ -168,6 +168,7 @@ def main() -> None:
         if hasattr(signal, "SIGTERM"):
             signal.signal(signal.SIGTERM, _signal_handler)
 
+        app.extensions["autoapply"].start(socketio)
         print(f"AutoApply starting at http://localhost:{port}")
         socketio.run(app, host="127.0.0.1", port=port, debug=False)
 

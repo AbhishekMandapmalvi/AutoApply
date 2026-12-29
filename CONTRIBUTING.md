@@ -14,7 +14,6 @@ venv\Scripts\activate        # Windows
 source venv/bin/activate     # macOS/Linux
 pip install -e ".[dev]"
 playwright install chromium
-cd electron && npm install && cd ..
 ```
 
 ---
@@ -69,17 +68,17 @@ chore: pin playwright to 1.58.0
 
 ### Before opening a PR
 
-1. **Create a branch** from `master` using the naming convention above
+1. **Create a branch** from `develop` using the naming convention above
 2. **Make focused changes** — one feature or fix per PR
 3. **Run the full check suite locally**:
    ```bash
    ruff check .                    # Lint
-   python -m pytest tests/ -v      # Tests (738+ must pass)
+   python -m pytest tests/ -v      # Tests (all must pass)
    ```
 4. **Update documentation** if your change affects user-facing behavior:
    - `CHANGELOG.md` — add entry under `[Unreleased]`
    - `docs/` guides — update any affected guides
-   - `README.md` — update if features/test count changed
+   - `README.md` — update if features changed
 
 ### PR requirements
 
@@ -88,7 +87,7 @@ chore: pin playwright to 1.58.0
 | **Title** | Under 72 characters, describes the change |
 | **Description** | Fill out the PR template (summary, changes, test plan) |
 | **CI passes** | All 3 checks must be green: `lint`, `test`, `security` |
-| **Up-to-date** | Branch must be current with `master` |
+| **Up-to-date** | Branch must be current with `develop` |
 | **Conversations resolved** | All review comments must be addressed |
 | **Tests included** | New code must have corresponding tests |
 | **No secrets** | Never commit API keys, tokens, or credentials |
@@ -103,7 +102,7 @@ chore: pin playwright to 1.58.0
 
 ### Review process
 
-1. Open a PR against `master`
+1. Open a PR against `develop`
 2. CI runs automatically (lint, test, security)
 3. Codeowner (`@AbhishekMandapmalvi`) is auto-assigned for review
 4. Address any review feedback with new commits (don't force-push during review)

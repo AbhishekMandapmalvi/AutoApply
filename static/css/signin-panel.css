@@ -1,0 +1,25 @@
+/* signin-panel screen styles (#165). Buttons, cards and badges come from main.css. */
+.signin-note { margin-bottom: 16px; font-size: .9rem; }
+.signin-loading,
+.signin-empty { color: var(--text-dim); text-align: center; padding: 24px 0; }
+.signin-empty p { margin-bottom: 12px; }
+.signin-load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.signin-error { color: var(--danger); font-size: .9rem; margin-top: 6px; }
+
+.signin-list { list-style: none; display: flex; flex-direction: column; gap: 12px; margin: 0 0 16px; padding: 0; }
+.signin-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.signin-head h3 { margin: 0; overflow-wrap: anywhere; }
+.signin-status:not(.ok):not(.warn):not(.err) { border: 1px solid var(--border); color: var(--text-dim); }
+.signin-details { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: .9rem; margin: 0; }
+.signin-details dt { color: var(--text-dim); }
+.signin-details dd { margin: 0; }
+.signin-reason { color: var(--warning); font-size: .9rem; margin-top: 6px; }
+.signin-notice { color: var(--info); font-size: .9rem; margin-top: 6px; }
+.signin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.signin-actions [aria-disabled="true"] { opacity: .5; cursor: progress; }
+.signin-link { color: var(--info); }
+.signin-link:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #signin-panel-root * { transition: none !important; animation: none !important; }
+}

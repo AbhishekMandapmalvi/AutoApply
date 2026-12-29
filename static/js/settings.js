@@ -3,7 +3,6 @@
    ═══════════════════════════════════════════════════════════════ */
 import { state } from './state.js';
 import { setTags } from './tag-input.js';
-import { checkLoginSessions } from './login.js';
 import { t, getLocale, setLocale } from './i18n.js';
 import { updateAIIndicators } from './ai-status.js';
 
@@ -75,23 +74,33 @@ export async function loadSettings() {
     setTags('set-include-tags', pr.keywords_include || []);
     setTags('set-exclude-tags', pr.keywords_exclude || []);
 
+    document.getElementById('set-min-score').value = cfg.bot?.min_match_score ?? 75;
+    document.getElementById('set-polls-per-day').value = cfg.monitor?.polls_per_day ?? 4;
+    setTags('set-blacklist-tags', cfg.company_blacklist || []);
+    _describeTagInputs();
+
     document.querySelectorAll('.set-exp-level').forEach(cb => {
       cb.checked = (pr.experience_levels || []).includes(cb.value);
     });
 
-    // Schedule
-    const sched = (cfg.bot || {}).schedule || {};
-    document.getElementById('set-schedule-enabled').checked = !!sched.enabled;
-    const schedDays = sched.days_of_week || ['mon','tue','wed','thu','fri'];
-    document.querySelectorAll('.set-schedule-day').forEach(cb => {
-      cb.checked = schedDays.includes(cb.value);
-    });
-    document.getElementById('set-schedule-start').value = sched.start_time || '09:00';
-    document.getElementById('set-schedule-end').value = sched.end_time || '17:00';
-    updateScheduleUI();
-    checkLoginSessions();
     _loadLocaleDropdown();
   } catch { }
+}
+
+/** Name each matching tag field after its label and explanation. */
+function _describeTagInputs() {
+  for (const name of ['include', 'exclude', 'blacklist']) {
+    const input = document.querySelector(`#set-${name}-tags input`);
+    if (!input) continue;
+    input.removeAttribute('aria-label');
+    input.setAttribute('aria-labelledby', `set-${name}-label`);
+    input.setAttribute('aria-describedby', `set-${name}-hint`);
+  }
+}
+
+/** Show why nothing was saved; an empty message clears it. */
+function _showSaveError(message) {
+  document.getElementById('settings-error-msg').textContent = message;
 }
 
 /** Populate locale dropdown from GET /api/locales (FR-131). */
@@ -144,6 +153,18 @@ function _collectScreeningAnswers() {
 }
 
 export async function saveSettings() {
+  _showSaveError('');
+  for (const [id, key] of [['set-min-score', 'errors.min_score_range'],
+    ['set-polls-per-day', 'errors.polls_range']]) {
+    const input = document.getElementById(id);
+    input.removeAttribute('aria-invalid');
+    if (input.value !== '' && input.checkValidity()) continue;
+    input.setAttribute('aria-invalid', 'true');
+    _showSaveError(t(key));
+    input.focus();
+    return;
+  }
+
   const config = {
     profile: {
       first_name:         document.getElementById('set-first-name').value,
@@ -176,28 +197,22 @@ export async function saveSettings() {
       keywords_exclude:  state.tagInputs['set-exclude-tags'] || [],
       experience_levels: [...document.querySelectorAll('.set-exp-level:checked')].map(c => c.value),
     },
+    bot: { min_match_score: Number(document.getElementById('set-min-score').value) },
+    monitor: { polls_per_day: Number(document.getElementById('set-polls-per-day').value) },
+    company_blacklist: state.tagInputs['set-blacklist-tags'] || [],
   };
 
   try {
-    await fetch('/api/config', {
+    const res = await fetch('/api/config', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config),
     });
-
-    // Save schedule separately via dedicated endpoint
-    const schedData = {
-      enabled:      document.getElementById('set-schedule-enabled').checked,
-      days_of_week: [...document.querySelectorAll('.set-schedule-day:checked')].map(c => c.value),
-      start_time:   document.getElementById('set-schedule-start').value,
-      end_time:     document.getElementById('set-schedule-end').value,
-    };
-    await fetch('/api/bot/schedule', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(schedData),
-    });
-    updateScheduleUI();
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      _showSaveError(data.error || t('settings.save_error'));
+      return;
+    }
 
     // Refresh AI availability indicator after config change
     try {
@@ -215,67 +230,6 @@ export async function saveSettings() {
   } catch {
     alert(t('settings.save_error'));
   }
-}
-
-export function updateScheduleUI() {
-  const enabled = document.getElementById('set-schedule-enabled').checked;
-  const badge = document.getElementById('schedule-status-badge');
-  if (enabled) {
-    badge.classList.remove('hidden');
-  } else {
-    badge.classList.add('hidden');
-  }
-}
-
-export async function changeApplyMode(mode) {
-  try {
-    await fetch('/api/config', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bot: { apply_mode: mode } }),
-    });
-  } catch (e) {
-    console.warn('Could not save apply_mode:', e);
-  }
-}
-
-export function initBotToggles() {
-  const adaptive = document.getElementById('set-adaptive-resume');
-  const coverLetter = document.getElementById('set-cover-letter');
-  if (adaptive) {
-    adaptive.addEventListener('change', () => {
-      fetch('/api/config', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resume_reuse: { enabled: adaptive.checked } }),
-      }).catch(e => console.warn('Could not save adaptive resume:', e));
-    });
-  }
-  if (coverLetter) {
-    coverLetter.addEventListener('change', () => {
-      fetch('/api/config', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bot: { cover_letter_enabled: coverLetter.checked } }),
-      }).catch(e => console.warn('Could not save cover letter:', e));
-    });
-  }
-}
-
-export async function loadApplyMode() {
-  try {
-    const res = await fetch('/api/config');
-    const cfg = await res.json();
-    const mode = (cfg.bot && cfg.bot.apply_mode) || 'full_auto';
-    const sel = document.getElementById('apply-mode-select');
-    if (sel) sel.value = mode;
-
-    // Load bot toggles on dashboard
-    const adaptive = document.getElementById('set-adaptive-resume');
-    const coverLetter = document.getElementById('set-cover-letter');
-    if (adaptive) adaptive.checked = (cfg.resume_reuse || {}).enabled !== false;
-    if (coverLetter) coverLetter.checked = (cfg.bot || {}).cover_letter_enabled !== false;
-  } catch { }
 }
 
 // ---------------------------------------------------------------------------
@@ -321,7 +275,11 @@ export async function loadDefaultResume() {
 function _updateDefaultResumeUI(filename) {
   const nameEl = document.getElementById('default-resume-name');
   const removeBtn = document.getElementById('btn-remove-default-resume');
-  if (nameEl) nameEl.textContent = filename || 'None';
+  if (nameEl) {
+    if (filename) delete nameEl.dataset.i18n;
+    else nameEl.dataset.i18n = 'settings.no_default_resume';
+    nameEl.textContent = filename || t('settings.no_default_resume');
+  }
   if (removeBtn) removeBtn.classList.toggle('hidden', !filename);
 }
 

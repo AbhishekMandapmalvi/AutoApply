@@ -1,0 +1,17 @@
+{
+  "title": "Textos legales",
+  "intro": "Los formularios pueden pedirte que aceptes textos legales. No se acepta nada si no has aprobado ese texto exacto para esa empresa. Lee cada uno antes de aprobarlo.",
+  "position": "Texto {current} de {total} pendientes",
+  "review_heading": "{employer}: texto por aprobar",
+  "approve": "Aprobar este texto",
+  "previous": "Texto anterior",
+  "next": "Texto siguiente",
+  "none_pending": "No hay textos legales pendientes de aprobación.",
+  "decided_title": "Textos aprobados y retirados",
+  "approved_on": "{employer}: aprobado el {date}",
+  "withdrawn_on": "{employer}: retirado el {date}",
+  "withdraw": "Retirar aprobación",
+  "review_again": "Revisar de nuevo",
+  "approved_status": "Texto aprobado.",
+  "withdrawn_status": "Aprobación retirada."
+}

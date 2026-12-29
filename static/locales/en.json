@@ -17,25 +17,17 @@
 
   "wizard": {
     "welcome_title": "Welcome to AutoApply",
-    "welcome_subtitle": "AutoApply automates your job search by scanning platforms, matching opportunities to your profile, generating tailored resumes and cover letters, and applying on your behalf. Let's get you set up in a few quick steps.",
+    "welcome_subtitle": "AutoApply watches the career sites of the companies you choose, matches new postings to your profile and prepares applications for you to review. Let's get you set up in a few quick steps.",
     "ai_checking": "Checking AI provider...",
     "ai_configured": "AI provider configured",
     "ai_not_configured": "No AI provider — configure in Settings after setup",
-    "skip_to_login": "Skip to Platform Login",
     "get_started": "Get Started",
-    "experience_title": "Experience Folder",
-    "experience_subtitle": "AutoApply reads your professional experiences from text files. Place your work history, projects, certifications, and skills into separate files in the experiences folder. The AI uses these to craft perfectly tailored resumes.",
-    "open_folder": "Open Folder",
-    "files_detected": "Files detected:",
-    "refresh": "Refresh",
     "profile_title": "Your Profile",
     "profile_subtitle": "Basic information used across your applications.",
     "preferences_title": "Job Preferences",
     "preferences_subtitle": "Tell us what you're looking for.",
     "resume_title": "Fallback Resume",
-    "resume_subtitle": "Upload a fallback resume for platforms that require a file. If an AI provider is configured, AutoApply generates tailored resumes automatically — this is only used as a backup.",
-    "login_title": "Platform Login",
-    "login_subtitle": "Log in to each platform to enable automated applications. This opens a real browser — log in normally, then close it.",
+    "resume_subtitle": "Upload the resume to attach to your applications. You can also add it later.",
     "summary_title": "Summary",
     "back": "Back",
     "next": "Next",
@@ -60,18 +52,11 @@
     "app_answers_hint": "Pre-fill answers for common screening questions on Workday, Ashby, and other portals.",
     "upload_cta": "Click to upload or drag & drop",
     "upload_hint": "PDF or DOCX, max 5MB",
-    "open_linkedin_login": "Open LinkedIn Login",
-    "open_indeed_login": "Open Indeed Login",
-    "job_titles_hint": "Add each title you'd like to search for. The bot searches all of them.",
-    "locations_hint": "Add cities or \"Remote\". The bot searches all locations.",
     "keywords_include_hint": "Jobs must mention these keywords to pass the filter.",
     "keywords_exclude_hint": "Jobs with these keywords are automatically skipped.",
-    "open_folder_alert": "Open this path in your file explorer:\n\n~/.autoapply/profile/experiences/",
-    "close_browser": "Close Browser",
     "skip": "Skip",
     "experience_level": "Experience Level",
-    "resume_upload_aria": "Upload resume file. Click or drag and drop. PDF or DOCX, max 5MB",
-    "platform_login_subtitle": "AutoApply opens a browser window where you can log into your accounts. Your sessions are saved so you only need to do this once."
+    "resume_upload_aria": "Upload resume file. Click or drag and drop. PDF or DOCX, max 5MB"
   },
 
   "form": {
@@ -121,10 +106,10 @@
     "experience_level": "Experience Level",
     "yes": "Yes",
     "no": "No",
-    "hint_titles": "Add each title you'd like to search for. The bot searches all of them.",
-    "hint_locations": "Add cities or \"Remote\". The bot searches all locations.",
-    "hint_include": "Jobs must mention these keywords to pass the filter.",
-    "hint_exclude": "Jobs with these keywords are automatically skipped.",
+    "hint_titles": "Add each job title you want. Postings are matched against all of them.",
+    "hint_locations": "Add cities or \"Remote\". Postings are matched against all locations.",
+    "hint_include": "Postings that mention these keywords score higher. Not counted when a posting has no description, as on Workday.",
+    "hint_exclude": "Postings with any of these keywords in the title or description are never matched.",
     "filename": "Filename",
     "content": "Content"
   },
@@ -164,9 +149,6 @@
   },
 
   "button": {
-    "start": "Start",
-    "pause": "Pause",
-    "stop": "Stop",
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
@@ -177,35 +159,24 @@
     "new_file": "+ New File",
     "save_settings": "Save Settings",
     "validate": "Validate",
-    "approve": "Approve",
-    "skip": "Skip",
-    "manual_apply": "Apply Manually",
     "save_notes": "Save Notes",
     "view": "View",
     "download": "Download",
-    "clear_feed": "Clear",
-    "close_browser": "Close Browser",
     "add_tag": "Add",
-    "approve_and_apply": "Approve & Apply",
     "upload": "Upload"
   },
 
-  "bot": {
-    "running": "Running",
-    "paused": "Paused",
-    "stopped": "Stopped",
-    "uptime_default": "--:--"
-  },
-
   "ai": {
+    "warning_dashboard": "No AI provider configured. To generate tailored resumes, add an API key in",
     "connected": "AI Connected",
     "not_configured": "AI (not configured)",
     "warning_title": "No AI Provider Configured",
-    "warning_body": "The bot will use basic templates instead of AI-generated resumes. Configure in",
     "warning_link": "Settings → AI Provider"
   },
 
   "applications": {
+    "download_resume_for": "Download resume for {title}",
+    "at": "at",
     "no_results": "No applications found.",
     "load_error": "Could not load applications.",
     "loading": "Loading...",
@@ -259,6 +230,8 @@
   },
 
   "settings": {
+    "remove_default_resume": "Remove default resume",
+    "no_default_resume": "None",
     "select_provider": "Select a provider first",
     "enter_api_key": "Enter an API key",
     "validating": "Validating...",
@@ -283,48 +256,23 @@
     "section_job_preferences": "Job Preferences",
     "section_app_answers": "Application Answers",
     "app_answers_hint": "Pre-fill answers for common application questions. Used by Workday, Ashby, and other ATS portals.",
-    "section_platform_login": "Platform Login",
-    "platform_login_hint": "Open a browser to log into your job platforms. Sessions are saved across restarts.",
-    "open_linkedin_login": "Open LinkedIn Login",
-    "open_indeed_login": "Open Indeed Login",
-    "section_automation": "Automation Options",
-    "automation_description": "Control how the bot generates documents for each application.",
-    "adaptive_resume": "Adaptive Resume",
-    "adaptive_resume_hint": "Tailor resume to each job using Knowledge Base entries. When off, uses your default resume.",
-    "cover_letter": "Cover Letter",
-    "cover_letter_hint": "Generate a tailored cover letter for each application. When off, no cover letter is attached.",
     "default_resume": "Default Resume:",
-    "section_schedule": "Schedule",
-    "schedule_hint": "Auto-start and stop the bot on a time schedule. The bot only runs during the configured window.",
-    "schedule_active": "Active",
     "provider_anthropic": "Anthropic (Claude)",
     "provider_openai": "OpenAI (GPT)",
     "provider_google": "Google (Gemini)",
     "provider_deepseek": "DeepSeek",
     "section_eeo": "EEO / Voluntary Disclosures (optional)",
     "ai_description": "Configure an LLM API to generate tailored resumes and cover letters. Your API key is stored locally and never shared.",
-    "login_description": "Open a browser to log into your job platforms. Your login session is saved so the bot can apply on your behalf.",
-    "schedule_description": "Auto-start and stop the bot on a time schedule. When enabled, the bot runs only during the configured days and time window.",
-    "answers_description": "Pre-fill answers for common application questions (Workday, Ashby, etc.). These are used automatically when the bot encounters matching questions."
-  },
-
-  "login": {
-    "open_error": "Failed to open browser",
-    "connection_error": "Could not connect to server.",
-    "connected": "Connected",
-    "not_connected": "Not connected"
-  },
-
-  "review": {
-    "unknown": "Unknown",
-    "at": "at",
-    "match_score_label": "Match score:",
-    "cover_letter_heading": "Cover Letter",
-    "edit_and_apply": "Edit & Apply"
+    "answers_description": "Pre-fill answers for common application questions (Workday, Ashby, etc.). They are used when an application asks a matching question.",
+    "company_blacklist": "Companies to Skip",
+    "hint_company_blacklist": "Postings from companies with these names are never matched. Press Enter to add a name.",
+    "min_score": "Minimum Match Score",
+    "hint_min_score": "From 0 to 100. Only postings that score at least this are listed and queued.",
+    "polls_per_day": "Checks per Day",
+    "hint_polls_per_day": "How often each watched company is checked for postings, from 1 to 24."
   },
 
   "feed": {
-    "empty": "No activity yet. Start the bot to begin.",
     "live_disconnected": "Live updates disconnected. Refreshing every few seconds."
   },
 
@@ -372,7 +320,7 @@
     "response_median": "Median",
     "response_average": "Average",
     "response_days": "{days} days",
-    "empty_state": "No application data yet. Start the bot to begin tracking analytics.",
+    "empty_state": "No application data yet. Analytics appear once you have applications.",
     "error_loading": "Could not load analytics data."
   },
 
@@ -383,23 +331,9 @@
     "offer": "Offer",
     "withdrawn": "Withdrawn",
     "error": "Error",
-    "manual_required": "Manual Required"
-  },
-
-  "schedule": {
-    "enabled": "Enabled",
-    "days_of_week": "Days of Week",
-    "start_time": "Start Time",
-    "end_time": "End Time",
-    "mon": "Mon",
-    "tue": "Tue",
-    "wed": "Wed",
-    "thu": "Thu",
-    "fri": "Fri",
-    "sat": "Sat",
-    "sun": "Sun",
-    "enable_schedule": "Enable Schedule",
-    "active": "Active"
+    "manual_required": "Manual Required",
+    "failed": "Failed",
+    "unknown": "Unknown"
   },
 
   "experience_levels": {
@@ -433,18 +367,10 @@
     "invalid_status": "Invalid status. Must be one of: {valid_statuses}",
     "resume_not_found": "Resume not found",
     "description_not_found": "Job description not found",
-    "bot_already_running": "Bot is already running",
     "platform_retired": "{platforms}: this job source has been retired and cannot be enabled.",
-    "no_job_sources": "No job sources are enabled, so there is nothing to run. LinkedIn and Indeed have been retired.",
-    "config_not_found": "Configuration not found. Complete setup first.",
-    "no_review_pending": "No application awaiting review",
-    "cover_letter_required": "cover_letter is required",
-    "invalid_days": "Invalid days: {days}",
-    "invalid_time_format": "Invalid {field} format. Use HH:MM (24-hour)",
     "url_required": "url is required",
     "invalid_url": "Invalid URL",
-    "unsupported_login_url": "Only LinkedIn and Indeed URLs are supported",
-    "chrome_not_found": "Google Chrome not found. Please install Chrome.",
+    "chrome_not_found": "No browser found. Install Google Chrome, or run: playwright install chromium",
     "chrome_failed": "Failed to open Chrome: {error}",
     "provider_key_required": "provider and api_key are required",
     "unsupported_provider": "Unsupported provider: {provider}",
@@ -458,22 +384,9 @@
     "template_not_found": "Template not found",
     "pdflatex_not_found": "pdflatex not found — LaTeX compilation unavailable",
     "compilation_failed": "LaTeX compilation failed",
-    "invalid_request": "Invalid request"
-  },
-
-  "dashboard": {
-    "stat_found": "Found",
-    "stat_applied": "Applied",
-    "stat_errors": "Errors",
-    "stat_uptime": "Uptime",
-    "mode_label": "Mode:",
-    "mode_full_auto": "Full Auto",
-    "mode_review": "Review",
-    "mode_watch": "Watch",
-    "activity_feed": "Activity Feed",
-    "ai_warning": "No AI provider configured — using fallback templates. Add an API key in",
-    "ai_warning_link": "Settings → AI Provider",
-    "ai_warning_suffix": "for tailored resumes and cover letters."
+    "invalid_request": "Invalid request",
+    "min_score_range": "The minimum match score must be a whole number from 0 to 100.",
+    "polls_range": "Checks per day must be a whole number from 1 to 24."
   },
 
   "eeo": {
@@ -515,6 +428,7 @@
   },
 
   "resumes": {
+    "pdf_preview_title": "Resume PDF preview",
     "title": "Resume Library",
     "search_placeholder": "Search by company or job title...",
     "empty": "No resume versions yet. Resumes are generated automatically when you apply to jobs.",
@@ -677,21 +591,5 @@
     "categories_missing": "Sections Missing",
     "no_gaps": "No gaps found — excellent match!",
     "analyzing": "Analyzing ATS compatibility..."
-  },
-  "portal_auth": {
-    "invalid_decision": "Decision must be 'done' or 'skip'.",
-    "not_awaiting_login": "Bot is not currently waiting for a login.",
-    "decision_set": "Login decision received.",
-    "sign_in_needed": "Sign-in needed at {domain}."
-  },
-  "login_gate": {
-    "title": "Sign-in needed",
-    "description": "This portal needs you to sign in. Sign in yourself in the bot's browser window, then click \"I've Logged In\" to continue.",
-    "domain_label": "Portal:",
-    "type_label": "Type:",
-    "open_portal": "Open portal",
-    "done_button": "I've Logged In",
-    "skip_button": "Skip This Job",
-    "unknown": "Unknown portal"
   }
 }

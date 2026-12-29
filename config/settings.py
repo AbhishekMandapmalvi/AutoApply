@@ -9,8 +9,10 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 _logger = logging.getLogger(__name__)
 
@@ -108,13 +110,6 @@ class SearchCriteria(BaseModel):
     experience_levels: list[str] = ["mid", "senior"]
 
 
-class ScheduleConfig(BaseModel):
-    enabled: bool = False
-    days_of_week: list[str] = ["mon", "tue", "wed", "thu", "fri"]
-    start_time: str = "09:00"  # HH:MM in 24-hour local time
-    end_time: str = "17:00"    # HH:MM in 24-hour local time
-
-
 class LLMConfig(BaseModel):
     provider: str = ""  # "anthropic" | "openai" | "google" | "deepseek"
     api_key: str = ""
@@ -164,16 +159,21 @@ def _drop_retired_platforms(data: dict) -> None:
 
 
 class BotConfig(BaseModel):
+    """Settings under ``bot``. Keys saved by older versions are ignored."""
     enabled_platforms: list[str] = []
     min_match_score: int = 75
-    max_applications_per_day: int = 50
-    delay_between_applications_seconds: int = 45
-    search_interval_seconds: int = 1800
-    apply_mode: str = "full_auto"  # "full_auto" | "review" | "watch"
-    watch_mode: bool = False  # Deprecated: use apply_mode instead
-    cover_letter_enabled: bool = True
-    cover_letter_template: str = ""
-    schedule: ScheduleConfig = ScheduleConfig()
+
+
+class MonitorConfig(BaseModel):
+    """How often watched companies are checked (TASK-032)."""
+    polls_per_day: int = Field(default=4, ge=1, le=24)
+    jitter_minutes: int = Field(default=15, ge=0, le=60)
+
+
+# How the owner applies on a platform (#203). Platforms not listed here or in the
+# saved config use the owner's own browser.
+ApplyMethod = Literal["own_browser", "app_browser"]
+_DEFAULT_APPLY_METHODS: dict[str, ApplyMethod] = {"greenhouse": "app_browser"}
 
 
 class AppConfig(BaseModel):
@@ -183,8 +183,36 @@ class AppConfig(BaseModel):
     llm: LLMConfig = LLMConfig()
     resume_reuse: ResumeReuseConfig = ResumeReuseConfig()
     latex: LatexConfig = LatexConfig()
+    monitor: MonitorConfig = MonitorConfig()
     company_blacklist: list[str] = []
+    apply_methods: dict[str, ApplyMethod] = {}       # platform -> the owner's choice
+    app_browser_explained: list[str] = []            # platforms whose risk was shown
     version: str = "2.0"
+
+
+def apply_method(config: AppConfig | None, platform: str) -> ApplyMethod:
+    chosen = config.apply_methods.get(platform) if config else None
+    return chosen or _DEFAULT_APPLY_METHODS.get(platform, "own_browser")
+
+
+# Some employers redirect the hosted board to their own site, where the form
+# cannot be filled (frames from /embed/ are disallowed by Greenhouse's rules).
+_GREENHOUSE_HOSTS = frozenset({
+    "job-boards.greenhouse.io", "boards.greenhouse.io",
+    "job-boards.eu.greenhouse.io", "boards.eu.greenhouse.io",
+})
+
+
+def app_can_fill(platform: str, apply_url: str) -> bool:
+    """False: this posting is applied to in the owner's browser whatever the setting."""
+    if platform != "greenhouse":
+        return True
+    try:
+        host = urlsplit(apply_url).hostname
+    except ValueError:
+        _logger.info("A posting address could not be parsed")
+        return False
+    return host in _GREENHOUSE_HOSTS
 
 
 def get_data_dir() -> Path:
