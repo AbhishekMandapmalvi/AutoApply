@@ -63,6 +63,14 @@ def _make_config(enabled_platforms=None, apply_mode="full_auto", max_per_day=50,
     return cfg
 
 
+def _open_page():
+    """A page with no login wall."""
+    page = MagicMock()
+    page.url = "https://example.com/apply"
+    page.query_selector.return_value = None
+    return page
+
+
 # ===================================================================
 # run_bot — browser crash
 # ===================================================================
@@ -128,7 +136,7 @@ class TestRunBotMultipleJobs:
         scored2 = _make_scored(raw=raw2, pass_filter=True)
 
         mock_score.side_effect = [scored1, scored2]
-        mock_gen.return_value = ("/r.pdf", "/cl.txt", "cover")
+        mock_gen.return_value = ("/r.pdf", "/cl.txt", "cover", None)
         mock_apply.return_value = ApplyResult(success=True)
 
         state = BotState()
@@ -172,7 +180,7 @@ class TestRunBotMultipleJobs:
         scored_pass = _make_scored(raw=raw2, pass_filter=True)
 
         mock_score.side_effect = [scored_fail, scored_pass]
-        mock_gen.return_value = ("/r.pdf", "/cl.txt", "cover")
+        mock_gen.return_value = ("/r.pdf", "/cl.txt", "cover", None)
         mock_apply.return_value = ApplyResult(success=True)
 
         state = BotState()
@@ -224,11 +232,16 @@ class TestRunBotReviewStop:
         raw = FakeRawJob()
         scored = _make_scored(raw=raw, pass_filter=True)
         mock_score.return_value = scored
-        mock_gen.return_value = ("/r.pdf", "/cl.txt", "cover")
-        mock_review.return_value = ("stop", None)
-
+        mock_gen.return_value = ("/r.pdf", "/cl.txt", "cover", None)
         state = BotState()
         state.start()
+
+        # "stop" is only ever returned once the bot state has been stopped
+        def _stop_during_review(_state, **_kwargs):
+            _state.stop()
+            return "stop", None
+
+        mock_review.side_effect = _stop_during_review
 
         mock_searcher_cls = MagicMock()
         mock_searcher_instance = MagicMock()
@@ -264,7 +277,7 @@ class TestRunBotReviewStop:
         raw = FakeRawJob()
         scored = _make_scored(raw=raw, pass_filter=True)
         mock_score.return_value = scored
-        mock_gen.return_value = ("/r.pdf", "/cl.txt", "cover")
+        mock_gen.return_value = ("/r.pdf", "/cl.txt", "cover", None)
         mock_review.return_value = ("approve", None)
         mock_apply.return_value = ApplyResult(success=True)
 
@@ -402,7 +415,7 @@ class TestGenerateDocsBranches:
         config = _make_config()
         config.profile.fallback_resume_path = str(tmp_path / "nonexistent.pdf")
 
-        r, c, text = _generate_docs(scored, config, tmp_path)
+        r, c, text, _meta = _generate_docs(scored, config, tmp_path)
         assert r is None  # fallback file doesn't exist
         assert c is None
 
@@ -415,7 +428,7 @@ class TestGenerateDocsBranches:
         config = _make_config()
         config.bot.cover_letter_template = ""
 
-        r, c, text = _generate_docs(scored, config, tmp_path)
+        r, c, text, _meta = _generate_docs(scored, config, tmp_path)
         assert text == ""
 
 
@@ -488,7 +501,7 @@ class TestApplyToJobRouting:
         mock_applier_cls.return_value = mock_instance
 
         with patch("bot.bot.APPLIERS", {"greenhouse": mock_applier_cls}):
-            result = _apply_to_job(scored, "/r.pdf", "cover", _make_config(), MagicMock())
+            result = _apply_to_job(scored, "/r.pdf", "cover", _make_config(), _open_page())
 
         assert result.success is True
         mock_applier_cls.assert_called_once()
@@ -508,6 +521,6 @@ class TestApplyToJobRouting:
         mock_applier_cls.return_value = mock_instance
 
         with patch("bot.bot.APPLIERS", {"linkedin": mock_applier_cls}):
-            result = _apply_to_job(scored, "/r.pdf", "cover", _make_config(), MagicMock())
+            result = _apply_to_job(scored, "/r.pdf", "cover", _make_config(), _open_page())
 
         assert result.success is True

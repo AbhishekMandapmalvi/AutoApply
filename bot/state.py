@@ -24,6 +24,7 @@ class BotState:
         self._review_decision: str | None = None  # "approve" | "skip" | "edit"
         self._review_edits: str | None = None  # edited cover letter text
         self._awaiting_review: bool = False
+        self._review_context: dict | None = None  # what the review card shows
 
         # Login gate — bot blocks here until user logs in manually (FR-089)
         self._login_event = threading.Event()
@@ -91,6 +92,11 @@ class BotState:
             self._status = "stopped"
             self._stop_flag = True
             self._start_time = None
+            # No prompt is pending once stopped
+            self._awaiting_review = False
+            self._review_context = None
+            self._awaiting_login = False
+            self._login_context = None
             # Unblock gates so bot thread can exit
             self._review_event.set()
             self._login_event.set()
@@ -117,9 +123,16 @@ class BotState:
             self._applied_today = 0
             self._errors_today = 0
 
-    def begin_review(self) -> None:
-        """Signal that the bot is waiting for a user review decision."""
+    def begin_review(self, context: dict | None = None) -> None:
+        """Signal that the bot is waiting for a user review decision.
+
+        Args:
+            context: Data the review card shows, served by the status endpoint.
+        """
         with self._lock:
+            if self._stop_flag:
+                return  # stop() already released the gate; do not re-arm it
+            self._review_context = context
             self._review_event.clear()
             self._review_decision = None
             self._review_edits = None
@@ -136,6 +149,7 @@ class BotState:
             self._review_decision = decision
             self._review_edits = edits
             self._awaiting_review = False
+            self._review_context = None
             self._review_event.set()
 
     def wait_for_review(self) -> tuple[str, str | None]:
@@ -159,6 +173,8 @@ class BotState:
     def begin_login_gate(self, domain: str, portal_type: str, url: str) -> None:
         """Signal that the bot is waiting for the user to log in manually."""
         with self._lock:
+            if self._stop_flag:
+                return
             self._login_event.clear()
             self._login_decision = None
             self._awaiting_login = True
@@ -206,6 +222,7 @@ class BotState:
                 "start_time": self._start_time.isoformat() if self._start_time else None,
                 "uptime_seconds": uptime_seconds,
                 "awaiting_review": self._awaiting_review,
+                "review_context": self._review_context,
                 "awaiting_login": self._awaiting_login,
                 "login_context": self._login_context,
             }

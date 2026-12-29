@@ -332,14 +332,19 @@ class TestLifecycleRoutes:
         # but that's fine — we're testing the route handler runs)
         assert resp.status_code in (200, 500)
 
+    @patch("app.graceful_shutdown")
     @patch("routes.lifecycle.os.kill")
-    def test_shutdown_forbidden_remote(self, mock_kill):
+    def test_shutdown_forbidden_remote(self, mock_kill, mock_shutdown, captured_threads):
         # Can't easily test remote IP with test client (always 127.0.0.1)
         # But we can test the success path
         resp = self.client.post("/api/shutdown")
         assert resp.status_code == 200
         data = resp.get_json()
         assert data["status"] == "shutting_down"
+
+        captured_threads[0].target()
+        mock_shutdown.assert_called_once()
+        mock_kill.assert_called_once()
 
 
 # ===================================================================

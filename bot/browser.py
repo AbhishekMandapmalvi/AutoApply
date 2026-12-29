@@ -84,7 +84,6 @@ class BrowserManager:
                 headless=self.headless,
                 viewport={"width": 1280, "height": 800},
                 args=[
-                    "--disable-blink-features=AutomationControlled",
                     "--disable-dev-shm-usage",
                     "--no-first-run",
                     "--no-default-browser-check",
@@ -94,7 +93,6 @@ class BrowserManager:
                     "--disable-sync",
                     "--disable-translate",
                 ],
-                ignore_default_args=["--enable-automation"],
             )
             if chrome_path:
                 launch_kwargs["executable_path"] = chrome_path

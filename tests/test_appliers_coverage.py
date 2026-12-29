@@ -104,7 +104,7 @@ class TestLinkedInUploadResumeException:
         # No exception raised
 
     @patch("bot.apply.base.time.sleep")
-    def test_fill_phone_skips_prefilled(self, _sleep):
+    def test_fill_phone_overwrites_prefilled(self, _sleep):
         page = _make_page()
         phone_input = MagicMock()
         phone_input.input_value.return_value = "+1-555-9999"
@@ -117,7 +117,7 @@ class TestLinkedInUploadResumeException:
         page.query_selector.side_effect = qs
         applier = LinkedInApplier(page)
         applier._fill_form_fields(_make_profile())
-        phone_input.type.assert_not_called()
+        phone_input.fill.assert_called_once_with(_make_profile().phone_full)
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_cover_letter_skips_prefilled(self, _sleep):
@@ -314,7 +314,7 @@ class TestLinkedInUploadResumeException:
         page.query_selector.side_effect = qs
         applier = LinkedInApplier(page)
         applier._fill_form_fields(_make_profile(phone_full="+1-555-0100"))
-        assert phone_input.type.call_count == len("+1-555-0100")
+        phone_input.fill.assert_called_once_with("+1-555-0100")
 
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume_success(self, _sleep):
@@ -496,7 +496,7 @@ class TestIndeedRanOutOfSteps:
         applier._safe_upload(Path("/tmp/resume.pdf"), "input[type='file']")
 
     @patch("bot.apply.base.time.sleep")
-    def test_fill_form_skips_prefilled(self, _sleep):
+    def test_fill_form_overwrites_prefilled(self, _sleep):
         page = _make_page()
         name_input = MagicMock()
         name_input.input_value.return_value = "Prefilled Name"
@@ -504,7 +504,7 @@ class TestIndeedRanOutOfSteps:
         page.query_selector.return_value = name_input
         applier = IndeedApplier(page)
         applier._fill_form_fields(_make_profile())
-        name_input.type.assert_not_called()
+        name_input.fill.assert_any_call(_make_profile().full_name)
 
     @patch("bot.apply.base.time.sleep")
     def test_redirect_before_apply_button(self, _sleep):
@@ -679,7 +679,7 @@ class TestIndeedRanOutOfSteps:
         page.query_selector.side_effect = qs
         applier = IndeedApplier(page)
         applier._fill_form_fields(_make_profile(full_name="Jane Doe"))
-        assert name_input.type.call_count == len("Jane Doe")
+        name_input.fill.assert_called_once_with("Jane Doe")
 
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume_success(self, _sleep):
@@ -778,7 +778,7 @@ class TestGreenhouseFormFieldsBranches:
         applier = GreenhouseApplier(page)
         profile = _make_profile(linkedin_url="https://linkedin.com/in/alice")
         applier._fill_form_fields(profile)
-        assert li_input.type.call_count == len("https://linkedin.com/in/alice")
+        li_input.fill.assert_called_once_with("https://linkedin.com/in/alice")
 
     @patch("bot.apply.base.time.sleep")
     def test_skips_linkedin_when_no_url(self, _sleep):
@@ -880,7 +880,7 @@ class TestLeverFormFieldsBranches:
         applier = LeverApplier(page)
         profile = _make_profile(linkedin_url="https://linkedin.com/in/alice")
         applier._fill_form_fields(profile)
-        assert li_input.type.call_count == len("https://linkedin.com/in/alice")
+        li_input.fill.assert_called_once_with("https://linkedin.com/in/alice")
 
     @patch("bot.apply.base.time.sleep")
     def test_fills_portfolio_url(self, _sleep):
@@ -897,7 +897,7 @@ class TestLeverFormFieldsBranches:
         applier = LeverApplier(page)
         profile = _make_profile(portfolio_url="https://janedoe.dev")
         applier._fill_form_fields(profile)
-        assert web_input.type.call_count == len("https://janedoe.dev")
+        web_input.fill.assert_called_once_with("https://janedoe.dev")
 
     @patch("bot.apply.base.time.sleep")
     def test_skips_empty_linkedin(self, _sleep):
@@ -1097,39 +1097,6 @@ class TestWorkdayClickApplyFallback:
         apply_el.click.assert_called_once()
 
 
-class TestWorkdayAuthPassword:
-    """FR-070: Auth page with password filling."""
-
-    @patch("bot.apply.base.time.sleep")
-    def test_fill_password_from_screening_answers(self, _sleep):
-        page = _make_page()
-        email_input = MagicMock()
-        email_input.input_value.return_value = ""
-        pw_input = MagicMock()
-        signin_btn = MagicMock()
-        signin_btn.is_visible.return_value = True
-
-        def qs(selector):
-            if "createAccountLink" in selector:
-                return MagicMock()
-            if 'data-automation-id="email"' in selector:
-                return email_input
-            if 'data-automation-id="password"' in selector or "password" in selector:
-                return pw_input
-            if "signInSubmitButton" in selector or "createAccountSubmitButton" in selector:
-                return signin_btn
-            return None
-
-        page.query_selector.side_effect = qs
-        profile = _make_profile(
-            email="test@corp.com",
-            screening_answers={"workday_password": "Secret123!"},
-        )
-        applier = WorkdayApplier(page)
-        applier._handle_auth_page(profile)
-        assert pw_input.type.call_count == len("Secret123!")
-
-
 class TestWorkdayFillMyInformationDropdowns:
     """FR-070: Country and state dropdown calls."""
 
@@ -1242,7 +1209,7 @@ class TestAshbyFormFieldsBranches:
         applier = AshbyApplier(page)
         profile = _make_profile(portfolio_url="https://janedoe.dev")
         applier._fill_form_fields(profile)
-        assert web_input.type.call_count == len("https://janedoe.dev")
+        web_input.fill.assert_called_once_with("https://janedoe.dev")
 
     @patch("bot.apply.base.time.sleep")
     def test_fills_location(self, _sleep):
@@ -1260,7 +1227,7 @@ class TestAshbyFormFieldsBranches:
         applier = AshbyApplier(page)
         profile = _make_profile(location="San Francisco, CA")
         applier._fill_form_fields(profile)
-        assert loc_input.type.call_count == len("San Francisco, CA")
+        loc_input.fill.assert_called_once_with("San Francisco, CA")
 
     @patch("bot.apply.base.time.sleep")
     def test_skips_empty_portfolio(self, _sleep):
@@ -1284,7 +1251,7 @@ class TestAshbyFormFieldsBranches:
         applier = AshbyApplier(page)
         profile = _make_profile()
         applier._fill_form_fields(profile)
-        loc_input.type.assert_not_called()
+        loc_input.fill.assert_not_called()
 
 
 class TestAshbyCustomQuestionsBranches:
@@ -1335,7 +1302,7 @@ class TestAshbyCustomQuestionsBranches:
         profile = _make_profile(screening_answers={"years of experience": "5"})
         applier = AshbyApplier(page)
         applier._answer_custom_questions(profile)
-        inp.type.assert_not_called()
+        inp.fill.assert_not_called()
 
     @patch("bot.apply.base.time.sleep")
     def test_input_already_filled(self, _sleep):
@@ -1358,7 +1325,7 @@ class TestAshbyCustomQuestionsBranches:
         profile = _make_profile(screening_answers={"years of experience": "5"})
         applier = AshbyApplier(page)
         applier._answer_custom_questions(profile)
-        inp.type.assert_not_called()
+        inp.fill.assert_not_called()
 
 
 class TestAshbyCoverLetterBranches:

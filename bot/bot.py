@@ -1,7 +1,7 @@
 """Main bot loop — search, filter, generate documents, apply, repeat.
 
 Implements: FR-042 (bot main loop), FR-050 (search-filter-generate-apply pipeline),
-            FR-086–FR-089 (portal auth integration).
+            FR-087, FR-089 (sign-in detection and handoff).
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from bot.browser import BrowserManager
 from bot.search.indeed import IndeedSearcher
 from bot.search.linkedin import LinkedInSearcher
 from core.filter import ScoredJob, detect_ats, score_job
+from core.i18n import t
 
 if TYPE_CHECKING:
     from bot.state import BotState
@@ -71,21 +72,25 @@ def run_bot(
     def emit(event_type: str, **kwargs):
         """Emit a feed event via SocketIO and save to DB."""
         data = {"type": event_type, **kwargs}
-        if emit_func:
-            try:
-                emit_func("feed_event", data)
-            except Exception as e:
-                logger.debug("Failed to emit feed event via SocketIO: %s", e)
+        # Save first so the socket payload carries the row id: the dashboard
+        # uses it to drop items it also received by polling /api/feed.
         try:
-            db.save_feed_event(
+            event_id = db.save_feed_event(
                 event_type=event_type,
                 job_title=kwargs.get("job_title"),
                 company=kwargs.get("company"),
                 platform=kwargs.get("platform"),
                 message=kwargs.get("message"),
             )
+            if isinstance(event_id, int):
+                data["id"] = event_id
         except Exception as e:
             logger.warning("Failed to save feed event to DB: %s", e)
+        if emit_func:
+            try:
+                emit_func("feed_event", data)
+            except Exception as e:
+                logger.debug("Failed to emit feed event via SocketIO: %s", e)
 
     try:
         browser = BrowserManager(config)
@@ -166,18 +171,24 @@ def run_bot(
 
                         # Review gate — pause for user approval in review/watch modes
                         if config.bot.apply_mode in ("review", "watch"):
+                            review = {
+                                "job_title": raw_job.title,
+                                "company": raw_job.company,
+                                "platform": raw_job.platform,
+                                "match_score": scored.score,
+                                "cover_letter": cover_letter_text,
+                                "apply_url": raw_job.apply_url,
+                            }
+                            # Arm the gate before emitting, so the status that
+                            # follows the event already reports it as pending.
+                            state.begin_review(review)
                             emit(
                                 "REVIEW",
-                                job_title=raw_job.title,
-                                company=raw_job.company,
-                                platform=raw_job.platform,
-                                match_score=scored.score,
-                                cover_letter=cover_letter_text,
-                                apply_url=raw_job.apply_url,
+                                **review,
                                 message=f"Review: {raw_job.title} at {raw_job.company} (score {scored.score})",
                             )
 
-                            decision, edited_cl = _wait_for_review(state)
+                            decision, edited_cl = _wait_for_review(state, begun=True)
                             if decision == "stop":
                                 break
                             if decision == "skip":
@@ -224,13 +235,15 @@ def run_bot(
 
                         result = _apply_to_job(
                             scored, resume_path, cover_letter_text, config, page,
-                            db=db,
                         )
 
                         # Login gate — pause for user to log in (FR-089)
                         if result.login_required:
                             domain = result.login_domain or "unknown"
                             portal_type = result.login_portal_type or "generic"
+                            state.begin_login_gate(
+                                domain, portal_type, raw_job.apply_url,
+                            )
                             emit(
                                 "LOGIN_REQUIRED",
                                 job_title=raw_job.title,
@@ -238,12 +251,10 @@ def run_bot(
                                 platform=raw_job.platform,
                                 domain=domain,
                                 portal_type=portal_type,
-                                message=f"Login required at {domain} — please log in manually",
+                                apply_url=raw_job.apply_url,
+                                message=t("portal_auth.sign_in_needed", domain=domain),
                             )
 
-                            state.begin_login_gate(
-                                domain, portal_type, raw_job.apply_url,
-                            )
                             login_decision = state.wait_for_login()
 
                             if login_decision == "stop":
@@ -268,7 +279,6 @@ def run_bot(
                             # User logged in — retry the application
                             result = _apply_to_job(
                                 scored, resume_path, cover_letter_text, config, page,
-                                db=db,
                             )
 
                         # Save to DB
@@ -352,14 +362,16 @@ def _interruptible_sleep(state: "BotState", seconds: int) -> None:
         time.sleep(1)
 
 
-def _wait_for_review(state: "BotState") -> tuple[str, str | None]:
+def _wait_for_review(state: "BotState", begun: bool = False) -> tuple[str, str | None]:
     """Block the bot thread until the user makes a review decision.
 
     Returns:
         (decision, edited_cover_letter) where decision is
         "approve", "skip", "edit", or "stop".
     """
-    state.begin_review()
+    # Arming again would discard a decision made since the gate was armed
+    if not begun:
+        state.begin_review()
     return state.wait_for_review()
 
 
@@ -509,12 +521,11 @@ def _ingest_llm_output(resume_path, config, db) -> None:
         logger.debug("LLM resume ingestion skipped: %s", e)
 
 
-def _apply_to_job(scored, resume_path, cover_letter_text, config, page, db=None):
+def _apply_to_job(scored, resume_path, cover_letter_text, config, page):
     """Apply to a job using the appropriate platform applier.
 
-    Integrates portal auth: detects login walls after navigation,
-    attempts auto-login with stored credentials, and signals login_required
-    when manual intervention is needed (FR-086–FR-089).
+    A login wall is never filled in: the result says sign-in is needed and
+    the user signs in themselves (FR-087, FR-089).
     """
     from core.portal_auth import PortalAuthManager
 
@@ -537,38 +548,18 @@ def _apply_to_job(scored, resume_path, cover_letter_text, config, page, db=None)
     except Exception as e:
         logger.warning("Navigation failed for %s: %s", scored.raw.apply_url, e)
 
-    # Login detection + auto-login (FR-087, FR-088)
-    if db and PortalAuthManager.detect_login_wall(page):
+    # Login detection (FR-087)
+    if PortalAuthManager.detect_login_wall(page):
         domain = PortalAuthManager.extract_domain(scored.raw.apply_url)
-        portal_type = PortalAuthManager.detect_portal_type(scored.raw.apply_url)
-        auth_mgr = PortalAuthManager(db)
-
-        logger.info("Login wall detected at %s (domain: %s)", scored.raw.apply_url, domain)
-
-        # Try auto-login with stored credentials
-        if auth_mgr.get_credential(domain):
-            if auth_mgr.try_auto_login(page, domain, portal_type):
-                logger.info("Auto-login succeeded for %s", domain)
-            else:
-                # Auto-login failed — signal browser handoff (FR-089)
-                logger.warning("Auto-login failed for %s, requesting manual login", domain)
-                return ApplyResult(
-                    success=False,
-                    login_required=True,
-                    login_domain=domain,
-                    login_portal_type=portal_type,
-                    error_message=f"Auto-login failed at {domain}",
-                )
-        else:
-            # No stored credentials — signal browser handoff (FR-089)
-            logger.info("No credentials for %s, requesting manual login", domain)
-            return ApplyResult(
-                success=False,
-                login_required=True,
-                login_domain=domain,
-                login_portal_type=portal_type,
-                error_message=f"Login required at {domain} (first visit)",
-            )
+        logger.info("Sign-in needed at %s", domain)
+        return ApplyResult(
+            success=False,
+            manual_required=True,
+            login_required=True,
+            login_domain=domain,
+            login_portal_type=PortalAuthManager.detect_portal_type(scored.raw.apply_url),
+            error_message=t("portal_auth.sign_in_needed", domain=domain),
+        )
 
     applier = applier_cls(page)
     return applier.apply(scored, resume_path, cover_letter_text, config.profile)

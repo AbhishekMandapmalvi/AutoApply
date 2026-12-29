@@ -7,6 +7,7 @@ Tests: FR-090 (App Launch), FR-091 (System Tray), FR-092 (Single Instance),
 from __future__ import annotations
 
 import os
+import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -154,10 +155,13 @@ class TestSystemTray:
             img = _get_icon_image()
             assert isinstance(img, Image.Image)
 
-    @patch("shell.tray.pystray", create=True)
-    def test_create_tray_starts_thread(self, mock_pystray):
+    def test_create_tray_starts_thread(self, monkeypatch):
         """create_tray starts the tray in a background thread."""
         import shell.tray
+
+        # Importing the real pystray needs a display
+        mock_pystray = MagicMock()
+        monkeypatch.setitem(sys.modules, "pystray", mock_pystray)
 
         # Reset global state
         shell.tray._tray_instance = None

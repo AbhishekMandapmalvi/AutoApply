@@ -1,6 +1,6 @@
 """Integration tests for portal auth API routes.
 
-Tests: FR-086 (credential vault API), FR-089 (login decision endpoint).
+Tests: FR-089 (login decision endpoint); credential endpoints removed (#122).
 """
 
 from __future__ import annotations
@@ -22,99 +22,16 @@ def client(tmp_path):
             yield c
 
 
-class TestPortalCredentialRoutes:
-    def test_list_empty(self, client):
-        resp = client.get(
-            "/api/portal-credentials",
-            headers={"Authorization": "Bearer test"},
-        )
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["credentials"] == []
-
-    def test_store_credential(self, client):
-        resp = client.post(
-            "/api/portal-credentials",
-            json={
-                "domain": "example.com",
-                "username": "user@test.com",
-                "password": "secret",
-                "portal_type": "generic",
-            },
-            headers={"Authorization": "Bearer test"},
-        )
-        assert resp.status_code == 201
-        data = resp.get_json()
-        assert data["id"] > 0
-
-    def test_store_missing_fields(self, client):
-        resp = client.post(
-            "/api/portal-credentials",
-            json={"domain": "example.com"},
-            headers={"Authorization": "Bearer test"},
-        )
-        assert resp.status_code == 400
-
-    def test_list_after_store(self, client):
-        client.post(
-            "/api/portal-credentials",
-            json={
-                "domain": "example.com",
-                "username": "user@test.com",
-                "password": "secret",
-            },
-            headers={"Authorization": "Bearer test"},
-        )
-        resp = client.get(
-            "/api/portal-credentials",
-            headers={"Authorization": "Bearer test"},
-        )
-        data = resp.get_json()
-        assert len(data["credentials"]) == 1
-        assert data["credentials"][0]["domain"] == "example.com"
-
-    def test_delete_credential(self, client):
-        client.post(
-            "/api/portal-credentials",
-            json={
-                "domain": "example.com",
-                "username": "user",
-                "password": "pass",
-            },
-            headers={"Authorization": "Bearer test"},
-        )
-        resp = client.delete(
-            "/api/portal-credentials/example.com",
-            headers={"Authorization": "Bearer test"},
-        )
-        assert resp.status_code == 200
-
-    def test_delete_not_found(self, client):
-        resp = client.delete(
-            "/api/portal-credentials/nonexistent.com",
-            headers={"Authorization": "Bearer test"},
-        )
+class TestCredentialEndpointsRemoved:
+    @pytest.mark.parametrize("method, path", [
+        ("get", "/api/portal-credentials"),
+        ("post", "/api/portal-credentials"),
+        ("delete", "/api/portal-credentials/example.com"),
+        ("post", "/api/portal-auth/extract-domain"),
+    ])
+    def test_gone(self, client, method, path):
+        resp = getattr(client, method)(path, headers={"Authorization": "Bearer test"})
         assert resp.status_code == 404
-
-
-class TestExtractDomainRoute:
-    def test_extract_domain(self, client):
-        resp = client.post(
-            "/api/portal-auth/extract-domain",
-            json={"url": "https://boards.greenhouse.io/stripe/jobs/123"},
-            headers={"Authorization": "Bearer test"},
-        )
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["domain"] == "boards.greenhouse.io/stripe"
-
-    def test_extract_domain_missing_url(self, client):
-        resp = client.post(
-            "/api/portal-auth/extract-domain",
-            json={},
-            headers={"Authorization": "Bearer test"},
-        )
-        assert resp.status_code == 400
 
 
 class TestLoginDecisionRoute:

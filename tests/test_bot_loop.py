@@ -90,6 +90,14 @@ def _make_state(stop_after_first=True):
     return state
 
 
+def _open_page():
+    """A page with no login wall."""
+    page = MagicMock()
+    page.url = "https://example.com/apply"
+    page.query_selector.return_value = None
+    return page
+
+
 # ===================================================================
 # _wait_while_paused
 # ===================================================================
@@ -265,14 +273,14 @@ class TestApplyToJob:
         mock_applier_cls.return_value = mock_applier_instance
 
         with patch("bot.bot.APPLIERS", {"greenhouse": mock_applier_cls}):
-            result = _apply_to_job(scored, "/resume.pdf", "cover", _make_config(), MagicMock())
+            result = _apply_to_job(scored, "/resume.pdf", "cover", _make_config(), _open_page())
         assert result.success is True
 
     def test_unknown_platform(self):
         from bot.bot import _apply_to_job
 
         scored = _make_scored(raw=FakeRawJob(apply_url="https://custom.com/apply", platform="custom"))
-        result = _apply_to_job(scored, "/resume.pdf", "cover", _make_config(), MagicMock())
+        result = _apply_to_job(scored, "/resume.pdf", "cover", _make_config(), _open_page())
         assert result.success is False
         assert result.manual_required is True
         assert "No applier" in result.error_message

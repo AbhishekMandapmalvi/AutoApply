@@ -324,7 +324,8 @@
   },
 
   "feed": {
-    "empty": "No activity yet. Start the bot to begin."
+    "empty": "No activity yet. Start the bot to begin.",
+    "live_disconnected": "Live updates disconnected. Refreshing every few seconds."
   },
 
   "analytics": {
@@ -413,6 +414,10 @@
     "lead_short": "Lead"
   },
 
+  "retired": {
+    "title": "LinkedIn and Indeed retired",
+    "notice": "AutoApply no longer searches or applies on LinkedIn or Indeed. Company career sites will replace them."
+  },
   "errors": {
     "unauthorized": "Unauthorized",
     "too_many_requests": "Too many requests",
@@ -429,6 +434,8 @@
     "resume_not_found": "Resume not found",
     "description_not_found": "Job description not found",
     "bot_already_running": "Bot is already running",
+    "platform_retired": "{platforms}: this job source has been retired and cannot be enabled.",
+    "no_job_sources": "No job sources are enabled, so there is nothing to run. LinkedIn and Indeed have been retired.",
     "config_not_found": "Configuration not found. Complete setup first.",
     "no_review_pending": "No application awaiting review",
     "cover_letter_required": "cover_letter is required",
@@ -672,26 +679,17 @@
     "analyzing": "Analyzing ATS compatibility..."
   },
   "portal_auth": {
-    "missing_fields": "Domain, username, and password are required.",
-    "credential_saved": "Portal credential saved successfully.",
-    "credential_deleted": "Portal credential deleted.",
-    "not_found": "No credential found for this domain.",
     "invalid_decision": "Decision must be 'done' or 'skip'.",
     "not_awaiting_login": "Bot is not currently waiting for a login.",
     "decision_set": "Login decision received.",
-    "login_required": "Login required at {domain} — please log in manually.",
-    "auto_login_failed": "Auto-login failed at {domain}.",
-    "auto_login_success": "Auto-login succeeded at {domain}."
+    "sign_in_needed": "Sign-in needed at {domain}."
   },
   "login_gate": {
-    "title": "Login Required",
-    "description": "The bot detected a login wall. Please log in to this portal, then click \"I've Logged In\" to continue.",
+    "title": "Sign-in needed",
+    "description": "This portal needs you to sign in. Sign in yourself in the bot's browser window, then click \"I've Logged In\" to continue.",
     "domain_label": "Portal:",
     "type_label": "Type:",
     "open_portal": "Open portal",
-    "save_hint": "Optionally save your credentials below for future auto-login:",
-    "username_label": "Username / Email",
-    "password_label": "Password",
     "done_button": "I've Logged In",
     "skip_button": "Skip This Job",
     "unknown": "Unknown portal"

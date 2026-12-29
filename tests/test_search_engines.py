@@ -605,6 +605,7 @@ class TestLinkedInApplier:
     def test_successful_easy_apply(self, _sleep):
         page = _make_page("https://www.linkedin.com/jobs/view/123/")
         easy_btn = MagicMock()
+        easy_btn.inner_text.return_value = "Easy Apply"
         submit_btn = MagicMock()
         submit_btn.is_visible.return_value = True
         confirm = MagicMock()
@@ -662,6 +663,7 @@ class TestLinkedInApplier:
     def test_ran_out_of_steps(self, _sleep):
         page = _make_page("https://www.linkedin.com/jobs/view/123/")
         easy_btn = MagicMock()
+        easy_btn.inner_text.return_value = "Easy Apply"
 
         def qs(selector):
             if "Easy Apply" in selector or "jobs-apply-button" in selector:
@@ -689,16 +691,30 @@ class TestLinkedInApplier:
         page.query_selector.side_effect = qs
         applier = LinkedInApplier(page)
         applier._fill_form_fields(_make_profile(phone_full="+1-555-1234"))
-        assert phone_input.type.call_count == len("+1-555-1234")
+        phone_input.fill.assert_called_once_with("+1-555-1234")
 
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume(self, _sleep):
-        page = _make_page()
+        page = _make_page("https://www.linkedin.com/jobs/view/123/")
+        easy_btn = MagicMock()
+        easy_btn.inner_text.return_value = "Easy Apply"
         fi = MagicMock()
-        page.query_selector.return_value = fi
+
+        def qs(selector):
+            if "jobs-apply-button" in selector:
+                return easy_btn
+            if "input[type='file']" in selector:
+                return fi
+            if "Submit" in selector:
+                return MagicMock()
+            return None
+
+        page.query_selector.side_effect = qs
         applier = LinkedInApplier(page)
-        applier._upload_resume(Path("/tmp/resume.pdf"))
-        fi.set_input_files.assert_called_once()
+        job = _make_scored_job("https://www.linkedin.com/jobs/view/123/", "linkedin")
+        resume_path = Path("/tmp/resume.pdf")
+        applier.apply(job, resume_path, "", _make_profile())
+        fi.set_input_files.assert_called_once_with(str(resume_path))
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_cover_letter(self, _sleep):
@@ -830,8 +846,8 @@ class TestIndeedApplier:
         page.query_selector.side_effect = qs
         applier = IndeedApplier(page)
         applier._fill_form_fields(_make_profile(full_name="John", email="j@test.com"))
-        assert name_input.type.call_count == len("John")
-        assert email_input.type.call_count == len("j@test.com")
+        name_input.fill.assert_called_once_with("John")
+        email_input.fill.assert_called_once_with("j@test.com")
 
 
 class TestIndeedApplierRegistration:

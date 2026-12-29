@@ -206,9 +206,9 @@ class TestGreenhouseFormFields:
         profile = _make_profile(first_name="Alice", last_name="Smith")
         applier._fill_form_fields(profile)
 
-        # _human_type is called character by character — verify the input was targeted
-        assert first_name_input.type.call_count == len("Alice")
-        assert last_name_input.type.call_count == len("Smith")
+        # Each field gets one plain fill
+        first_name_input.fill.assert_called_once_with("Alice")
+        last_name_input.fill.assert_called_once_with("Smith")
 
 
 # ===================================================================
@@ -430,9 +430,9 @@ class TestLeverFormFields:
         profile = _make_profile()
         applier._fill_form_fields(profile)
 
-        assert name_input.type.call_count == len("Jane Doe")
-        assert email_input.type.call_count == len("jane@example.com")
-        assert phone_input.type.call_count == len("+1-555-0100")
+        name_input.fill.assert_called_once_with("Jane Doe")
+        email_input.fill.assert_called_once_with("jane@example.com")
+        phone_input.fill.assert_called_once_with("+1-555-0100")
 
 
 # ===================================================================

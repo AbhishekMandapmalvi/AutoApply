@@ -11,7 +11,15 @@ from pathlib import Path
 from flask import Blueprint, jsonify, request
 from pydantic import ValidationError
 
-from config.settings import AppConfig, get_data_dir, is_first_run, load_config, save_config
+from config.settings import (
+    RETIRED_PLATFORMS,
+    AppConfig,
+    get_data_dir,
+    is_first_run,
+    load_config,
+    retired_platforms,
+    save_config,
+)
 from core.ai_engine import validate_api_key as _validate_api_key
 from core.i18n import t
 from routes.bot import check_ai_available
@@ -38,6 +46,11 @@ def update_config():
     data = request.get_json()
     if data is None:
         return jsonify({"error": t("errors.request_body_json")}), 400
+    bot = data.get("bot") if isinstance(data, dict) else None
+    retired = retired_platforms(bot.get("enabled_platforms")) if isinstance(bot, dict) else []
+    if retired:
+        names = ", ".join(dict.fromkeys(RETIRED_PLATFORMS[p.strip().lower()] for p in retired))
+        return jsonify({"error": t("errors.platform_retired", platforms=names)}), 400
     try:
         existing = load_config()
         if existing:

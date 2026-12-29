@@ -30,7 +30,7 @@ from db.database import Database
 
 
 @pytest.fixture
-def env(tmp_path, monkeypatch):
+def env(tmp_path, monkeypatch, idle_bot):
     """Full integration environment with Flask client, real DB, and real filesystem."""
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
@@ -54,7 +54,7 @@ def env(tmp_path, monkeypatch):
             "locations": ["Remote"],
         },
         "bot": {
-            "enabled_platforms": ["linkedin"],
+            "enabled_platforms": ["test-source"],
         },
     }
     (tmp_path / "config.json").write_text(json.dumps(minimal_config), encoding="utf-8")
@@ -116,7 +116,7 @@ class TestWizardWorkflow:
                 "experience_levels": ["senior"],
             },
             "bot": {
-                "enabled_platforms": ["linkedin", "indeed"],
+                "enabled_platforms": [],
                 "min_match_score": 80,
                 "max_applications_per_day": 30,
             },

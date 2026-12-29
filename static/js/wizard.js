@@ -4,7 +4,6 @@
 import { state } from './state.js';
 import { escHtml } from './helpers.js';
 import { showApp } from './navigation.js';
-import { checkLoginSessions, closeLoginBrowser } from './login.js';
 import { t } from './i18n.js';
 
 export function showWizard(setupData) {
@@ -50,8 +49,6 @@ export function setWizardStep(n) {
 
   // Build summary on last step
   if (n === 6) buildWizardSummary();
-  // Check login sessions when entering Platform Login step
-  if (n === 5) checkLoginSessions();
 }
 
 export function wizardNext() {

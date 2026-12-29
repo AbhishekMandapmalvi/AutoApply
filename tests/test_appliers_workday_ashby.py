@@ -185,11 +185,11 @@ class TestWorkdayFormFields:
         applier = WorkdayApplier(page)
         profile = _make_profile(first_name="Alice", email="alice@test.com")
         applier._fill_my_information(profile)
-        assert first_input.type.call_count == len("Alice")
-        assert email_input.type.call_count == len("alice@test.com")
+        first_input.fill.assert_called_once_with("Alice")
+        email_input.fill.assert_called_once_with("alice@test.com")
 
     @patch("bot.apply.base.time.sleep")
-    def test_fill_my_information_skips_prefilled(self, _sleep):
+    def test_fill_my_information_overwrites_prefilled(self, _sleep):
         page = _make_page()
         first_input = MagicMock()
         first_input.is_visible.return_value = True
@@ -203,7 +203,7 @@ class TestWorkdayFormFields:
         page.query_selector.side_effect = qs
         applier = WorkdayApplier(page)
         applier._fill_my_information(_make_profile())
-        first_input.type.assert_not_called()
+        first_input.fill.assert_called_once_with(_make_profile().first_name)
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_my_experience_uploads_resume(self, _sleep):
@@ -275,7 +275,7 @@ class TestWorkdayScreeningAnswers:
         profile = _make_profile(screening_answers={"work_authorization": "Yes"})
         applier = WorkdayApplier(page)
         applier._answer_screening_questions(profile)
-        assert inp.type.call_count == len("Yes")
+        inp.fill.assert_called_once_with("Yes")
 
     @patch("bot.apply.base.time.sleep")
     def test_answer_screening_no_answers(self, _sleep):
@@ -425,37 +425,32 @@ class TestWorkdayAuth:
     """FR-070: Workday auth page handling."""
 
     @patch("bot.apply.base.time.sleep")
-    def test_handle_auth_with_email(self, _sleep):
+    def test_sign_in_page_is_reported_not_filled(self, _sleep):
         page = _make_page()
-        email_input = MagicMock()
-        email_input.input_value.return_value = ""
-        signin_btn = MagicMock()
-        signin_btn.is_visible.return_value = True
-
-        def qs(selector):
-            if "createAccountLink" in selector:
-                return MagicMock()
-            # The actual selector is: '[data-automation-id="email"], [data-automation-id="signIn-email"]'
-            if 'data-automation-id="email"' in selector:
-                return email_input
-            if "signInSubmitButton" in selector or "createAccountSubmitButton" in selector:
-                return signin_btn
-            return None
-
-        page.query_selector.side_effect = qs
-        profile = _make_profile(email="test@corp.com", screening_answers={})
+        field = MagicMock()
+        field.is_visible.return_value = True
+        page.query_selector.return_value = field
         applier = WorkdayApplier(page)
-        applier._handle_auth_page(profile)
 
-        assert email_input.type.call_count == len("test@corp.com")
-        signin_btn.click.assert_called_once()
+        with patch.object(applier, "_detect_captcha", return_value=False):
+            result = applier.apply(
+                _make_scored_job(), None, "",
+                _make_profile(screening_answers={"workday_password": "s3cret"}),
+            )
+
+        assert result.login_required is True
+        assert result.manual_required is True
+        assert result.login_portal_type == "workday"
+        assert result.attempts == 1
+        field.type.assert_not_called()
+        field.fill.assert_not_called()
+        field.click.assert_called_once()  # the job page's Apply button only
 
     @patch("bot.apply.base.time.sleep")
-    def test_handle_auth_already_signed_in(self, _sleep):
+    def test_no_sign_in_page(self, _sleep):
         page = _make_page()
         page.query_selector.return_value = None
-        applier = WorkdayApplier(page)
-        applier._handle_auth_page(_make_profile())
+        assert WorkdayApplier(page)._needs_sign_in() is False
 
 
 class TestWorkdayVoluntaryDisclosures:
@@ -553,6 +548,8 @@ class TestWorkdayCoverageGaps:
         step = {"n": 0}
 
         def qs(selector):
+            if "createAccountLink" in selector:  # no sign-in page
+                return None
             if "adventureButton" in selector or "applyManually" in selector:
                 btn = MagicMock()
                 btn.is_visible.return_value = True
@@ -653,36 +650,6 @@ class TestWorkdayCoverageGaps:
         assert result.success is True
 
     @patch("bot.apply.base.time.sleep")
-    def test_auth_page_fills_password(self, _sleep):
-        """Lines 193-199: password fill from screening_answers."""
-        page = _make_page()
-        email_input = MagicMock()
-        email_input.input_value.return_value = ""
-        pw_input = MagicMock()
-        signin_btn = MagicMock()
-        signin_btn.is_visible.return_value = True
-
-        def qs(selector):
-            if "createAccountLink" in selector:
-                return MagicMock()
-            if 'data-automation-id="email"' in selector:
-                return email_input
-            if "password" in selector:
-                return pw_input
-            if "signInSubmitButton" in selector or "createAccountSubmitButton" in selector:
-                return signin_btn
-            return None
-
-        page.query_selector.side_effect = qs
-        profile = _make_profile(
-            email="test@corp.com",
-            screening_answers={"workday_password": "s3cret"}
-        )
-        applier = WorkdayApplier(page)
-        applier._handle_auth_page(profile)
-        assert pw_input.type.call_count == len("s3cret")
-
-    @patch("bot.apply.base.time.sleep")
     def test_fill_my_information_skips_empty_value(self, _sleep):
         """Line 230: skip field when profile value is empty/None."""
         page = _make_page()
@@ -707,7 +674,8 @@ class TestWorkdayCoverageGaps:
         page.query_selector.side_effect = qs
         applier = WorkdayApplier(page)
         applier._fill_my_experience(_make_profile(), Path("/tmp/resume.pdf"))
-        file_input.set_input_files.assert_called_once()
+        # Every fallback selector is tried before giving up, without raising
+        assert file_input.set_input_files.call_count == 3
 
     @patch("bot.apply.base.time.sleep")
     def test_screening_questions_label_text_exception(self, _sleep):
@@ -899,8 +867,8 @@ class TestAshbyFormFields:
         applier = AshbyApplier(page)
         profile = _make_profile(full_name="Alice Smith", email="alice@test.com")
         applier._fill_form_fields(profile)
-        assert name_input.type.call_count == len("Alice Smith")
-        assert email_input.type.call_count == len("alice@test.com")
+        name_input.fill.assert_called_once_with("Alice Smith")
+        email_input.fill.assert_called_once_with("alice@test.com")
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_linkedin_url(self, _sleep):
@@ -918,10 +886,10 @@ class TestAshbyFormFields:
         applier = AshbyApplier(page)
         profile = _make_profile(linkedin_url="https://linkedin.com/in/alice")
         applier._fill_form_fields(profile)
-        assert li_input.type.call_count == len("https://linkedin.com/in/alice")
+        li_input.fill.assert_called_once_with("https://linkedin.com/in/alice")
 
     @patch("bot.apply.base.time.sleep")
-    def test_skips_prefilled_fields(self, _sleep):
+    def test_overwrites_prefilled_fields(self, _sleep):
         page = _make_page()
         inp = MagicMock()
         inp.is_visible.return_value = True
@@ -929,43 +897,42 @@ class TestAshbyFormFields:
         page.query_selector.return_value = inp
         applier = AshbyApplier(page)
         applier._fill_form_fields(_make_profile())
-        inp.type.assert_not_called()
+        inp.fill.assert_any_call(_make_profile().full_name)
 
 
 class TestAshbyResumeUpload:
     """FR-071: Ashby resume upload."""
 
+    @staticmethod
+    def _apply(page, file_input, resume_path):
+        page.query_selector.side_effect = (
+            lambda selector: file_input if 'type="file"' in selector else None
+        )
+        applier = AshbyApplier(page)
+        return applier.apply(
+            _make_scored_job("https://jobs.ashbyhq.com/acme/123", "ashby"),
+            resume_path, "", _make_profile(),
+        )
+
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume(self, _sleep):
-        page = _make_page()
         file_input = MagicMock()
-
-        def qs(selector):
-            if 'type="file"' in selector:
-                return file_input
-            return None
-
-        page.query_selector.side_effect = qs
         resume_path = Path("/tmp/resume.pdf")
-        applier = AshbyApplier(page)
-        applier._upload_resume(resume_path)
+        self._apply(_make_page(), file_input, resume_path)
         file_input.set_input_files.assert_called_once_with(str(resume_path))
 
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume_no_input(self, _sleep):
-        page = _make_page()
-        page.query_selector.return_value = None
-        applier = AshbyApplier(page)
-        applier._upload_resume(Path("/tmp/resume.pdf"))
+        result = self._apply(_make_page(), None, Path("/tmp/resume.pdf"))
+        assert "Upload failed" not in (result.error_message or "")
 
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume_exception_handled(self, _sleep):
-        page = _make_page()
-        fi = MagicMock()
-        fi.set_input_files.side_effect = Exception("Upload failed")
-        page.query_selector.return_value = fi
-        applier = AshbyApplier(page)
-        applier._upload_resume(Path("/tmp/resume.pdf"))
+        file_input = MagicMock()
+        file_input.set_input_files.side_effect = Exception("Upload failed")
+        result = self._apply(_make_page(), file_input, Path("/tmp/resume.pdf"))
+        assert file_input.set_input_files.called
+        assert "Upload failed" not in (result.error_message or "")
 
 
 class TestAshbyCoverLetter:
@@ -1037,7 +1004,7 @@ class TestAshbyCustomQuestions:
         profile = _make_profile(screening_answers={"years of experience": "5"})
         applier = AshbyApplier(page)
         applier._answer_custom_questions(profile)
-        assert inp.type.call_count == len("5")
+        inp.fill.assert_called_once_with("5")
 
     @patch("bot.apply.base.time.sleep")
     def test_answer_select(self, _sleep):
@@ -1165,7 +1132,7 @@ class TestAshbyCoverageGaps:
         profile = _make_profile(portfolio_url="https://janedoe.dev")
         applier = AshbyApplier(page)
         applier._fill_form_fields(profile)
-        assert portfolio_input.type.call_count == len("https://janedoe.dev")
+        portfolio_input.fill.assert_called_once_with("https://janedoe.dev")
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_location_field(self, _sleep):
@@ -1184,7 +1151,7 @@ class TestAshbyCoverageGaps:
         profile = _make_profile(location="New York, NY")
         applier = AshbyApplier(page)
         applier._fill_form_fields(profile)
-        assert loc_input.type.call_count == len("New York, NY")
+        loc_input.fill.assert_called_once_with("New York, NY")
 
     @patch("bot.apply.base.time.sleep")
     def test_custom_questions_label_exception(self, _sleep):

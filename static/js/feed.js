@@ -6,33 +6,58 @@ import { t } from './i18n.js';
 
 let feedStarted = false;
 let feedHistoryLoaded = false;
+// Row ids already shown: the socket and polling can deliver the same event.
+const seenIds = new Set();
+let clearedUpToId = 0;
+
+// DB rows use other field names, and UTC timestamps without a zone.
+function fromRow(row) {
+  return {
+    id: row.id,
+    type: row.event_type,
+    job_title: row.job_title,
+    company: row.company,
+    platform: row.platform,
+    message: row.message,
+    timestamp: row.created_at && row.created_at.replace(' ', 'T') + 'Z',
+  };
+}
+
+async function fetchFeed(limit) {
+  const res = await fetch(`/api/feed?limit=${limit}`);
+  if (!res.ok) return null;
+  // Newest-first from the API; reverse so the oldest is added first
+  return (await res.json()).reverse();
+}
+
+/** Add events the dashboard missed, without repeating or restoring cleared ones. */
+export async function syncFeed() {
+  const rows = await fetchFeed(200);
+  if (!rows) return;
+  for (const row of rows) {
+    if (row.id > clearedUpToId) addFeedItem(fromRow(row));
+  }
+}
 
 export async function loadFeedHistory() {
   if (feedHistoryLoaded) return;
   try {
-    const res = await fetch('/api/feed?limit=50');
-    if (!res.ok) return;
-    const events = await res.json();
-    if (!events.length) return;
-    // Events come newest-first from API; reverse so oldest is added first
-    const reversed = events.reverse();
-    for (const evt of reversed) {
-      addFeedItem({
-        type: evt.event_type,
-        job_title: evt.job_title,
-        company: evt.company,
-        platform: evt.platform,
-        message: evt.message,
-        timestamp: evt.created_at,
-      });
-    }
+    const rows = await fetchFeed(50);
+    if (!rows || !rows.length) return;
+    clearedUpToId = 0;
+    for (const row of rows) addFeedItem(fromRow(row));
     feedHistoryLoaded = true;
   } catch (e) {
     console.warn('[feed] Could not load history:', e);
   }
 }
 
+/** Show an event. Returns false if it was already shown. */
 export function addFeedItem(evt) {
+  if (evt.id != null) {
+    if (seenIds.has(evt.id)) return false;
+    seenIds.add(evt.id);
+  }
   const list = document.getElementById('feed-list');
   // Remove empty placeholder on first item
   const empty = document.getElementById('feed-empty');
@@ -72,13 +97,22 @@ export function addFeedItem(evt) {
     <span class="feed-detail">${detailHtml}</span>
   `;
 
-  list.prepend(item);
+  // Newest first: a late item goes below any with a higher id
+  let before = list.firstChild;
+  if (evt.id != null) {
+    item.dataset.id = evt.id;
+    for (const child of list.children) {
+      if (Number(child.dataset.id) > evt.id) before = child.nextSibling;
+    }
+  }
+  list.insertBefore(item, before);
 
   // Keep max 200 items
   while (list.children.length > 200) list.removeChild(list.lastChild);
 
   // Update counter
   updateFeedCount();
+  return true;
 }
 
 export function clearFeed() {
@@ -86,6 +120,8 @@ export function clearFeed() {
   list.innerHTML = `<div class="text-center text-dim" id="feed-empty" style="padding:40px 0;">${t('feed.empty')}</div>`;
   feedStarted = false;
   feedHistoryLoaded = false;
+  clearedUpToId = Math.max(clearedUpToId, ...seenIds);
+  seenIds.clear();
   updateFeedCount();
 }
 
