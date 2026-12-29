@@ -230,7 +230,9 @@ def test_no_confirmation_is_unknown_and_a_retry_can_succeed(world):
     world.post(f"/api/queue/{item['id']}/open", {"auto_advance": False}, 202)
     failed = _wait_state(world, "failed")
     assert failed["reason_code"] == "prepare_failed" and failed["reason"]
-    assert [a["status"] for a in _applications(world)] == ["failed"]
+    # Recorded just after the state changes.
+    world.until(lambda: [a["status"] for a in _applications(world)] == ["failed"],
+                "the record of the failure")
 
     world.site.pages[FORM_URL] = scripted_page(SITE_SUBMIT)
     # Submit leads back to the job list: no confirmation.

@@ -165,8 +165,11 @@ def test_signin_required_makes_the_company_wait(parts):
     assert parts.needs.signin_required(current) == 1
     seen = parts.sessions.get(7)
     assert (seen.state, bool(seen.checked_at)) == (SessionState.NO_SESSION, True)
-    assert states(parts) == [S.NEEDS_SIGNIN, S.NEEDS_SIGNIN, S.PREPARED]
-    assert parts.store.list_items()[1].reason_code == "sign_in_required"
+    # By id: the list order depends on timestamps in whole seconds (#224).
+    items = {i.external_id: i for i in parts.store.list_items()}
+    assert {name: i.state for name, i in items.items()} == {
+        "a": S.NEEDS_SIGNIN, "b": S.NEEDS_SIGNIN, "c": S.PREPARED}
+    assert items["b"].reason_code == "sign_in_required"
 
 
 def test_items_without_company_and_session_errors(parts, monkeypatch):
