@@ -114,7 +114,7 @@ class ApplicationsStore:
                     "applied_at = ?, updated_at = ? WHERE id = ?",
                     (status, resume_path, now, now, earlier["id"]),
                 )
-                return earlier["id"]
+                return int(earlier["id"])
             posting = conn.execute(
                 "SELECT location, score FROM postings WHERE id = ?", (item.posting_id,)
             ).fetchone()
