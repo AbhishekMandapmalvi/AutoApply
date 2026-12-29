@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 
@@ -36,6 +37,10 @@ _RESUME_WORDS = frozenset({"resume", "résumé", "cv"})
 _SELECTS = (FieldType.SINGLE_SELECT, FieldType.MULTI_SELECT)
 # Ashby asks for the whole name in one field; the profile holds its two parts.
 _FULL_NAME = "_systemfield_name"
+
+# Held by every writer of coverage from reading the stored answers until the result
+# is saved, so that a slower check never saves over a newer answer.
+COVERAGE_LOCK = threading.RLock()
 
 
 # A question about "the country of this role" means something else on each
@@ -162,14 +167,18 @@ class CoverageService:
         result never outlives a failed check."""
         posting = self.postings.get(posting_id)
         try:
-            coverage = self._compute(posting)
+            found = self._read(posting)          # may use the network: outside the lock
+            with COVERAGE_LOCK:
+                return self._save(self._compute(posting, found))
         except (GuardError, FeedError) as e:
             logger.warning("Questions of posting %s not read: %s", posting.id, e.code)
-            coverage = Coverage(posting_id=posting.id, status="error", error_code=e.code)
+            return self._save(Coverage(posting_id=posting.id, status="error", error_code=e.code))
         except Exception:
             logger.exception("Coverage of posting %s failed", posting.id)
-            coverage = Coverage(posting_id=posting.id, status="error",
-                                error_code="internal_error")
+            return self._save(Coverage(posting_id=posting.id, status="error",
+                                       error_code="internal_error"))
+
+    def _save(self, coverage: Coverage) -> Coverage:
         self.store.save(coverage)
         return coverage
 
@@ -268,16 +277,16 @@ class CoverageService:
         self.store.save_questions(posting.id, version, questions)
         return questions
 
-    def _compute(self, posting: Posting) -> Coverage:
+    def _read(self, posting: Posting) -> QuestionSet | None:
         reader = self.question_readers.get(posting.record.platform)
         if reader is None:
-            found = self._page_questions(posting)
-            if found is None:
-                return Coverage(posting_id=posting.id, status="unknown")
-        else:
-            found = self._questions(posting, reader)
-        if not found.questions and not found.legal_texts:
-            # An empty list says nothing about the form: never call it complete.
+            return self._page_questions(posting)
+        return self._questions(posting, reader)
+
+    def _compute(self, posting: Posting, found: QuestionSet | None) -> Coverage:
+        if found is None or (not found.questions and not found.legal_texts):
+            # No reader and no saved form, or an empty list that says nothing about
+            # the form: never call it complete.
             return Coverage(posting_id=posting.id, status="unknown")
 
         company = posting.company_name

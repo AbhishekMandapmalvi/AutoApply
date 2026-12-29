@@ -105,18 +105,18 @@ def test_duplicate_is_rejected(client):
     assert (res.status_code, res.get_json()["code"]) == (409, "duplicate_company")
 
 
-def test_list_is_paged(client):
+def test_list_is_a_plain_list_of_every_company(client):
     for name in ("b", "a", "c"):
         add(client, name=name)
-    body = client.get("/api/watchlist?limit=2&offset=1").get_json()
-    assert ([c["name"] for c in body["items"]], body["total"]) == (["b", "c"], 3)
+    body = client.get("/api/watchlist").get_json()
+    assert [c["name"] for c in body] == ["a", "b", "c"]
 
 
 def test_reason_is_translated(client, services):
     company = services.watchlist.add("Acme")
     services.watchlist.apply_resolution(company.id, Resolution(
         Platform.WORKDAY, "x/y", "not_yet_supported", True, "workday_from_m6"))
-    item = client.get("/api/watchlist").get_json()["items"][0]
+    item = client.get("/api/watchlist").get_json()[0]
     assert item["platform"] == "workday"
     assert item["reason"] and not item["reason"].startswith("common.")
 
