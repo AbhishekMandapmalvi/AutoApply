@@ -1,1 +1,24 @@
-{}
+{
+  "title": "Vigilancia de empleos",
+  "loading": "Cargando el estado...",
+  "state_running": "En marcha. Las empresas se revisan {count} veces al día.",
+  "state_paused": "En pausa. No se está revisando ninguna empresa.",
+  "state_paused_short": "En pausa",
+  "state_stopped": "Detenida.",
+  "pause": "Pausar la vigilancia",
+  "resume": "Reanudar la vigilancia",
+  "run_now": "Revisar ahora",
+  "run_now_started": "Revisando todas las empresas.",
+  "schedule": "Calendario de revisiones",
+  "schedule_count": "Calendario de revisiones (empresas: {count})",
+  "no_companies": "Todavía no hay empresas compatibles. Añádelas en la pantalla Empresas.",
+  "column_company": "Empresa",
+  "column_last": "Última revisión",
+  "column_next": "Próxima revisión",
+  "column_result": "Resultado",
+  "never_checked": "Sin revisar",
+  "result_ok": "Correcto",
+  "result_failed": "La revisión falló.",
+  "due_now": "Pendiente ahora",
+  "not_scheduled": "Sin programar"
+}
