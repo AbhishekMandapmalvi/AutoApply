@@ -34,7 +34,6 @@
         </span>
       </div>
       <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="setWizardStep(5)" data-i18n="wizard.skip_to_login">Skip to Platform Login</button>
         <button class="btn btn-primary btn-lg" onclick="wizardNext()" data-i18n="wizard.get_started">Get Started</button>
       </div>
     </div>
@@ -289,33 +288,13 @@
       </div>
     </div>
 
-    <!-- Step 6: Platform Login -->
+    <!-- Step 6: Retired job sources -->
     <div class="wizard-step" data-step="5">
-      <h2 data-i18n="wizard.login_title">Platform Login</h2>
-      <p class="subtitle" data-i18n="wizard.platform_login_subtitle">
-        AutoApply opens a browser window where you can log into your accounts. Your sessions are saved so you only need to do this once.
-      </p>
-      <div class="flex-col gap-md" style="margin-top:8px">
-        <div class="flex items-center gap-md" style="justify-content:center;">
-          <button class="btn btn-primary" id="wizard-linkedin-login" onclick="openLoginBrowser('https://www.linkedin.com/login')" data-i18n="wizard.open_linkedin_login">
-            Open LinkedIn Login
-          </button>
-          <span id="wiz-linkedin-session" class="status-badge" style="font-size:.8rem;"><span class="dot dot-gray"></span> Not connected</span>
-        </div>
-        <div class="flex items-center gap-md" style="justify-content:center;">
-          <button class="btn btn-primary" id="wizard-indeed-login" onclick="openLoginBrowser('https://secure.indeed.com/auth')" data-i18n="wizard.open_indeed_login">
-            Open Indeed Login
-          </button>
-          <span id="wiz-indeed-session" class="status-badge" style="font-size:.8rem;"><span class="dot dot-gray"></span> Not connected</span>
-        </div>
-        <button class="btn btn-ghost hidden" id="wizard-close-browser" onclick="closeLoginBrowser()" style="width:100%; justify-content:center;" data-i18n="wizard.close_browser">
-          Close Browser
-        </button>
-        <div id="wizard-login-status" class="text-dim" style="font-size:.88rem; text-align:center;"></div>
-      </div>
+      <h2 data-i18n="retired.title">LinkedIn and Indeed retired</h2>
+      <p class="subtitle" role="note" data-i18n="retired.notice">AutoApply no longer searches or applies on LinkedIn or Indeed. Company career sites will replace them.</p>
       <div class="wizard-nav">
         <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <button class="btn btn-primary" onclick="closeLoginBrowser();wizardNext()" data-i18n="wizard.next">Next</button>
+        <button class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
       </div>
     </div>
 
@@ -1204,21 +1183,8 @@
         </details>
 
         <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
-        <h3 data-i18n="settings.section_platform_login">Platform Login</h3>
-        <p style="color:var(--text-dim); font-size:.85rem; margin-bottom:12px;" data-i18n="settings.login_description">
-          Open a browser to log into your job platforms. Your login session is saved so the bot can apply on your behalf.
-        </p>
-        <div class="flex-col gap-sm">
-          <div class="flex items-center gap-md" style="flex-wrap:wrap;">
-            <button class="btn btn-primary btn-sm" id="settings-linkedin-login" onclick="openLoginBrowser('https://www.linkedin.com/login')" data-i18n="settings.open_linkedin_login">Open LinkedIn Login</button>
-            <span id="linkedin-session-status" class="status-badge" style="font-size:.8rem;"><span class="dot dot-gray"></span> Not connected</span>
-          </div>
-          <div class="flex items-center gap-md" style="flex-wrap:wrap;">
-            <button class="btn btn-primary btn-sm" id="settings-indeed-login" onclick="openLoginBrowser('https://secure.indeed.com/auth')" data-i18n="settings.open_indeed_login">Open Indeed Login</button>
-            <span id="indeed-session-status" class="status-badge" style="font-size:.8rem;"><span class="dot dot-gray"></span> Not connected</span>
-          </div>
-          <button class="btn btn-ghost btn-sm hidden" id="settings-close-browser" onclick="closeLoginBrowser()" style="align-self:flex-start;" data-i18n="button.close_browser">Close Browser</button>
-        </div>
+        <h3 data-i18n="retired.title">LinkedIn and Indeed retired</h3>
+        <p role="note" style="color:var(--text-dim); font-size:.85rem; margin-bottom:12px;" data-i18n="retired.notice">AutoApply no longer searches or applies on LinkedIn or Indeed. Company career sites will replace them.</p>
 
         <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
         <h3 data-i18n="settings.section_schedule">Schedule</h3>
