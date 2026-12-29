@@ -50,6 +50,22 @@ def test_the_local_host_names_work(client, host):
 
 # -- stored data is really removed ------------------------------------------------
 
+def test_delete_all_answers_leaves_nothing_in_the_database_files(tmp_path):
+    from answers.models import NewAnswer
+
+    path = tmp_path / "a.db"
+    Database(path)
+    store = AnswersStore(path)
+    for i in range(20):
+        store.add(NewAnswer(kind="essay", question=f"QUESTIONMARK {i}", value="VALUEMARK" * 50,
+                            value_type="text", category="general"))
+    store.delete_all()
+
+    raw = b"".join(p.read_bytes() for p in tmp_path.glob("a.db*"))
+    assert b"VALUEMARK" not in raw
+    assert b"QUESTIONMARK" not in raw
+
+
 def test_purge_leaves_no_remnant_of_earlier_credentials(tmp_path, monkeypatch):
     """Older versions updated and deleted rows without overwriting them."""
     monkeypatch.setitem(__import__("sys").modules, "keyring", SimpleNamespace(
