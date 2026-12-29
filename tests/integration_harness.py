@@ -220,7 +220,7 @@ class World:
         return self.post("/api/watchlist", body, 201)["id"]
 
     def company(self, company_id: int) -> dict:
-        return next(c for c in self.get("/api/watchlist")["items"] if c["id"] == company_id)
+        return next(c for c in self.get("/api/watchlist") if c["id"] == company_id)
 
     def coverage(self) -> dict[int, object]:
         """Coverage of every actionable posting, from the store."""

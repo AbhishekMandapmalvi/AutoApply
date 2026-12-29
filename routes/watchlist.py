@@ -14,7 +14,7 @@ from db.errors import Duplicate, NotFound
 from db.watchlist_store import InvalidUrl
 from monitor.models import Company
 from monitor.resolver import InvalidTarget
-from routes.common import api_error, json_body, page_args, services
+from routes.common import api_error, json_body, services
 
 logger = logging.getLogger(__name__)
 
@@ -66,12 +66,7 @@ def _error(error: Exception):
 
 @watchlist_bp.route("/api/watchlist", methods=["GET"])
 def list_companies():
-    limit, offset = page_args()
-    companies = services().watchlist.list_all()
-    return jsonify({
-        "items": [_to_json(c) for c in companies[offset:offset + limit]],
-        "total": len(companies),
-    })
+    return jsonify([_to_json(c) for c in services().watchlist.list_all()])
 
 
 @watchlist_bp.route("/api/watchlist", methods=["POST"])
