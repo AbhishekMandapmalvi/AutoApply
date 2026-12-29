@@ -117,8 +117,9 @@ class QueueService:
     # -- called by routes and workers (database only) -------------------------
 
     def refresh(self) -> int:
-        """Enqueue actionable postings with 'complete' coverage, a preparer and no
-        earlier application; dismiss prepared items whose posting closed
+        """Enqueue actionable postings with 'complete' coverage (not asked of a
+        preparer with needs_coverage False), a preparer and no earlier application;
+        dismiss prepared and needs_signin items whose posting closed
         ('posting_closed'), was dismissed or applied by hand. Returns added."""
         added = 0
         changed = False
@@ -128,9 +129,11 @@ class QueueService:
                 platform = str(record.platform)
                 if platform not in self.preparers:
                     continue
-                coverage = self.coverage_store.get(posting.id)
-                if coverage is None or coverage.status != "complete":
-                    continue
+                # Portal questions are only visible after sign-in (SAD 032-12).
+                if getattr(self.preparers[platform], "needs_coverage", True):
+                    coverage = self.coverage_store.get(posting.id)
+                    if coverage is None or coverage.status != "complete":
+                        continue
                 if self.applications.is_applied(platform, record.posting_id):
                     continue
                 if not self._board_trusted(posting):
@@ -151,7 +154,8 @@ class QueueService:
                         changed = True
                     except InvalidTransition as e:
                         logger.info("Queue item %s stays dismissed: %s", item.id, e)
-            for item in self.store.list_items([ItemState.PREPARED]):
+            for item in self.store.list_items(
+                    [ItemState.PREPARED, ItemState.NEEDS_SIGNIN]):
                 reason = self._dismissal_reason(item)
                 if reason is None:
                     continue
@@ -412,6 +416,11 @@ class QueueService:
             item = self.store.transition(item.id, ItemState.NEEDS_SIGNIN,
                                          reason_code="sign_in_required")
             self._publish(item)
+            if self.needs_signin is not None and self._uses_account(item):
+                self.needs_signin.signin_required(item)
+            # The rest of the queue does not wait for the sign-in.
+            if auto_advance and not self._approved:
+                self._advance()
             return
         reason = None
         if outcome == PrepareOutcome.INCOMPLETE:
@@ -427,6 +436,10 @@ class QueueService:
         self._publish(item)
         logger.info("Queue item %s is ready: %s fields filled, %s left",
                     item.id, len(result.filled), len(unfilled))
+        # These two outcomes are only reached inside the signed-in form (SAD 13.6).
+        if (outcome != PrepareOutcome.HUMAN_CHECK and self.needs_signin is not None
+                and self._uses_account(item)):
+            self.needs_signin.signed_in(item)
 
     def _look(self, watch: _Watch) -> None:
         """One read-only look at the open page, to learn what the owner's Submit did."""
@@ -626,6 +639,9 @@ class QueueService:
         except AlreadyApplied:
             logger.info("Queue item %s already has an application", item.id)
             return None
+
+    def _uses_account(self, item: QueueItem) -> bool:
+        return getattr(self.preparers.get(item.platform), "uses_account", False)
 
     def _is_allowed(self, url: str) -> bool:
         try:
