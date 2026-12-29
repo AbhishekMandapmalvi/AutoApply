@@ -83,7 +83,9 @@ def test_choices_have_names_and_counts(ui_page):
     rows = ui_page.locator("#postings-filter-country-list .multi-select-row")
     assert [" ".join(text.split()) for text in rows.all_inner_texts()] == [
         "United States (7)", "United Kingdom (2)", "Not stated (1)"]
-    assert "Hide jobs that say no (8)" in control(ui_page, "sponsorship").inner_text()
+    assert " ".join(ui_page.locator(".postings-filter-hide").inner_text().split()) == (
+        "Hide jobs that Say they do not sponsor visas (2) Take only US citizens (2)"
+        " Take only US citizens and permanent residents (4) Need a security clearance (3)")
     assert "Senior or lead (2)" in " ".join(
         ui_page.locator(".postings-filter-level").inner_text().split())
     assert choices(ui_page, "company_id") == ["<b>Acme</b>(10)"]
@@ -99,7 +101,7 @@ def test_filters_combine_in_one_request(ui_page):
     pick(ui_page, "city", "US/New York/Albany")
     ui_page.get_by_label("Senior or lead").check()
     ui_page.get_by_label("Entry, associate or junior").check()
-    control(ui_page, "sponsorship").select_option("not_refused")
+    ui_page.get_by_label("Say they do not sponsor visas").check()
     ui_page.locator(".postings-filters").get_by_label("Remote only").check()
     expected = {"matching": "true", "q": ["program manager", "product manager"],
                 "country": ["US", "GB"], "region": ["US/New York", "US/Oregon"],
@@ -212,7 +214,7 @@ def test_every_key_used_exists(locale):
     source = "".join((ROOT / "static/js" / name).read_text(encoding="utf-8")
                      for name in ("postings-filters.js", "multi-select.js"))
     used = set(re.findall(r"'postings-filters\.([a-z_]+)'", source))
-    used |= {"title", "clear", "role", "country", "region", "city", "sponsorship", "company",
+    used |= {"title", "clear", "role", "country", "region", "city", "no_sponsorship", "company",
              "scope", "level", "remote", "hint", "notice", "change"}
     used |= {f"level_{v['value']}" for v in OPTIONS["levels"]}
     used |= {"limits"} | {f"limit_{v['value']}" for v in OPTIONS["limits"]}
@@ -370,12 +372,30 @@ def test_jobs_open_only_to_some_can_be_hidden(ui_page):
     limited = {**posting(1), "limited_to": ["citizen", "clearance"]}
     _, calls = start(ui_page, postings=[limited, posting(2)])
     row = ui_page.locator(".postings-filter-hide")
-    assert "US citizens and permanent residents (4)" in " ".join(row.inner_text().split())
     texts = [t for t in ui_page.locator(".postings-visa").all_inner_texts() if t]
     assert texts == ["Open only to US citizens. Needs a security clearance, or that you can get one"]
-    row.get_by_label("People who have or can get a security clearance").check()
+    row.get_by_label("Need a security clearance").check()
     row.locator('input[value="citizen"]').check()
     assert asked(ui_page, calls) == {"matching": "true", "hide": "citizen,clearance"}
     assert puts(calls)[-1]["hide"] == ["citizen", "clearance"]
     ui_page.get_by_role("button", name="Clear filters").click()
     assert puts(calls)[-1]["hide"] == []
+
+
+@pytest.mark.parametrize(("saved", "ticked"), [("not_refused", True), ("offered", False),
+                                               ("refused", False)])
+def test_a_saved_sponsorship_choice_carries_over_or_is_cleared(ui_page, saved, ticked):
+    api = {"GET /api/postings": {"items": [], "total": 0}, "GET /api/postings/filters": OPTIONS,
+           f"GET {SAVED}": {"filter": {**US, "sponsorship": saved}}}
+    calls = open_ui(ui_page, api)
+    show_screen(ui_page, "postings")
+    query = asked(ui_page, calls)
+    box = ui_page.get_by_label("Say they do not sponsor visas")
+    assert box.is_checked() is ticked
+    assert query.get("sponsorship") == ("not_refused" if ticked else None)
+    # What the panel cannot show does not go on filtering in the app either.
+    assert puts(calls) == ([] if ticked else [US])
+    if ticked:
+        box.uncheck()
+        ui_page.wait_for_timeout(300)
+        assert puts(calls) == [US]

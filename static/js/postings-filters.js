@@ -29,6 +29,10 @@ let sending = false;
 let unsent = false;
 let notices = [];
 
+// The panel can only hide jobs that refuse sponsorship. Another choice, from an earlier
+// version, would go on filtering unseen, so it is dropped.
+const offeredHere = sponsorship => (sponsorship === 'not_refused' ? sponsorship : '');
+
 function load() {
   let saved = null;
   try {
@@ -45,6 +49,7 @@ function load() {
   }
   result.level = Array.isArray(saved.level) ? LEVELS.filter(v => saved.level.includes(v)) : [];
   result.hide = Array.isArray(saved.hide) ? LIMITS.filter(v => saved.hide.includes(v)) : [];
+  result.sponsorship = offeredHere(result.sponsorship);
   if (result.scope !== 'all') result.scope = 'matching';
   return result;
 }
@@ -117,7 +122,13 @@ async function restore() {
     return;
   }
   const before = query();
-  values = { ...values, ...saved, company_id: saved.company_id.map(String) };
+  values = {
+    ...values,
+    ...saved,
+    company_id: saved.company_id.map(String),
+    sponsorship: offeredHere(saved.sponsorship),
+  };
+  if (values.sponsorship !== saved.sponsorship) send();
   save();
   show();
   if (query() !== before) changed();
@@ -171,7 +182,8 @@ function show() {
   fields.level.forEach(box => { box.checked = values.level.includes(box.value); });
   fields.hide.forEach(box => { box.checked = values.hide.includes(box.value); });
   fields.remote.checked = values.remote;
-  ['scope', 'sponsorship'].forEach(name => { fields[name].value = values[name]; });
+  fields.sponsorship.checked = values.sponsorship === 'not_refused';
+  fields.scope.value = values.scope;
   const placed = values.country.some(code => code !== 'unstated');
   fields.region.setDisabled(!placed);
   fields.city.setDisabled(!placed);
@@ -322,20 +334,19 @@ export function init(parent, onChange) {
   several('country', 'country', grid);
   several('region', 'region', grid);
   several('city', 'city', grid);
-  select('sponsorship', 'sponsorship', grid);
   several('company_id', 'company', grid);
 
   fields.level = checks('level', 'level', 'level_', LEVELS, panel);
   fields.hide = checks('hide', 'limits', 'limit_', LIMITS, panel);
+  const hiding = fields.hide[0].closest('fieldset');
+  fields.sponsorship = check(hiding, 'no_sponsorship', 'no_sponsorship',
+    on => set('sponsorship', on ? 'not_refused' : ''));
+  hiding.querySelector('legend').after(fields.sponsorship.parentNode);
   fields.remote = check(panel, 'remote', 'true', on => set('remote', on));
   text(el('p', 'form-hint', panel), 'hint');
   fillOptions({});
   show();
   restore();
-}
-
-function counted(label, count) {
-  return count === undefined ? label : t('postings-filters.counted', { label, count });
 }
 
 function countryName(code) {
@@ -373,7 +384,6 @@ function fill(name, items) {
 }
 
 function fillOptions(data) {
-  const any = ['', t('postings-filters.any')];
   const list = (items, name) => (items || []).map(i => (
     { value: String(i.value), label: name(i), count: i.count }));
   fill('scope', [['matching', t('postings-filters.scope_matching')],
@@ -383,11 +393,6 @@ function fillOptions(data) {
   fields.city.setItems(list(data.cities, i => placeName(i.value)));
   fields.company_id.setItems(list(data.companies, i => i.label));
   const said = Object.fromEntries((data.sponsorship || []).map(i => [i.value, i.count]));
-  const open = said.offered === undefined ? undefined : said.offered + said.unstated;
-  fill('sponsorship', [any,
-    ['not_refused', counted(t('postings-filters.sponsorship_not_refused'), open)],
-    ['offered', counted(t('postings-filters.sponsorship_offered'), said.offered)],
-    ['refused', counted(t('postings-filters.sponsorship_refused'), said.refused)]]);
   const levels = Object.fromEntries((data.levels || []).map(i => [i.value, i.count]));
   const note = (box, count) => {
     box.parentNode.querySelector('.postings-filter-count').textContent =
@@ -396,6 +401,7 @@ function fillOptions(data) {
   fields.level.forEach(box => note(box, levels[box.value]));
   const limits = Object.fromEntries((data.limits || []).map(i => [i.value, i.count]));
   fields.hide.forEach(box => note(box, limits[box.value]));
+  note(fields.sponsorship, said.refused);
   note(fields.remote, data.remote);
 }
 
