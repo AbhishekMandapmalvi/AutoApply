@@ -1,2 +1,33 @@
-/* watchlist screen styles. Scaffold stub (#130); owned by #143.
-   Prefix classes with the area name and honour prefers-reduced-motion. */
+/* watchlist screen styles (#143). Buttons, cards, badges and fields come from main.css. */
+.watchlist-add { margin-bottom: 16px; }
+.watchlist-fields { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+.watchlist-field { flex: 1 1 240px; }
+.watchlist-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.watchlist-actions [aria-disabled="true"] { opacity: .5; cursor: progress; }
+
+.watchlist-hint { color: var(--text-dim); font-size: .85rem; }
+.watchlist-error { color: var(--danger); font-size: .9rem; margin-top: 6px; }
+.watchlist-loading,
+.watchlist-empty { color: var(--text-dim); text-align: center; padding: 24px 0; }
+.watchlist-load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+
+.watchlist-list { list-style: none; display: flex; flex-direction: column; gap: 12px; margin: 0 0 16px; padding: 0; }
+.watchlist-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.watchlist-head h3 { margin: 0; overflow-wrap: anywhere; }
+.watchlist-status:not(.ok):not(.warn):not(.err) { border: 1px solid var(--border); color: var(--text-dim); }
+.watchlist-details { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: .9rem; margin: 0; }
+.watchlist-details dt { color: var(--text-dim); }
+.watchlist-details dd { margin: 0; overflow-wrap: anywhere; }
+.watchlist-details a { color: var(--info); }
+.watchlist-details a:focus-visible,
+.watchlist-check input:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.watchlist-reason,
+.watchlist-signin,
+.watchlist-paused { color: var(--warning); font-size: .9rem; margin-top: 6px; }
+.watchlist-unattended { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; }
+.watchlist-check { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; }
+.watchlist-edit { margin-top: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #watchlist-root * { transition: none !important; animation: none !important; }
+}
