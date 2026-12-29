@@ -249,6 +249,20 @@ def _add_security_headers(response):
 
 
 # ---------------------------------------------------------------------------
+# Socket.IO origin check
+# ---------------------------------------------------------------------------
+
+def _is_allowed_socket_origin(origin: str | None, environ: dict) -> bool:
+    """Allow only the dashboard's own origin on the port being served.
+
+    ``SERVER_PORT`` is set by the server from its listening socket, so this
+    stays exact even though the port is chosen after the app is created.
+    """
+    port = environ.get("SERVER_PORT")
+    return origin in (f"http://localhost:{port}", f"http://127.0.0.1:{port}")
+
+
+# ---------------------------------------------------------------------------
 # Application factory
 # ---------------------------------------------------------------------------
 
@@ -259,7 +273,7 @@ def create_app() -> tuple[Flask, SocketIO]:
 
     sio = SocketIO(
         flask_app,
-        cors_allowed_origins=["http://localhost:*", "http://127.0.0.1:*"],
+        cors_allowed_origins=_is_allowed_socket_origin,
         async_mode="gevent",
     )
 
