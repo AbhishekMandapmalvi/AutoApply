@@ -469,15 +469,17 @@ class QueueService:
         if url is None:
             raise _NotAllowed
         self.guard.wait_turn(url)
+        questions = self._questions(item)
+        form = questions.questions if questions else ()
         request = PrepareRequest(
             item=item,
             url=url,
             resume_path=self.resume.path(),
-            resolve=lambda question: self.coverage.resolve(question, item.company),
+            resolve=lambda question: self.coverage.resolve(question, item.company, form),
             is_approved=lambda text: (
                 self.legal.require(item.company, text).status == "approved"),
             is_allowed=self._is_allowed,
-            questions=self._questions(item),
+            questions=questions,
         )
 
         def fill(page) -> tuple[PrepareResult, str | None]:

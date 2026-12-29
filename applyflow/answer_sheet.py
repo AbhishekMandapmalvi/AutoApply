@@ -26,7 +26,7 @@ from answers.coverage import (
     _is_resume,
     _legal_text,
     _outdated,
-    _suffix,
+    _suffixes,
 )
 from answers.models import (
     SENSITIVE_CATEGORIES,
@@ -142,7 +142,8 @@ class AnswerSheetService:
             entries = self._stored_entries(item, posting)
             texts: list[dict] = []
         else:
-            entries = [self._question_entry(q, item.company, resume) for q in found.questions]
+            entries = [self._question_entry(q, item.company, resume, found.questions)
+                       for q in found.questions]
             texts = [self._legal_entry(item.company, x.text, x.required)
                      for x in found.legal_texts]
         return {
@@ -184,8 +185,8 @@ class AnswerSheetService:
             return None
         return {"path": str(path), "name": path.name}
 
-    def _question_entry(self, question: Question, company: str,
-                        resume: dict | None) -> dict:
+    def _question_entry(self, question: Question, company: str, resume: dict | None,
+                        form: tuple[Question, ...]) -> dict:
         question = _classified(question)
         value = None
         sensitive = question.category in SENSITIVE_CATEGORIES
@@ -193,7 +194,7 @@ class AnswerSheetService:
             if resume and _is_resume(question):
                 value = resume["name"]
         elif question.field_type != FieldType.UNSUPPORTED:
-            result = self.coverage.resolve(question, company)
+            result = self.coverage.resolve(question, company, form)
             if result.status == MatchStatus.FILLED:
                 value = _display(question, result.value)
                 sensitive = sensitive or self._sensitive_answer(result)
@@ -224,7 +225,7 @@ class AnswerSheetService:
     def _stored_entries(self, item: QueueItem, posting: Posting | None) -> list[dict]:
         """For a form that could not be read ahead: the stored profile and standing
         answers, each put to resolve() as if the form asked it."""
-        here = _suffix(posting) if posting else None
+        here = _suffixes(posting) if posting else ()
         company = normalise_question(item.company)
         entries: dict[str, dict] = {}
         for answer in self.answers.list_all():

@@ -13,6 +13,7 @@ import unicodedata
 from collections.abc import Iterator, Sequence
 from datetime import date
 from difflib import SequenceMatcher
+from functools import lru_cache
 from typing import Any
 
 from answers.models import (
@@ -181,6 +182,16 @@ def _sure(question: Question, usable: Sequence[Answer]) -> Iterator[tuple[str, A
             yield "alias", answer
 
 
+@lru_cache(maxsize=20_000)
+def _similarity(asked: str, known: str) -> float:
+    """The exact ratio if it reaches NEAR_THRESHOLD, else 0; the quick ratios are upper
+    bounds of it."""
+    pair = SequenceMatcher(None, asked, known, autojunk=False)
+    if pair.real_quick_ratio() < NEAR_THRESHOLD or pair.quick_ratio() < NEAR_THRESHOLD:
+        return 0.0
+    return pair.ratio()
+
+
 def _near(question: Question, usable: Sequence[Answer], category: Category) -> MatchResult:
     """A similar stored question: offered for confirmation, never filled."""
     asked = normalise_question(question.label)
@@ -189,7 +200,7 @@ def _near(question: Question, usable: Sequence[Answer], category: Category) -> M
         if not asked or asked in answer.rejected:
             continue
         ratio = max(
-            SequenceMatcher(None, asked, known, autojunk=False).ratio()
+            _similarity(asked, known)
             for known in (normalise_question(answer.question), *answer.aliases)
         )
         if ratio >= NEAR_THRESHOLD:

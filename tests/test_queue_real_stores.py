@@ -139,7 +139,7 @@ class World:
         return QueueService(
             store=QueueStore(self.path), postings=self.postings, watchlist=self.watchlist,
             coverage=SimpleNamespace(
-                resolve=lambda question, company: self.stored.resolve(question)),
+                resolve=lambda question, company, form=(): self.stored.resolve(question)),
             coverage_store=SimpleNamespace(get=lambda i: coverage,
                                            get_questions=lambda i, v: self.questions),
             legal=LegalApprovals(self.path, EventBus()),

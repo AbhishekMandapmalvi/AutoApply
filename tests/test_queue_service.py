@@ -285,7 +285,7 @@ def build(tmp_path, **overrides):
         "store": store,
         "postings": postings,
         "watchlist": SimpleNamespace(get=lambda i: watched(postings, i)),
-        "coverage": SimpleNamespace(resolve=lambda q, company: (q.field_name, company)),
+        "coverage": SimpleNamespace(resolve=lambda q, company, form=(): (q.field_name, company)),
         "coverage_store": SimpleNamespace(rows=coverage, get=coverage.get,
                                           get_questions=lambda i, v: None),
         "legal": SimpleNamespace(require=lambda company, text: SimpleNamespace(

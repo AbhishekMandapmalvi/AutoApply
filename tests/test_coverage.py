@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import NamedTuple
 
 import pytest
 
-from answers.coverage import CoverageService
-from answers.matching import Matcher
+from answers import shared
+from answers.coverage import CoverageService, _with_place
+from answers.matching import Matcher, classify_category
 from answers.models import (
     Answer,
     Category,
@@ -29,10 +31,17 @@ from monitor.models import Platform, Posting, PostingRecord
 from tests.real_fixtures import load_fixture
 
 
+def classified(question):
+    return replace(question, category=classify_category(
+        question.label, " ".join([question.description, *(o.label for o in question.options)]),
+        question.category))
+
+
 class Known(NamedTuple):
     question: str            # normalised
     result: MatchResult
     company: str | None = None
+    key: str | None = None
 
 
 class FakeMatcher:
@@ -310,12 +319,19 @@ def test_every_required_question_of_a_saved_list_is_accounted_for(board):
     assert result.required_total == len(required)
     assert accounted(result) <= result.required_total
     listed = {g.field_name for g in result.gaps}
+    asked = {g.question for g in result.gaps}
     pending_texts = [text for _, text in service.legal.queued]
     for question in required:
         answered = (normalise_question(question.label) in answers
                     or question.field_name == "resume")
         legal = any(text.startswith(question.label + "\n") for text in pending_texts)
-        assert answered or legal or question.field_name in listed, question.label
+        placed = _with_place(classified(question), posting())
+        same = shared.identify(placed, "Acme")
+        # One entry may stand for several fields.
+        merged = placed.label in asked or (same is not None and same.question in asked)
+        waits = shared.follows(question) is not None
+        assert (answered or legal or merged or waits
+                or question.field_name in listed), question.label
     assert result.status == "gaps"
 
 
@@ -352,10 +368,10 @@ def test_an_answer_for_one_country_does_not_fill_another():
     first = service.refresh_posting(1)
     assert first.required_filled == 0
     gap = first.gaps[0]
-    assert gap.question == f"{WORK} (job location: Remote - United States)"
+    assert gap.question == "Are you legally authorized to work in the United States?"
     assert gap.field_name == question.field_name
 
-    answers.append(stored(gap.question, answer_id=2))
+    answers.append(replace(stored(gap.question, answer_id=2), key="shared.work_authorization.US"))
     assert service.refresh_posting(1).status == "complete"
     assert service.refresh_posting(3).status == "complete"
     other = service.refresh_posting(2)
@@ -373,24 +389,30 @@ def test_an_answer_for_one_country_does_not_fill_another():
 ])
 def test_saved_questions_about_an_unnamed_place_are_qualified(board, start):
     service, _ = real([real_question(board, start)], [], [posting(location="Berlin")])
-    assert service.refresh_posting(1).gaps[0].question.endswith(" (job location: Berlin)")
+    question = service.refresh_posting(1).gaps[0].question
+    assert question.endswith((" (job location: Germany)", " in Germany?"))
 
 
-@pytest.mark.parametrize(("label", "qualified"), [
-    ("Are you legally authorized to work?", True),
-    ("Do you require sponsorship?", True),
-    ("Are you authorized to work in the United States?", False),
-    ("Do you require sponsorship to work in the U.S.?", False),
-    ("Do you have the right to work in the UK?", False),
-    ("Are you authorized to work in Canada?", False),
-    ("Are you authorized to work in the US or the country where this role is based?", True),
-    ("Would you require sponsorship from us?", True),
+HERE = " (job location: United States)"
+IN_US = "Are you legally authorized to work in the United States?"
+
+
+@pytest.mark.parametrize(("label", "expected"), [
+    ("Are you legally authorized to work?", IN_US),
+    ("Do you require sponsorship?", "Do you require sponsorship?" + HERE),
+    ("Are you authorized to work in the United States?", IN_US),
+    ("Do you require sponsorship to work in the U.S.?",
+     "Do you require sponsorship to work in the U.S.?"),
+    ("Do you have the right to work in the UK?",
+     "Are you legally authorized to work in the United Kingdom?"),
+    ("Are you authorized to work in Canada?", "Are you legally authorized to work in Canada?"),
+    ("Are you authorized to work in the US or the country where this role is based?", IN_US),
+    ("Would you require sponsorship from us?", "Would you require sponsorship from us?" + HERE),
 ])
-def test_only_a_named_country_is_left_alone(label, qualified):
+def test_the_right_to_work_is_asked_by_country(label, expected):
     service, _ = real([q("a", label, FieldType.SINGLE_SELECT, options=YES_NO)], [],
                       [posting()])
-    question = service.refresh_posting(1).gaps[0].question
-    assert question == (f"{label} (job location: Austin, TX)" if qualified else label)
+    assert service.refresh_posting(1).gaps[0].question == expected
 
 
 def test_a_saved_question_naming_a_country_is_left_alone():
@@ -412,8 +434,8 @@ def test_a_changed_location_is_qualified_again():
     service.refresh_posting(1)
     assert reader.calls == 1
     service.postings.items[1] = posting(location="Paris")
-    assert service.refresh_posting(1).gaps[0].question.endswith("(job location: Paris)")
-    assert reader.calls == 2
+    assert service.refresh_posting(1).gaps[0].question.endswith("(job location: France)")
+    assert reader.calls == 1          # only the label changes
 
 
 def test_option_labels_decide_the_category():
@@ -432,3 +454,88 @@ def test_a_legal_choice_fills_only_from_the_same_company(company, status):
     answer = stored(question.label, company=company, category=Category.LEGAL)
     service, _ = real([question], [answer], [posting()])
     assert service.refresh_posting(1).status == status
+
+
+# ---- fewer questions (#220) ---------------------------------------------------------------
+
+SPONSOR = "Will you now or in the future require sponsorship for employment visa status?"
+KIND = "If yes, what kind of sponsorship will you require?"
+
+
+def select(name, label, options=YES_NO, required=True):
+    return q(name, label, FieldType.SINGLE_SELECT, options=options, required=required)
+
+
+def keyed(key, value, answer_id=1, company=None):
+    return replace(stored("asked before", value, company=company, answer_id=answer_id), key=key)
+
+
+def test_cities_of_one_country_share_an_entry_and_several_countries_do_not():
+    places = [posting(1, location="Austin, TX"), posting(2, location="New York, NY"),
+              posting(3, location="Paris, France"), posting(4, location="Austin, TX; Toronto, Canada")]
+    service, _ = real([select("a", SPONSOR)], [], places)
+    asked = [service.refresh_posting(i).gaps[0].question for i in (1, 2, 3, 4)]
+    assert asked[0] == asked[1] == (
+        "Will you now or in the future require visa sponsorship to work in the United States?")
+    assert asked[2].endswith("to work in France?")
+    assert asked[3].endswith("(job location: Austin, TX; Toronto, Canada)")
+
+
+def test_two_fields_asking_the_same_are_one_entry():
+    service, _ = real([select("a", "Are you legally authorized to work in the United States?"),
+                       select("b", "Do you have the right to work in the US?")], [], [posting()])
+    result = service.refresh_posting(1)
+    assert (result.required_total, result.required_filled, len(result.gaps)) == (2, 0, 1)
+
+
+@pytest.mark.parametrize(("sponsor", "filled", "open_questions"), [
+    ("No", 2, []), ("Yes", 1, [KIND + HERE]), (None, 0, None)])
+def test_a_follow_up_waits_for_its_question(sponsor, filled, open_questions):
+    answers = [keyed("shared.requires_sponsorship.US", sponsor)] if sponsor else []
+    service, _ = real([select("a", SPONSOR), q("b", KIND)], answers, [posting()])
+    result = service.refresh_posting(1)
+    assert result.required_filled == filled
+    if sponsor is None:
+        assert [g.field_name for g in result.gaps] == ["a"]      # the follow-up is not asked yet
+        assert result.status == "gaps"
+    else:
+        assert [g.question for g in result.gaps] == open_questions
+        assert result.status == ("gaps" if open_questions else "complete")
+
+
+def test_a_follow_up_that_does_not_apply_says_so_on_the_form():
+    form = [select("a", SPONSOR + HERE), q("b", KIND + HERE)]
+    service, _ = real(form, [keyed("shared.requires_sponsorship.US", "No")], [posting()])
+    assert service.resolve(form[1], "Acme", form).value == "N/A"
+    assert service.resolve(form[1], "Acme").status == MatchStatus.NEEDS_ANSWER
+    optional = [form[0], replace(form[1], required=False)]
+    assert service.resolve(optional[1], "Acme", optional).status == MatchStatus.NEEDS_ANSWER
+
+
+def test_a_stored_answer_that_does_not_fit_asks_in_the_form_s_words():
+    label = "How did you hear about this job?"
+    options = (Option("Job board", "1"), Option("University", "2"))
+    service, _ = real([select("a", label, options)],
+                      [keyed("shared.heard_from", "LinkedIn")], [posting()])
+    gap = service.refresh_posting(1).gaps[0]
+    assert (gap.question, gap.options) == (label, options)
+
+
+def test_never_worked_there_is_not_said_to_the_present_employer():
+    answers = [keyed("shared.worked_before", "No")]
+    service, _ = real([select("a", "Have you ever worked for Acme before?")], answers, [posting()])
+    assert service.refresh_posting(1).status == "complete"
+    answers.append(keyed("shared.current_company", "ACME", 2))
+    assert service.refresh_posting(1).status == "gaps"
+
+
+def test_a_recheck_uses_only_saved_questions_and_asks_what_now_applies():
+    answers = []
+    service, reader = real([select("a", SPONSOR), q("b", KIND)], answers, [posting()])
+    assert service.recheck(1) is None                    # nothing saved yet
+    service.refresh_posting(1)
+    answers.append(keyed("shared.requires_sponsorship.US", "Yes"))
+    after = service.recheck(1)
+    assert (after.status, [g.question for g in after.gaps]) == ("gaps", [KIND + HERE])
+    assert service.store.saved[1] == after
+    assert reader.calls == 1

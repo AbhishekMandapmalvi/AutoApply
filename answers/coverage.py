@@ -9,11 +9,13 @@ from __future__ import annotations
 import logging
 import re
 import threading
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 
+from answers import shared
 from answers.matching import Matcher, classify_category
 from answers.models import (
+    Answer,
     Category,
     Coverage,
     FieldType,
@@ -26,7 +28,9 @@ from answers.models import (
     question_key,
 )
 from answers.protocols import QuestionReader
+from answers.shared import LOCATION_QUALIFIER
 from core.events import EventBus
+from core.job_facets import country_in, country_name, read_places
 from core.request_guard import GuardError
 from db.errors import NotFound
 from monitor.models import FeedError, Posting
@@ -45,8 +49,7 @@ COVERAGE_LOCK = threading.RLock()
 
 # A question about "the country of this role" means something else on each
 # posting: its label gets the posting's location, so that an answer is stored and
-# reused per location.
-LOCATION_QUALIFIER = " (job location: "
+# reused per location. The right to work is a matter of the country, not of the city.
 _PLACE = r"(?:countr\w+|location\w*|jurisdiction\w*|region|office)"
 _HERE = r"(?:appl\w+|this (?:role|job|position)|posted|posting|based|located|selected|listed)"
 _UNNAMED_PLACE = re.compile(
@@ -96,7 +99,8 @@ def _depends_on_location(question: Question) -> bool:
         return False
     if _UNNAMED_PLACE.search(label):
         return True
-    if _NAMED_ABBREVIATION.search(question.label) or _NAMED_COUNTRY.search(label):
+    if (_NAMED_ABBREVIATION.search(question.label) or _NAMED_COUNTRY.search(label)
+            or country_in(question.label)):
         return False
     return work_right or bool(_MENTIONS_PLACE.search(label))
 
@@ -106,23 +110,60 @@ def _suffix(posting: Posting) -> str:
     return f"{LOCATION_QUALIFIER}{location or f'unknown location, posting {posting.id}'})"
 
 
+def _country_suffix(posting: Posting) -> str | None:
+    """None unless every place of the posting is known to be in the same country."""
+    countries = {place.country for place in read_places(posting.record.location)}
+    code = countries.pop() if len(countries) == 1 else None
+    return f"{LOCATION_QUALIFIER}{country_name(code)})" if code else None
+
+
+def _suffixes(posting: Posting) -> tuple[str, ...]:
+    """What the labels of this posting's place questions may end with."""
+    return tuple(s for s in (_suffix(posting), _country_suffix(posting)) if s)
+
+
+def _with_place(question: Question, posting: Posting) -> Question:
+    if not _depends_on_location(_classified(question)):
+        return question
+    suffix = None
+    if _WORK_RIGHT.search(normalise_question(question.label)):
+        suffix = _country_suffix(posting)
+    return replace(question, label=question.label + (suffix or _suffix(posting)))
+
+
 def _qualified(found: QuestionSet, posting: Posting) -> QuestionSet:
     """The set as saved, matched and listed. Field names do not change."""
-    suffix = _suffix(posting)
-    return replace(found, questions=tuple(
-        replace(q, label=q.label + suffix) if _depends_on_location(_classified(q)) else q
-        for q in found.questions))
+    return replace(found, questions=tuple(_with_place(q, posting) for q in found.questions))
 
 
 def _outdated(found: QuestionSet, posting: Posting) -> bool:
-    """Saved for a location the posting no longer has."""
-    suffix = _suffix(posting)
-    return any(LOCATION_QUALIFIER in q.label and not q.label.endswith(suffix)
+    """Saved for a location the posting no longer has, or before the right to work was
+    kept by country."""
+    return any(LOCATION_QUALIFIER in q.label
+               and q.label != _with_place(_unqualified(q), posting).label
                for q in found.questions)
 
 
 def _unqualified(question: Question) -> Question:
     return replace(question, label=question.label.split(LOCATION_QUALIFIER)[0])
+
+
+def _by_key(answers, company: str) -> dict[str, Answer]:
+    """Stored answers by key; one for this company goes before one for every company."""
+    here = normalise_question(company)
+    found: dict[str, Answer] = {}
+    for answer in answers:
+        if answer.key and (answer.company is None or normalise_question(answer.company) == here):
+            if answer.key not in found or answer.company:
+                found[answer.key] = answer
+    return found
+
+
+def _is_current_company(stored: Mapping[str, Answer], company: str) -> bool:
+    """"Never worked there" cannot hold for the owner's present employer."""
+    current = stored.get("shared.current_company")
+    return current is not None and (
+        normalise_question(str(current.value)) == normalise_question(company))
 
 
 def _is_acknowledgement(question: Question) -> bool:
@@ -182,6 +223,14 @@ class CoverageService:
         self.store.save(coverage)
         return coverage
 
+    def recheck(self, posting_id: int) -> Coverage | None:
+        """Compute and save again from the saved questions, without the network. None if
+        there are none for the posting's current version. NotFound passes through."""
+        with COVERAGE_LOCK:
+            posting = self.postings.get(posting_id)
+            found = self._page_questions(posting)
+            return None if found is None else self._save(self._compute(posting, found))
+
     def refresh_all(self) -> int:
         """Every actionable posting. Refetch questions only when the posting version
         (updated_at, else first_seen_at) changed. Publishes coverage_updated."""
@@ -198,10 +247,80 @@ class CoverageService:
         self.bus.publish("coverage_updated", {"postings": done})
         return done
 
-    def resolve(self, question: Question, company: str) -> MatchResult:
+    def resolve(self, question: Question, company: str,
+                form: Sequence[Question] = (),
+                stored: Sequence[Answer] | None = None) -> MatchResult:
         """classify_category, then match against the current store. Legal
         acknowledgements are filled only through approvals. A question about an
-        unnamed place is filled only once its label says which place."""
+        unnamed place is filled only once its label says which place. With `form`, all
+        questions in order, a follow-up that does not apply is filled with 'N/A'.
+        `stored`: all stored answers, if already read."""
+        stored = self.answers.list_all() if stored is None else stored
+        result = self._resolve(question, company, stored)
+        if (result.status != MatchStatus.FILLED and question.required
+                and _classified(question).category != Category.LEGAL
+                and self._applies(question, company, form, stored) is False):
+            value = shared.not_applicable(question)
+            if value is not None:
+                return MatchResult(MatchStatus.FILLED, "not_applicable", 1.0, value)
+        return result
+
+    def _applies(self, question: Question, company: str, form: Sequence[Question],
+                 stored: Sequence[Answer]) -> bool | None:
+        """Whether a follow-up ("If yes, ...") applies. None: it is no follow-up, or the
+        question before it has no answer yet or none that reads as yes or no."""
+        wanted = shared.follows(question)
+        parent = self._parent(question, form) if wanted else None
+        if parent is None:
+            return None
+        result = self._resolve(parent, company, stored)
+        said = (shared.polarity(parent, result.value)
+                if result.status == MatchStatus.FILLED else None)
+        return None if said is None else said == wanted
+
+    @staticmethod
+    def _parent(question: Question, form: Sequence[Question]) -> Question | None:
+        """The question a follow-up refers to: the nearest one above that is none itself."""
+        names = [q.field_name for q in form]
+        if question.field_name not in names:
+            return None
+        above = form[:names.index(question.field_name)]
+        return next((q for q in reversed(above) if shared.follows(q) is None), None)
+
+    def _waits(self, question: Question, company: str, form: Sequence[Question],
+               stored: Sequence[Answer]) -> bool:
+        """Whether a follow-up need not be asked yet: a required question before it is
+        still open, and decides whether it applies."""
+        parent = self._parent(question, form) if shared.follows(question) else None
+        return (parent is not None and parent.required
+                and self._resolve(parent, company, stored).status != MatchStatus.FILLED)
+
+    def _shared(self, question: Question, company: str, answers) -> MatchResult | None:
+        """The answer to the same question in other words."""
+        same = shared.identify(question, company)
+        if same is None:
+            return None
+        stored = _by_key(answers, company)
+        if same.only and _is_current_company(stored, company):
+            return None
+        found = shared.fill(same, question, stored)
+        if found is None:
+            return None
+        return MatchResult(MatchStatus.FILLED, "shared", 1.0, *found)
+
+    def _asked(self, question: Question, company: str,
+               stored: Sequence[Answer]) -> Question:
+        """What the owner is asked: the shared question while it has no answer, else the
+        form's own, because the stored answer does not fit it."""
+        same = shared.identify(question, company)
+        asked = same.asked(question) if same else None
+        if same is None or asked is None:
+            return question
+        known = _by_key(stored, company)
+        return question if any(key in known for key in same.keys) else asked
+
+    def _resolve(self, question: Question, company: str,
+                 answers: Sequence[Answer]) -> MatchResult:
         question = _classified(question)
         if _is_acknowledgement(question):
             if self.legal.is_approved(company, _legal_text(question)):
@@ -211,13 +330,14 @@ class CoverageService:
             return MatchResult(MatchStatus.NEEDS_ANSWER, "protected")
         if LOCATION_QUALIFIER not in question.label and _depends_on_location(question):
             return MatchResult(MatchStatus.NEEDS_ANSWER, "protected")
-        answers = self.answers.list_all()
         if question.category == Category.LEGAL and question.field_type in _SELECTS:
             # A legal choice counts for the company it was answered for, no other.
             here = normalise_question(company)
             answers = [a for a in answers
                        if a.company and normalise_question(a.company) == here]
         result = self.matcher.match(question, answers, company=company)
+        if result.status != MatchStatus.FILLED:
+            result = self._shared(question, company, answers) or result
         if question.field_name == _FULL_NAME and result.status != MatchStatus.FILLED:
             return self._full_name(answers, company) or result
         return result
@@ -257,7 +377,7 @@ class CoverageService:
         self.bus.publish("coverage_updated", {"postings": 1})
 
     def _page_questions(self, posting: Posting) -> QuestionSet | None:
-        """What record_discovered saved, moved to the posting's current location."""
+        """The saved questions, moved to the posting's current location."""
         version = posting.record.updated_at or posting.first_seen_at
         cached: QuestionSet | None = self.store.get_questions(posting.id, version)
         if cached is None or not _outdated(cached, posting):
@@ -270,8 +390,8 @@ class CoverageService:
     def _questions(self, posting: Posting, reader: QuestionReader) -> QuestionSet:
         record = posting.record
         version = record.updated_at or posting.first_seen_at
-        cached: QuestionSet | None = self.store.get_questions(posting.id, version)
-        if cached is not None and not _outdated(cached, posting):
+        cached = self._page_questions(posting)
+        if cached is not None:
             return cached
         questions = _qualified(reader.fetch(record.board_id, record.posting_id), posting)
         self.store.save_questions(posting.id, version, questions)
@@ -290,9 +410,10 @@ class CoverageService:
             return Coverage(posting_id=posting.id, status="unknown")
 
         company = posting.company_name
-        total = filled = 0
-        gaps: list[Gap] = []
+        total = filled = waiting = 0
+        gaps: dict[str, Gap] = {}           # one question may stand for several fields
         pending: dict[int, None] = {}       # ordered, without repeats
+        stored = self.answers.list_all()
 
         for question in found.questions:
             if not question.required:
@@ -305,18 +426,23 @@ class CoverageService:
                     filled += 1
                     continue
             elif question.field_type != FieldType.UNSUPPORTED:
-                result = self.resolve(question, company)
+                result = self.resolve(question, company, found.questions, stored)
                 if result.status == MatchStatus.FILLED:
                     filled += 1
                     continue
                 if _is_acknowledgement(question):
                     pending[self.legal.require(company, _legal_text(question)).id] = None
                     continue
+                if self._waits(question, company, found.questions, stored):
+                    waiting += 1
+                    continue
                 if result.status == MatchStatus.CONFIRM:
                     suggestion = result
-            gaps.append(Gap(
-                question_key=question_key(question.label, question.field_type,
-                                          question.options),
+                else:
+                    question = self._asked(question, company, stored)
+            key = question_key(question.label, question.field_type, question.options)
+            gaps.setdefault(key, Gap(
+                question_key=key,
                 field_name=question.field_name,
                 question=question.label,
                 field_type=question.field_type,
@@ -326,6 +452,8 @@ class CoverageService:
                 suggestion_confidence=suggestion.confidence if suggestion else None,
             ))
 
+        if waiting:
+            logger.debug("Posting %s: %d follow-ups wait for an answer", posting.id, waiting)
         for legal_text in found.legal_texts:
             if not legal_text.required:
                 continue
@@ -340,6 +468,6 @@ class CoverageService:
             status="gaps" if filled < total else "complete",
             required_total=total,
             required_filled=filled,
-            gaps=tuple(gaps),
+            gaps=tuple(gaps.values()),
             legal_pending=tuple(pending),
         )

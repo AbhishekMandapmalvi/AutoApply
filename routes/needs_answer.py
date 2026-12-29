@@ -16,13 +16,12 @@ from typing import Any
 
 from flask import Blueprint, jsonify
 
+from answers import shared
 from answers.coverage import COVERAGE_LOCK
 from answers.models import (
     FIELD_KEY_MAP,
     Category,
     FieldType,
-    Gap,
-    MatchStatus,
     NewAnswer,
     Option,
     Question,
@@ -135,55 +134,32 @@ def _profile_key(question_key: str) -> str | None:
     return None
 
 
-def _recheck_gap(gap: Gap, company: str) -> Gap | None:
-    """None if the stored answers now fill the gap, else the gap with its current
-    near-match suggestion."""
+def _shared_key(item: dict) -> str | None:
+    """The key of the shared question the owner was asked, if it was one."""
     question = Question(
-        field_name=gap.field_name, label=gap.question, field_type=gap.field_type,
-        required=True, category=gap.category,
-        options=tuple(Option(o.label, o.value) for o in gap.options),
-    )
-    result = services().coverage.resolve(question, company)
-    if result.status == MatchStatus.FILLED:
+        field_name="", label=item["question"], field_type=FieldType(item["field_type"]),
+        required=True, category=Category(item["category"]),
+        options=tuple(Option(o["label"], o["value"]) for o in item["options"]))
+    same = shared.identify(question)
+    if same is None or same.question != item["question"]:
         return None
-    near = result.status == MatchStatus.CONFIRM
-    return replace(
-        gap,
-        suggestion_answer_id=result.answer_id if near else None,
-        suggestion_confidence=result.confidence if near else None,
-    )
+    return same.keys[0]
 
 
 def _recheck(item: dict) -> int:
-    """Re-match this question for every posting that needs it, using stored data only.
+    """Check again every posting that needs this question, using stored data only.
     Returns how many postings no longer need it."""
     svc = services()
-    store = svc.coverage_store
     key = item["question_key"]
-    companies = {p["id"]: p["company_name"] for p in item["postings"]}
     cleared = 0
-    for posting_id in store.postings_for(key):
-        coverage = store.get(posting_id)
-        if coverage is None:
+    for posting_id in svc.coverage_store.postings_for(key):
+        try:
+            coverage = svc.coverage.recheck(posting_id)
+        except NotFound:
+            logger.debug("Posting %s was removed meanwhile", posting_id)
             continue
-        company = companies.get(posting_id, "")
-        gaps: list[Gap] = []
-        filled = waiting = 0
-        for gap in coverage.gaps:
-            if gap.question_key != key:
-                gaps.append(gap)
-            elif (still := _recheck_gap(gap, company)) is None:
-                filled += 1
-            else:
-                gaps.append(still)
-                waiting += 1
-        store.save(replace(
-            coverage,
-            status="gaps" if gaps or coverage.legal_pending else "complete",
-            required_filled=coverage.required_filled + filled,
-            gaps=tuple(gaps),
-        ))
-        cleared += bool(filled) and not waiting
+        # None: the posting changed; the next check reads its form again.
+        cleared += coverage is not None and all(g.question_key != key for g in coverage.gaps)
     svc.bus.publish("answers_changed", {})
     return cleared
 
@@ -224,7 +200,9 @@ def answer_question():
         return api_error("invalid_value", 400)
 
     # A place-dependent answer must not become a profile value used everywhere.
-    key = None if PLACE_MARKER in item["question"] else _profile_key(item["question_key"])
+    key = _shared_key(item)
+    if key is None and PLACE_MARKER not in item["question"]:
+        key = _profile_key(item["question_key"])
     new = NewAnswer(
         kind="essay" if item["field_type"] == FieldType.LONG_TEXT else "standing",
         question=item["question"], value=value, value_type=value_type,

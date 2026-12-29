@@ -227,6 +227,25 @@ def read_places(location: str) -> tuple[Place, ...]:
     return tuple(unique)
 
 
+def country_name(code: str) -> str:
+    """'United States' for 'US'."""
+    return _title(next(name for name, known in _COUNTRY_NAMES.items() if known == code))
+
+
+_COUNTRY_ABBREVIATIONS = {"US": "US", "USA": "US", "UK": "GB"}
+
+
+def country_in(text: str) -> str | None:
+    """ISO code of the only country a sentence names, else None."""
+    words = " ".join(["", *re.findall(r"[^\W_]+", _fold(text)), ""]).replace(" new mexico ", " ")
+    found = {code for name, code in _COUNTRY_NAMES.items()
+             if len(name) > 3 and f" {name} " in words}
+    # "us" is also a word, so only capitals count.
+    plain = re.sub(r"\b([A-Z])\.\s?(?=[A-Z]\b)", r"\1", text)
+    found |= {_COUNTRY_ABBREVIATIONS[m] for m in re.findall(r"\b(?:USA?|UK)\b", plain)}
+    return found.pop() if len(found) == 1 else None
+
+
 _LEVEL_PATTERNS = tuple((level, re.compile(pattern)) for level, pattern in (
     ("intern", r"\b(?:intern|interns|internship|co-?op|apprentice(?:ship)?|working student)\b"),
     ("director", r"\b(?:director|vp|svp|evp|avp|vice president|chief|head of|head|president)\b"),
