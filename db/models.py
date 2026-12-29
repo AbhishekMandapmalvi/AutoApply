@@ -22,6 +22,8 @@ class Application(BaseModel):
     applied_at: str
     updated_at: str
     notes: str | None
+    source: str = "bot"  # bot | manual | queue
+    posting_id: int | None = None
 
 
 class ResumeVersion(BaseModel):
