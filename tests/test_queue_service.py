@@ -596,7 +596,7 @@ def test_released_item_is_no_longer_watched(svc):
     assert state(svc) == S.PREPARED and svc.evidence.rows == {}
 
 
-def test_confirmation_arriving_after_a_release_is_not_recorded(svc):
+def test_confirmation_arriving_after_a_release_still_counts(svc):
     ready(svc)
     original = svc.browser.run
 
@@ -607,7 +607,8 @@ def test_confirmation_arriving_after_a_release_is_not_recorded(svc):
 
     svc.browser.run = release_meanwhile
     look(svc, PageSignal.CONFIRMED, "Thank you")
-    assert state(svc) == S.PREPARED
+    assert (state(svc), reason(svc)) == (S.DISMISSED, "applied_by_hand")
+    assert svc.applications.statuses["job1"] == "applied"
 
 
 # -- owner actions ------------------------------------------------------------
