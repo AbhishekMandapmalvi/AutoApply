@@ -21,6 +21,7 @@ postings_bp = Blueprint("postings", __name__)
 
 MAX_SEEN_IDS = 200
 MAX_FILTER_TEXT = 100
+MAX_FILTER_VALUES = 100        # of one filter
 _FILTERS: dict[str, dict[str, Any]] = {
     "state": {value: value for value in (*STATES, "open")},
     "decision": {value: value for value in DECISIONS},
@@ -86,45 +87,64 @@ def _number(raw: str) -> int | None:
 
 
 def _checked(wanted: JobFilter) -> JobFilter | None:
-    """None if a value is not one the filters know."""
-    texts = (wanted.text, wanted.country, wanted.region, wanted.city)
-    if (any(len(text) > MAX_FILTER_TEXT for text in texts)
-            or wanted.country not in {"", UNSTATED, *COUNTRY_CODES}
+    """None if a value is not one the filters know. A region or city brings its country."""
+    places = wanted.regions | wanted.cities
+    if (any(len(group) > MAX_FILTER_VALUES for group in (
+                wanted.texts, wanted.countries, wanted.regions, wanted.cities, wanted.companies))
+            or any(len(text) > MAX_FILTER_TEXT for text in wanted.texts | places)
+            or not wanted.countries <= {UNSTATED, *COUNTRY_CODES}
+            or any(not all(path.split("/")) or path.count("/") != 1 for path in wanted.regions)
+            or any(path.count("/") != 2 or path.endswith("/") for path in wanted.cities)
+            or not {path.split("/")[0] for path in places} <= COUNTRY_CODES
             or not wanted.levels <= set(LEVELS)
             or wanted.sponsorship not in {"", "not_refused", *SPONSORSHIP}):
         return None
-    return wanted
+    return replace(wanted, countries=wanted.countries | {p.split("/")[0] for p in places})
+
+
+def _several(name: str) -> frozenset[str]:
+    return frozenset(v.strip() for v in request.args.getlist(name) if v.strip())
 
 
 def _job_filter() -> JobFilter | None:
     """The content filters of the request; None if one is unusable."""
-    args = {name: request.args.get(name, "").strip()
-            for name in ("q", "country", "region", "city", "level", "sponsorship", "remote")}
-    if args["remote"] not in {"", "true"}:
+    remote = request.args.get("remote", "")
+    companies = [_number(raw) for raw in _several("company_id")]
+    if remote not in {"", "true"} or None in companies:
         return None
     return _checked(JobFilter(
-        text=args["q"], country=args["country"], region=args["region"], city=args["city"],
-        levels=frozenset(v for v in args["level"].split(",") if v),
-        sponsorship=args["sponsorship"], remote=args["remote"] == "true",
+        texts=_several("q"), countries=_several("country"), regions=_several("region"),
+        cities=_several("city"), sponsorship=request.args.get("sponsorship", "").strip(),
+        levels=frozenset(v for raw in _several("level") for v in raw.split(",") if v),
+        remote=remote == "true", companies=frozenset(c for c in companies if c is not None),
     ))
 
 
 def _body_filter(body: dict) -> JobFilter | None:
-    """The filter of a JSON body; a missing field does not filter."""
+    """The filter of a JSON body; a missing field does not filter. A page opened before an
+    update may still send one value where there is a list now."""
     empty = JobFilter().as_json()
     if not set(body) <= set(empty):
         return None
     data = {**empty, **body}
-    company_id = data["company_id"]
-    if (not all(isinstance(data[n], str)
-                for n in ("q", "country", "region", "city", "sponsorship"))
+
+    def texts(value: Any) -> bool:
+        return isinstance(value, str) or (
+            isinstance(value, list) and all(isinstance(v, str) for v in value))
+
+    companies = data["company_id"]
+    if companies is not None and not isinstance(companies, list):
+        companies = [companies]
+    if (not all(texts(data[n]) for n in ("q", "country", "region", "city"))
+            or not isinstance(data["sponsorship"], str)
             or not isinstance(data["remote"], bool)
-            or not isinstance(data["level"], list)
-            or not all(isinstance(v, str) for v in data["level"])
+            or not isinstance(data["level"], list) or not texts(data["level"])
             # type(): true is not an id.
-            or not (company_id is None or type(company_id) is int and 0 < company_id < 2**63)):
+            or not all(type(c) is int and 0 < c < 2**63 for c in companies or ())):
         return None
-    return _checked(JobFilter.from_json({**data, "q": data["q"].strip()}))
+    wanted = JobFilter.from_json({**data, "company_id": companies})
+    return _checked(replace(
+        wanted, texts=frozenset(v.strip() for v in wanted.texts if v.strip())))
 
 
 def _filters() -> dict[str, Any] | None:
@@ -136,11 +156,6 @@ def _filters() -> dict[str, Any] | None:
             if raw not in allowed:
                 return None
             filters[name] = allowed[raw]
-    raw = request.args.get("company_id")
-    if raw:
-        filters["company_id"] = _number(raw)
-        if filters["company_id"] is None:
-            return None
     raw = request.args.get("ids")
     if raw:
         ids = [_number(part) for part in raw.split(",")]
@@ -168,12 +183,10 @@ def list_postings():
 
 @postings_bp.route("/api/postings/filters", methods=["GET"])
 def filter_options():
-    """Same query as the list. The company is counted like the other filters."""
+    """Same query as the list."""
     filters = _filters()
     if filters is None:
         return api_error("invalid_filter", 400)
-    company_id = filters.pop("company_id", None)
-    filters["wanted"] = replace(filters["wanted"], company_id=company_id)
     return jsonify(services().postings.filter_options(**filters))
 
 

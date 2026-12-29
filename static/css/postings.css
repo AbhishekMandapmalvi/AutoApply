@@ -45,3 +45,38 @@ a.postings-apply { text-decoration: none; }
   background: var(--panel-alt); border: 1px solid var(--info); border-radius: var(--radius-sm);
 }
 .postings-filter-notice.hidden { display: none; }
+
+/* Several values in one filter (#214) */
+.multi-select { position: relative; }
+.multi-select-button {
+  text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding-right: 30px;
+}
+.multi-select::after {
+  content: ''; position: absolute; right: 13px; top: 17px; width: 7px; height: 7px; pointer-events: none;
+  border-right: 2px solid var(--text-dim); border-bottom: 2px solid var(--text-dim); transform: rotate(45deg);
+}
+.multi-select-set { border-color: var(--info); }
+.multi-select-panel {
+  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: max(100%, 250px); max-width: 86vw;
+  padding: 8px; background: var(--panel); border: 1px solid var(--info); border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
+}
+.multi-select-panel.hidden, .multi-select-row.hidden, .multi-select-search.hidden { display: none; }
+.multi-select-search { margin-bottom: 6px; }
+.multi-select-list { max-height: 260px; overflow-y: auto; }
+.form-group .multi-select-row {
+  display: flex; align-items: center; gap: 8px; padding: 6px; font-weight: 400; color: var(--text);
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.multi-select-row:hover, .multi-select-row:focus-within { background: var(--panel-alt); }
+.multi-select-count { margin-left: auto; color: var(--text-dim); font-size: .85rem; }
+.postings-roles {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px; min-height: 42px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.postings-roles:focus-within { border-color: var(--info); outline: 2px solid var(--info); outline-offset: -1px; }
+.postings-roles-list { display: contents; }
+.postings-roles input { flex: 1; min-width: 120px; border: 0; background: transparent; outline: none; color: var(--text); }
+.postings-role-remove { cursor: pointer; border: 0; background: transparent; color: inherit; padding: 0 2px; }
+.postings-role-remove:focus-visible { outline: 2px solid var(--text-bright); }

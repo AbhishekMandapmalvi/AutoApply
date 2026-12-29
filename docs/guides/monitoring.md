@@ -63,6 +63,14 @@ remote. The number beside a choice is how many jobs you would see. **Show** swit
 match your preferences and all jobs at the companies you watch. Filters are kept until you press
 **Clear filters**.
 
+Role names, countries, states, cities, levels and companies each take several choices. Type a role
+name and press Enter to add it.
+
+- Within one filter, a job needs to fit **any** choice: New York and Oregon shows jobs in either.
+- Across filters it must fit **all** of them: those states, and one of the levels.
+- A state narrows only its own country, and a city only its own state. United States and Canada with
+  New York shows New York and all of Canada.
+
 **The filters count everywhere.** The app only asks questions, shows legal texts and prepares
 applications for matching jobs that fit them, and the Dashboard counts only those. This includes the
 role name and the company, so clear a quick search when you are done. Prepared applications that no

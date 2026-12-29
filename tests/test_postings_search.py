@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from types import SimpleNamespace
 
@@ -80,10 +81,25 @@ def counts(items):
     ({"q": "sr program"}, ["ny"]),
     ({"q": "gram"}, []),
     ({"country": "US"}, ["us", "albany", "ny"]),
-    ({"country": "US", "region": "New York"}, ["albany", "ny"]),
-    ({"country": "US", "region": "New York", "city": "New York"}, ["ny"]),
+    ({"country": "US", "region": "US/New York"}, ["albany", "ny"]),
+    ({"country": "US", "region": "US/New York", "city": "US/New York/New York"}, ["ny"]),
+    ({"region": "US/New York"}, ["albany", "ny"]),              # brings its country
     # Albany is not in California although the posting names both.
-    ({"country": "US", "region": "California", "city": "Albany"}, []),
+    ({"country": "US", "region": "US/California", "city": "US/California/Albany"}, []),
+    # Several values of one filter.
+    ({"country": ["US", "GB"]}, ["london", "us", "albany", "ny"]),
+    ({"country": ["FR", "unstated"]}, ["hybrid", "paris"]),
+    ({"q": ["technical", "designer"]}, ["us", "paris"]),
+    ({"q": ["engineer", "zzz"], "country": ["GB", "FR"]}, ["london"]),
+    ({"region": ["US/New York", "US/California"]}, ["albany", "ny"]),
+    # A region narrows only its own country, a city only its own region.
+    ({"country": ["US", "GB"], "region": "US/New York"}, ["london", "albany", "ny"]),
+    ({"region": ["US/New York", "US/California"], "city": "US/New York/New York"},
+     ["albany", "ny"]),
+    ({"region": "US/New York", "city": "US/New York/New York"}, ["ny"]),
+    ({"country": ["US", "GB"], "city": "GB//London"}, ["london", "us", "albany", "ny"]),
+    ({"city": ["US/New York/Albany", "FR//Paris"]}, ["albany", "paris"]),
+    ({"company_id": ["1", "2"], "q": "designer"}, ["paris"]),
     ({"country": "unstated"}, ["hybrid"]),
     ({"level": "senior,staff"}, ["london", "ny"]),
     ({"level": "unstated"}, ["us", "albany", "paris"]),
@@ -115,7 +131,9 @@ def test_ids_limit_the_list(env):
 
 @pytest.mark.parametrize("query", [
     "country=XX", "country=usa", "level=boss", "level=senior,boss", "sponsorship=maybe",
-    "remote=yes", "ids=a", "ids=1,,2", "ids=" + ",".join(["1"] * 201), "q=" + "x" * 101,
+    "remote=yes", "region=New York", "region=US/", "region=XX/A", "region=US/A/B", "city=Albany",
+    "city=US/New York", "city=US//", "company_id=x", "country=US&country=XX",
+    "&".join(["q=a%d" % i for i in range(101)]), "ids=a", "ids=1,,2", "ids=" + ",".join(["1"] * 201), "q=" + "x" * 101,
 ])
 @pytest.mark.parametrize("path", ["/api/postings", "/api/postings/filters"])
 def test_unusable_filters_are_refused(env, path, query):
@@ -125,7 +143,7 @@ def test_unusable_filters_are_refused(env, path, query):
 
 def test_text_is_never_sql(env):
     assert listed(env, {"q": "'; DROP TABLE postings; --"}) == []
-    assert listed(env, {"country": "US", "city": "' OR 1=1 --"}) == []
+    assert listed(env, {"country": "US", "city": "US//' OR 1=1 --"}) == []
     assert len(listed(env, {})) == 6
 
 
@@ -148,11 +166,11 @@ def test_options_list_what_occurs(env):
 
 
 def test_options_follow_the_country_and_region(env):
-    found = options(env, country="US", region="New York")
+    found = options(env, country="US", region="US/New York")
     assert counts(found["countries"])["GB"] == 1
-    assert counts(found["regions"]) == {"New York": 2, "California": 1}
+    assert counts(found["regions"]) == {"US/New York": 2, "US/California": 1}
     # San Francisco is on the Albany posting too, but not in this region.
-    assert counts(found["cities"]) == {"New York": 1, "Albany": 1}
+    assert counts(found["cities"]) == {"US/New York/New York": 1, "US/New York/Albany": 1}
 
 
 @pytest.mark.parametrize("extra", [
@@ -202,8 +220,8 @@ def test_many_threads_search_at_once(env):
 
 # -- the saved filter (#212) ----------------------------------------------------
 
-US = {"q": "", "country": "US", "region": "", "city": "", "level": [], "sponsorship": "",
-      "remote": False, "company_id": None}
+US = {"q": [], "country": ["US"], "region": [], "city": [], "level": [], "sponsorship": "",
+      "remote": False, "company_id": []}
 
 
 def actionable(env):
@@ -213,26 +231,26 @@ def actionable(env):
 def test_only_what_fits_the_saved_filter_is_actionable(env):
     assert env.client.get("/api/postings/saved-filter").get_json() == {"filter": None}
     assert actionable(env) == ["hybrid", "us", "albany", "ny"]
-    response = env.client.put("/api/postings/saved-filter", json={"country": "US"})
+    response = env.client.put("/api/postings/saved-filter", json={"country": ["US"]})
     assert response.get_json() == {"filter": US}
     assert env.client.get("/api/postings/saved-filter").get_json() == {"filter": US}
     assert actionable(env) == ["us", "albany", "ny"]
     env.client.put("/api/postings/saved-filter", json={**US, "level": ["senior"]})
     assert actionable(env) == ["ny"]
-    env.client.put("/api/postings/saved-filter", json={"company_id": env.companies["Beta"]})
+    env.client.put("/api/postings/saved-filter", json={"company_id": [env.companies["Beta"]]})
     assert actionable(env) == []
     env.client.put("/api/postings/saved-filter", json={})
     assert actionable(env) == ["hybrid", "us", "albany", "ny"]
 
 
 def test_the_list_itself_is_not_narrowed_twice(env):
-    env.store.save_filter(JobFilter(country="GB"))
+    env.store.save_filter(JobFilter(countries=frozenset({"GB"})))
     assert len(listed(env, {})) == 6
     assert env.store.list_page(fits=True)[1] == 1
 
 
 def test_a_check_filters_in_the_same_step(env):
-    env.store.save_filter(JobFilter(country="US"))
+    env.store.save_filter(JobFilter(countries=frozenset({"US"})))
     jobs = {**JOBS, "ny": ("Program Manager", "Berlin, Germany", None, ""),
             "hybrid": ("Program Manager", "Austin, TX", None, ""),
             "new-in": ("Program Manager", "Seattle, WA", None, ""),
@@ -253,7 +271,8 @@ def test_the_screens_and_the_queue_are_told_only_of_a_change(env):
 
 @pytest.mark.parametrize("body", [
     [], {"country": "XX"}, {"country": 5}, {"level": "senior"}, {"level": ["boss"]},
-    {"level": [1]}, {"remote": "true"}, {"company_id": True}, {"company_id": "1"},
+    {"level": [1]}, {"country": [1]}, {"q": [None]}, {"region": ["New York"]},
+    {"company_id": [True]}, {"company_id": ["1"]}, {"remote": "true"}, {"company_id": True}, {"company_id": "1"},
     {"company_id": 0}, {"company_id": 2**63}, {"q": "x" * 101}, {"extra": 1},
     {"sponsorship": "maybe"},
 ])
@@ -279,8 +298,34 @@ def test_legal_texts_only_filtered_postings_ask_for_are_not_listed(env):
     coverage.save(Coverage(env.ids["ny"], "gaps", legal_pending=(both,)))
     coverage.save(Coverage(env.ids["hybrid"], "gaps", legal_pending=(both, abroad)))
     assert [a.id for a in legal.list_needed("pending")] == [both, abroad, unasked]
-    env.store.save_filter(JobFilter(country="US"))
+    env.store.save_filter(JobFilter(countries=frozenset({"US"})))
     assert [a.id for a in legal.list_needed("pending")] == [both, unasked]
     legal.approve(abroad, legal.get(abroad).text_hash)
     assert abroad in [a.id for a in legal.list_needed()]
     assert coverage.summary()["postings"] == 3
+
+
+def test_a_filter_saved_by_the_first_version_still_works(env):
+    old = {"q": "program", "country": "US", "region": "New York", "city": "Albany",
+           "level": ["unstated"], "sponsorship": "", "remote": False, "company_id": 1}
+    with connect(env.store.db_path) as conn:
+        conn.execute("INSERT INTO app_kv (key, value) VALUES ('postings.filter', ?)",
+                     (json.dumps(old),))
+    now = {"q": ["program"], "country": ["US"], "region": ["US/New York"],
+           "city": ["US/New York/Albany"], "level": ["unstated"], "sponsorship": "",
+           "remote": False, "company_id": [1]}
+    assert env.store.saved_filter().as_json() == now
+    env.store.refit()
+    assert actionable(env) == ["albany"]
+    # A page opened before the update still sends the old form.
+    assert env.client.put("/api/postings/saved-filter", json=old).get_json() == {"filter": now}
+    empty = {**old, "q": "", "country": "US", "region": "", "city": "", "company_id": None}
+    body = env.client.put("/api/postings/saved-filter", json=empty).get_json()["filter"]
+    assert (body["country"], body["region"], body["company_id"]) == (["US"], [], [])
+
+
+def test_choices_follow_several_countries(env):
+    found = options(env, country=["US", "GB"], region="US/New York")
+    assert counts(found["regions"]) == {"US/New York": 2, "US/California": 1}
+    assert counts(found["cities"]) == {
+        "US/New York/New York": 1, "US/New York/Albany": 1, "GB//London": 1}

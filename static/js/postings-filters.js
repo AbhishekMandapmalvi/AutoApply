@@ -4,16 +4,17 @@
    The server lists the choices with counts, so only values that occur are offered. */
 import { t, getLocale } from './i18n.js';
 import { apiJson } from './live.js';
+import { createMultiSelect } from './multi-select.js';
 import { switchScreen } from './navigation.js';
 
 const STORE_KEY = 'autoapply_postings_filters';
-const TYPING_PAUSE = 350;
 const RETRY_PAUSE = 5000;
 const FOLLOWERS = ['needs-answer-root', 'ready-queue-root'];     // screens that use the filter
+const LISTS = ['q', 'country', 'region', 'city', 'company_id'];  // level has its own checkboxes
 const LEVELS = ['intern', 'entry', 'senior', 'staff', 'director', 'unstated'];
 const EMPTY = {
-  scope: 'matching', q: '', country: '', region: '', city: '', level: [], sponsorship: '',
-  company_id: '', remote: false,
+  scope: 'matching', q: [], country: [], region: [], city: [], level: [], sponsorship: '',
+  company_id: [], remote: false,
 };
 
 let values = { ...EMPTY };
@@ -37,7 +38,9 @@ function load() {
   const result = { ...EMPTY };
   if (!saved || typeof saved !== 'object') return result;
   for (const [name, empty] of Object.entries(EMPTY)) {
-    if (typeof saved[name] === typeof empty) result[name] = saved[name];
+    if (LISTS.includes(name)) {
+      if (Array.isArray(saved[name])) result[name] = saved[name].filter(v => typeof v === 'string');
+    } else if (typeof saved[name] === typeof empty) result[name] = saved[name];
   }
   result.level = Array.isArray(saved.level) ? LEVELS.filter(v => saved.level.includes(v)) : [];
   if (result.scope !== 'all') result.scope = 'matching';
@@ -65,9 +68,8 @@ export function matchingOnly() {
 /** The filters as '&name=value...', or '' if none is set. */
 export function query() {
   const params = new URLSearchParams();
-  for (const name of ['q', 'country', 'region', 'city', 'sponsorship', 'company_id']) {
-    if (values[name]) params.set(name, values[name]);
-  }
+  LISTS.forEach(name => values[name].forEach(value => params.append(name, value)));
+  if (values.sponsorship) params.set('sponsorship', values.sponsorship);
   if (values.level.length) params.set('level', values.level.join(','));
   if (values.remote) params.set('remote', 'true');
   const text = params.toString();
@@ -75,8 +77,8 @@ export function query() {
 }
 
 function forServer() {
-  const { scope, company_id: company, ...rest } = values;
-  return { ...rest, company_id: company ? Number(company) : null };
+  const { scope, company_id: companies, ...rest } = values;
+  return { ...rest, company_id: companies.map(Number) };
 }
 
 /** Give the app the current filter; the last one always arrives. */
@@ -112,7 +114,7 @@ async function restore() {
     return;
   }
   const before = query();
-  values = { ...values, ...saved, company_id: saved.company_id ? String(saved.company_id) : '' };
+  values = { ...values, ...saved, company_id: saved.company_id.map(String) };
   save();
   show();
   if (query() !== before) changed();
@@ -126,11 +128,20 @@ function commit() {
   changed();
 }
 
+// Places are paths: 'US', 'US/Oregon', 'US/Oregon/Portland', 'DE//Berlin'. What lies
+// outside the chosen countries and regions goes when they do.
+function prune() {
+  const country = path => path.split('/')[0];
+  const region = path => path.split('/').slice(0, 2).join('/');
+  values.region = values.region.filter(path => values.country.includes(country(path)));
+  values.city = values.city.filter(path => values.country.includes(country(path))
+    && (values.region.includes(region(path))
+      || !values.region.some(chosen => country(chosen) === country(path))));
+}
+
 function set(name, value) {
-  values.q = fields.q.value;         // typed just before, and not read yet
   values[name] = value;
-  if (name === 'country') values.region = '';
-  if (name === 'country' || name === 'region') values.city = '';
+  prune();
   if (name === 'scope') {            // only what this screen shows
     save();
     show();
@@ -141,24 +152,24 @@ function set(name, value) {
 }
 
 export function clear() {
-  values = { ...EMPTY, level: [], scope: values.scope };
+  values = { ...EMPTY, scope: values.scope };
   commit();
   fields.q.focus();
 }
 
 /** Put the current values into the controls. */
 function show() {
-  for (const [name, node] of Object.entries(fields)) {
-    if (name === 'level') node.forEach(box => { box.checked = values.level.includes(box.value); });
-    else if (name === 'remote') node.checked = values.remote;
-    else if (node.value !== values[name]) {
-      if (node.tagName === 'SELECT') ensureOption(node, values[name]);
-      node.value = values[name];
-    }
-  }
-  const placed = values.country && values.country !== 'unstated';
-  fields.region.disabled = !placed;
-  fields.city.disabled = !placed;
+  drawRoles();
+  ['country', 'region', 'city', 'company_id'].forEach(name => {
+    values[name].forEach(value => { if (name !== 'company_id') fields[name].setLabel(value, placeName(value)); });
+    fields[name].setChosen(values[name]);
+  });
+  fields.level.forEach(box => { box.checked = values.level.includes(box.value); });
+  fields.remote.checked = values.remote;
+  ['scope', 'sponsorship'].forEach(name => { fields[name].value = values[name]; });
+  const placed = values.country.some(code => code !== 'unstated');
+  fields.region.setDisabled(!placed);
+  fields.city.setDisabled(!placed);
   clearBtn.classList.toggle('hidden', !isActive());
   notices.forEach(notice => notice.classList.toggle('hidden', !isActive()));
 }
@@ -177,26 +188,79 @@ function text(node, key) {
   return node;
 }
 
-function field(name, key, tag, parent) {
-  const group = el('div', 'form-group', parent);
-  const label = text(el('label', '', group), key);
-  const node = el(tag, 'form-control', group);
-  node.id = label.htmlFor = `postings-filter-${name}`;
-  node.addEventListener('change', () => { if (values[name] !== node.value) set(name, node.value); });
-  fields[name] = node;
+function group(name, key, parent) {
+  const node = el('div', 'form-group', parent);
+  const label = text(el('label', '', node), key);
+  label.id = `postings-filter-${name}-label`;
+  label.htmlFor = `postings-filter-${name}`;
   return node;
 }
 
-function option(node, value, label) {
-  const item = el('option', '', node);
-  item.value = value;
-  item.textContent = label;
-  return item;
+function select(name, key, parent) {
+  const node = el('select', 'form-control', group(name, key, parent));
+  node.id = `postings-filter-${name}`;
+  node.addEventListener('change', () => set(name, node.value));
+  fields[name] = node;
 }
 
-// A chosen value stays visible although nothing has it any more.
-function ensureOption(node, value) {
-  if (![...node.options].some(o => o.value === value)) option(node, value, value);
+function several(name, key, parent) {
+  const control = createMultiSelect({
+    id: `postings-filter-${name}`, labelId: `postings-filter-${name}-label`,
+    onChange: chosen => set(name, chosen),
+  });
+  group(name, key, parent).appendChild(control.node);
+  fields[name] = control;
+}
+
+let roleList = null;
+
+/** Role names: Enter, a comma or leaving the field adds what was typed. */
+function roles(parent) {
+  const box = el('div', 'postings-roles', group('q', 'role', parent));
+  roleList = el('span', 'postings-roles-list', box);
+  const input = el('input', '', box);
+  input.id = 'postings-filter-q';
+  input.type = 'text';
+  input.maxLength = 100;
+  input.autocomplete = 'off';
+  input.dataset.i18nPlaceholder = 'postings-filters.role_placeholder';
+  input.placeholder = t('postings-filters.role_placeholder');
+  const add = () => {
+    const typed = input.value.split(',').map(v => v.trim()).filter(Boolean);
+    input.value = '';
+    const next = [...new Set([...values.q, ...typed])];
+    if (next.length !== values.q.length) set('q', next);
+  };
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      add();
+    } else if (e.key === 'Backspace' && !input.value && values.q.length) {
+      set('q', values.q.slice(0, -1));
+    }
+  });
+  input.addEventListener('input', () => { if (input.value.includes(',')) add(); });
+  input.addEventListener('change', add);
+  fields.q = input;
+}
+
+function drawRoles() {
+  const shown = JSON.stringify([values.q, getLocale()]);
+  if (roleList.dataset.shown === shown) return;
+  roleList.dataset.shown = shown;
+  roleList.textContent = '';
+  values.q.forEach(role => {
+    const tag = el('span', 'tag', roleList);
+    el('span', '', tag).textContent = role;
+    const remove = el('button', 'postings-role-remove', tag);
+    remove.type = 'button';
+    remove.textContent = '\u00d7';
+    remove.setAttribute('aria-label', t('postings-filters.remove', { name: role }));
+    remove.addEventListener('click', () => {
+      set('q', values.q.filter(v => v !== role));
+      fields.q.focus();
+    });
+  });
 }
 
 function check(parent, key, value, onChange) {
@@ -239,21 +303,13 @@ export function init(parent, onChange) {
   clearBtn.addEventListener('click', clear);
 
   const grid = el('div', 'postings-filters-grid', panel);
-  const role = field('q', 'role', 'input', grid);
-  role.type = 'search';
-  role.maxLength = 100;
-  role.autocomplete = 'off';
-  let timer = null;
-  role.addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { if (values.q !== role.value) set('q', role.value); }, TYPING_PAUSE);
-  });
-  field('scope', 'scope', 'select', grid);
-  field('country', 'country', 'select', grid);
-  field('region', 'region', 'select', grid);
-  field('city', 'city', 'select', grid);
-  field('sponsorship', 'sponsorship', 'select', grid);
-  field('company_id', 'company', 'select', grid);
+  roles(grid);
+  select('scope', 'scope', grid);
+  several('country', 'country', grid);
+  several('region', 'region', grid);
+  several('city', 'city', grid);
+  select('sponsorship', 'sponsorship', grid);
+  several('company_id', 'company', grid);
 
   const levels = el('fieldset', 'postings-filter-levels', panel);
   text(el('legend', '', levels), 'level');
@@ -281,26 +337,40 @@ function countryName(code) {
   }
 }
 
+/** 'United States', 'Oregon', 'Portland, Oregon'; with several countries chosen, a region
+ *  also says which it is in, as does a city without a region. */
+function placeName(path) {
+  const [country, region, city] = path.split('/');
+  if (region === undefined) return countryName(country);
+  const where = values.country.length > 1 ? `, ${countryName(country)}` : '';
+  if (city === undefined) return `${region}${where}`;
+  return region ? `${city}, ${region}` : `${city}${where}`;
+}
+
 function fill(name, items) {
   const node = fields[name];
   const wanted = JSON.stringify(items);
   if (node.dataset.shown === wanted) return;       // an open list is not rebuilt for nothing
   node.dataset.shown = wanted;
   node.textContent = '';
-  items.forEach(([value, label]) => option(node, value, label));
-  ensureOption(node, values[name]);
+  items.forEach(([value, label]) => {
+    const item = el('option', '', node);
+    item.value = value;
+    item.textContent = label;
+  });
   node.value = values[name];
 }
 
 function fillOptions(data) {
   const any = ['', t('postings-filters.any')];
-  const list = (items, name) => (items || []).map(i => [String(i.value), counted(name(i), i.count)]);
+  const list = (items, name) => (items || []).map(i => (
+    { value: String(i.value), label: name(i), count: i.count }));
   fill('scope', [['matching', t('postings-filters.scope_matching')],
     ['all', t('postings-filters.scope_all')]]);
-  fill('country', [any, ...list(data.countries, i => countryName(i.value))]);
-  fill('region', [any, ...list(data.regions, i => i.value)]);
-  fill('city', [any, ...list(data.cities, i => i.value)]);
-  fill('company_id', [any, ...list(data.companies, i => i.label)]);
+  fields.country.setItems(list(data.countries, i => placeName(i.value)));
+  fields.region.setItems(list(data.regions, i => placeName(i.value)));
+  fields.city.setItems(list(data.cities, i => placeName(i.value)));
+  fields.company_id.setItems(list(data.companies, i => i.label));
   const said = Object.fromEntries((data.sponsorship || []).map(i => [i.value, i.count]));
   const open = said.offered === undefined ? undefined : said.offered + said.unstated;
   fill('sponsorship', [any,

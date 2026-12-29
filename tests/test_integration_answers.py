@@ -251,7 +251,7 @@ def test_the_owner_s_filter_decides_questions_and_queue(world):
 
     everything = asked_for()
     assert everything - kept
-    world.put("/api/postings/saved-filter", {"country": "US"})
+    world.put("/api/postings/saved-filter", {"country": ["US"]})
     assert asked_for() == everything & kept
     assert world.get("/api/dashboard")["questions"] == len(_items(world))
 
