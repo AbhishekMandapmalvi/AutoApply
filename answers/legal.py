@@ -75,7 +75,8 @@ class LegalApprovals:
         return record
 
     def list_all(self, status: str | None = None) -> list[LegalApproval]:
-        sql, params = "SELECT * FROM legal_approvals", ()
+        sql = "SELECT * FROM legal_approvals"
+        params: tuple[str, ...] = ()
         if status is not None:
             sql, params = sql + " WHERE status = ?", (status,)
         with connect(self.db_path) as conn:
