@@ -148,3 +148,37 @@ def test_dashboard_refreshes_on_events_and_hides_the_next_step(ui_page):
     emit(ui_page, "answers_changed", {})
     ui_page.wait_for_selector(".dashboard-next", state="hidden")
     assert "Preguntas sin responder" in ui_page.inner_text("#dashboard-root")
+
+
+def test_more_menu_works_by_keyboard(ui_page):
+    open_ui(ui_page, {})
+    assert ui_page.locator("#navbar .nav-tabs a").count() == 8
+    button = ui_page.locator("#nav-more-btn")
+    button.focus()
+    ui_page.keyboard.press("Enter")
+    assert button.get_attribute("aria-expanded") == "true"
+    ui_page.keyboard.press("Escape")
+    assert button.get_attribute("aria-expanded") == "false"
+    ui_page.keyboard.press("ArrowDown")
+    ui_page.keyboard.press("ArrowDown")          # Sign-ins, then Analytics
+    ui_page.keyboard.press("Enter")
+    ui_page.wait_for_selector("#screen-analytics:not(.hidden)")
+    assert button.get_attribute("aria-expanded") == "false"
+    assert "active" in button.get_attribute("class")
+    link = ui_page.locator('#nav-more-list a[data-screen="analytics"]')
+    assert link.get_attribute("aria-current") == "page"
+    assert ui_page.locator('#navbar .nav-tabs a[tabindex="0"]').count() == 1
+
+
+@pytest.mark.parametrize(("width", "locale"), [(1280, "en"), (1280, "es"), (480, "es")])
+def test_navigation_fits(ui_page, width, locale):
+    ui_page.set_viewport_size({"width": width, "height": 800})
+    open_ui(ui_page, {}, locale=locale)
+    boxes = [ui_page.locator(s).bounding_box() for s in
+             ("#navbar .nav-tabs li:first-child", "#nav-more-btn")]
+    if width == 1280:
+        assert abs(boxes[0]["y"] - boxes[1]["y"]) < 10          # one row
+    ui_page.click("#nav-more-btn")
+    menu = ui_page.locator("#nav-more-list").bounding_box()
+    assert menu["x"] >= 0 and menu["x"] + menu["width"] <= width
+    assert ui_page.evaluate("document.documentElement.scrollWidth") <= width

@@ -325,21 +325,28 @@
      ════════════════════════════════════════════════════════════════ -->
 <nav id="navbar" class="hidden" aria-label="Main navigation">
   <div class="logo" aria-hidden="true">Auto<span>Apply</span></div>
-  <ul class="nav-tabs" role="tablist">
-    <li role="presentation"><a role="tab" class="active" data-screen="dashboard" aria-selected="true" tabindex="0" data-i18n="nav.dashboard">Dashboard</a></li>
-    <li role="presentation"><a role="tab" data-screen="watchlist" aria-selected="false" tabindex="-1" data-i18n="common.nav.watchlist">Companies</a></li>
-    <li role="presentation"><a role="tab" data-screen="postings" aria-selected="false" tabindex="-1" data-i18n="common.nav.postings">Postings</a></li>
-    <li role="presentation"><a role="tab" data-screen="needs-answer" aria-selected="false" tabindex="-1" data-i18n="common.nav.needs_answer">Needs answers</a></li>
-    <li role="presentation"><a role="tab" data-screen="stored-info" aria-selected="false" tabindex="-1" data-i18n="common.nav.stored_info">Stored info</a></li>
-    <li role="presentation"><a role="tab" data-screen="queue" aria-selected="false" tabindex="-1" data-i18n="common.nav.queue">Apply queue</a></li>
-    <li role="presentation"><a role="tab" data-screen="signin" aria-selected="false" tabindex="-1" data-i18n="common.nav.signin">Sign-ins</a></li>
-    <li role="presentation"><a role="tab" data-screen="applications" aria-selected="false" tabindex="-1" data-i18n="nav.applications">Applications</a></li>
-    <li role="presentation"><a role="tab" data-screen="profile" aria-selected="false" tabindex="-1" data-i18n="nav.profile">Profile</a></li>
-    <li role="presentation"><a role="tab" data-screen="analytics" aria-selected="false" tabindex="-1" data-i18n="nav.analytics">Analytics</a></li>
-    <li role="presentation"><a role="tab" data-screen="resumes" aria-selected="false" tabindex="-1" data-i18n="nav.resumes">Resume Library</a></li>
-    <li role="presentation"><a role="tab" data-screen="knowledge-base" aria-selected="false" tabindex="-1" data-i18n="nav.knowledge_base">Knowledge Base</a></li>
-    <li role="presentation"><a role="tab" data-screen="settings" aria-selected="false" tabindex="-1" data-i18n="nav.settings">Settings</a></li>
-  </ul>
+  <div class="nav-menu">
+    <ul class="nav-tabs" role="tablist">
+      <li role="presentation"><a role="tab" class="active" data-screen="dashboard" aria-selected="true" tabindex="0" data-i18n="nav.dashboard">Dashboard</a></li>
+      <li role="presentation"><a role="tab" data-screen="watchlist" aria-selected="false" tabindex="-1" data-i18n="common.nav.watchlist">Companies</a></li>
+      <li role="presentation"><a role="tab" data-screen="postings" aria-selected="false" tabindex="-1" data-i18n="common.nav.postings">Postings</a></li>
+      <li role="presentation"><a role="tab" data-screen="needs-answer" aria-selected="false" tabindex="-1" data-i18n="common.nav.needs_answer">Needs answers</a></li>
+      <li role="presentation"><a role="tab" data-screen="stored-info" aria-selected="false" tabindex="-1" data-i18n="common.nav.stored_info">Stored info</a></li>
+      <li role="presentation"><a role="tab" data-screen="queue" aria-selected="false" tabindex="-1" data-i18n="common.nav.queue">Apply queue</a></li>
+      <li role="presentation"><a role="tab" data-screen="applications" aria-selected="false" tabindex="-1" data-i18n="nav.applications">Applications</a></li>
+      <li role="presentation"><a role="tab" data-screen="settings" aria-selected="false" tabindex="-1" data-i18n="nav.settings">Settings</a></li>
+    </ul>
+    <div class="nav-more">
+      <button type="button" id="nav-more-btn" aria-expanded="false" aria-controls="nav-more-list"><span data-i18n="common.nav.more">More</span> <span aria-hidden="true">&#9662;</span></button>
+      <ul id="nav-more-list" class="nav-more-list hidden">
+        <li><a href="#screen-signin" data-screen="signin" data-i18n="common.nav.signin">Sign-ins</a></li>
+        <li><a href="#screen-analytics" data-screen="analytics" data-i18n="nav.analytics">Analytics</a></li>
+        <li><a href="#screen-resumes" data-screen="resumes" data-i18n="nav.resumes">Resume Library</a></li>
+        <li><a href="#screen-knowledge-base" data-screen="knowledge-base" data-i18n="nav.knowledge_base">Knowledge Base</a></li>
+        <li><a href="#screen-profile" data-screen="profile" data-i18n="nav.profile">Experience Files</a></li>
+      </ul>
+    </div>
+  </div>
   <div class="nav-right">
     <span class="flex items-center gap-sm" id="nav-ai-indicator" role="status" aria-live="polite">
       <span class="dot dot-gray" aria-hidden="true"></span>

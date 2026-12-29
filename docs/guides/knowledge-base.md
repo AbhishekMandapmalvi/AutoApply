@@ -4,7 +4,7 @@
 > version. They play no part in monitoring or applying: applications attach your **default
 > resume** from the Dashboard.
 
-**Knowledge Base** holds reusable pieces of your career history.
+**Knowledge Base**, under **More** in the top bar, holds reusable pieces of your career history.
 
 - **Upload** PDF, DOCX, TXT or MD files (up to 10 MB). Entries are extracted with your AI
   provider, so configure one in **Settings → AI Provider** first; this sends the document's text
