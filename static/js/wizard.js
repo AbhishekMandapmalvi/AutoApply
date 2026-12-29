@@ -155,7 +155,7 @@ export async function wizardFinish() {
     try {
       const fd = new FormData();
       fd.append('file', state.wizardData.resume_file);
-      await fetch('/api/profile/resume', { method: 'POST', body: fd });
+      await fetch('/api/config/default-resume', { method: 'POST', body: fd });
     } catch (e) {
       console.warn('Could not upload resume:', e);
     }
