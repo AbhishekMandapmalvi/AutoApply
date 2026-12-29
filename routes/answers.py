@@ -25,6 +25,7 @@ from config import settings
 from core.job_facets import COUNTRY_CODES
 from db.answers_store import KINDS
 from db.errors import Duplicate, NotFound, StoreError
+from db.postings_search import JobFilter
 from routes.common import api_error, json_body, not_implemented, services
 
 logger = logging.getLogger(__name__)
@@ -91,11 +92,14 @@ def standard_answers():
     """The questions with one answer for every form, and the choices for each (#222)."""
     stored = {a.key: a for a in services().answers.list_all() if a.key and a.company is None}
     home = shared.home_country(stored)
-    wanted = services().postings.saved_filter()
+    wanted: JobFilter | None = services().postings.saved_filter()
+    # A region or a city is a path that starts with its country.
+    places = wanted.countries | wanted.regions | wanted.cities if wanted else ()
+    chosen = sorted({place.split("/")[0] for place in places})
     answered = [key.rsplit(".", 1)[1] for key in stored
                 if key.startswith(("shared.work_authorization.", "shared.requires_sponsorship."))]
     countries = dict.fromkeys(
-        c for c in (home, *(wanted.country if wanted else ()), *answered) if c in COUNTRY_CODES)
+        c for c in (home, *chosen, *answered) if c in COUNTRY_CODES)
     return jsonify({"home": home, "questions": [
         asdict(q) for q in shared.standard_questions(countries)]})
 

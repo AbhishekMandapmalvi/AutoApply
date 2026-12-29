@@ -13,6 +13,8 @@ from core.events import EventBus
 from db.answers_store import AnswersStore
 from db.connection import connect
 from db.database import Database
+from db.postings_search import JobFilter
+from db.postings_store import PostingsStore
 from routes.answers import answers_bp
 
 SECRET = "zz-sensitive-marker"
@@ -63,7 +65,7 @@ def add(client, **changes):
 
 
 def test_standard_questions_name_the_owner_s_countries(client, svc):
-    svc.postings = SimpleNamespace(saved_filter=lambda: None)
+    svc.postings = PostingsStore(svc.answers.db_path)
     found = client.get("/api/answers/standard").get_json()
     assert found["home"] is None
     assert not [q for q in found["questions"] if q["country"]]
@@ -71,11 +73,12 @@ def test_standard_questions_name_the_owner_s_countries(client, svc):
     add(client, key="profile.country", question="Country", value="United States")
     add(client, key="shared.work_authorization.FR", question="France?", value="No",
         value_type="choice", category="eligibility")
-    svc.postings = SimpleNamespace(saved_filter=lambda: SimpleNamespace(country=("IN", "US")))
+    svc.postings.save_filter(JobFilter(
+        countries=frozenset({"US", "IN", "unstated"}), cities=frozenset({"DE//Berlin"})))
     found = client.get("/api/answers/standard").get_json()
     assert found["home"] == "US"
     assert [q["country"] for q in found["questions"] if q["country"]] == [
-        "US", "US", "IN", "IN", "FR", "FR"]
+        "US", "US", "DE", "DE", "IN", "IN", "FR", "FR"]
     education = next(q for q in found["questions"] if q["key"] == "shared.education_level")
     assert "Master's degree" in education["options"]
 
