@@ -59,6 +59,9 @@ ENDPOINTS = [
     ("POST", "/api/applications"), ("GET", "/api/monitor/status"),
     ("POST", "/api/monitor/pause"), ("POST", "/api/monitor/resume"),
     ("POST", "/api/monitor/run-now"), ("GET", "/api/reports/platform-split"),
+    ("GET", "/api/answers"), ("POST", "/api/answers"), ("PATCH", "/api/answers/1"),
+    ("DELETE", "/api/answers/1"), ("GET", "/api/answers/export"), ("DELETE", "/api/answers"),
+    ("POST", "/api/answers/import"),
     ("GET", "/api/needs-answer"),
     ("POST", "/api/needs-answer/answer"), ("POST", "/api/needs-answer/confirm"),
     ("GET", "/api/legal"), ("POST", "/api/legal/1/approve"), ("POST", "/api/legal/1/withdraw"),
@@ -173,20 +176,6 @@ def test_gate_never_allows():
     assert create_gate().evaluate(None).allowed is False
 
 
-def test_stubs_raise_not_implemented(services):
-    for call in (
-        services.watchlist.list_all,
-        services.postings.new_count,
-        services.coverage.refresh_all,
-        services.queue.refresh,
-        services.monitor.status,
-        services.importer.run,
-        services.resume.path,
-    ):
-        with pytest.raises(NotImplementedError):
-            call()
-
-
 def test_models():
     from answers.models import CANONICAL_KEYS, Option, normalise_question, question_key
 
@@ -206,8 +195,8 @@ def test_config_and_status_additions(valid_app_config_data):
     assert {"failed", "unknown"} <= app_state.VALID_APP_STATUSES
 
 
-def test_app_serves_dashboard_and_stubs_answer_501(tmp_path):
-    """The real app, with its real error handlers, in an isolated process."""
+def test_app_serves_dashboard_and_requires_the_token(tmp_path):
+    """The real app in an isolated process: every endpoint refuses a caller without it."""
     result = run_isolated(f"""
         import os
         os.environ["AUTOAPPLY_DEV"] = "1"
@@ -216,15 +205,12 @@ def test_app_serves_dashboard_and_stubs_answer_501(tmp_path):
         assert client.get("/").status_code == 200
         assert client.get("/api/health").status_code == 200
         assert client.get("/api/applications").status_code == 200
-        for method, path in {ENDPOINTS!r}:
-            res = client.open(path, method=method)
-            body = res.get_json()
-            assert res.status_code == 501, (method, path, res.status_code, body)
-            assert body == {{"error": "This feature is not available yet.",
-                            "code": "not_implemented"}}, body
         assert app.app.extensions["autoapply"] is app.app_state.services
         del os.environ["AUTOAPPLY_DEV"]
-        assert client.get("/api/queue").status_code == 401
+        app._rate_limiter.check = lambda *args: None
+        for method, path in {ENDPOINTS!r}:
+            res = client.open(path, method=method)
+            assert res.status_code == 401, (method, path, res.status_code)
         app.graceful_shutdown()
     """, tmp_path)
     assert result.returncode == 0, result.stderr[-3000:]
