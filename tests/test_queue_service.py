@@ -265,6 +265,13 @@ class FakeResume:
         return self.file
 
 
+def watched(postings, company_id, **over):
+    """The company of the fake postings, on the board its posting came from."""
+    record = next(p.record for p in postings.list_actionable() if p.company_id == company_id)
+    return SimpleNamespace(**{"unattended_submit": True, "board_unconfirmed": False,
+                              "platform": record.platform, "board_id": record.board_id, **over})
+
+
 def build(tmp_path, **overrides):
     """A QueueService over fakes, with three complete postings not yet queued."""
     store = FakeStore()
@@ -275,7 +282,7 @@ def build(tmp_path, **overrides):
     parts = {
         "store": store,
         "postings": postings,
-        "watchlist": SimpleNamespace(get=lambda i: SimpleNamespace(unattended_submit=True)),
+        "watchlist": SimpleNamespace(get=lambda i: watched(postings, i)),
         "coverage": SimpleNamespace(resolve=lambda q, company: (q.field_name, company)),
         "coverage_store": SimpleNamespace(rows=coverage, get=coverage.get,
                                           get_questions=lambda i, v: None),

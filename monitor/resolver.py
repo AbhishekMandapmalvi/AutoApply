@@ -19,13 +19,16 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from urllib.parse import SplitResult, parse_qs, unquote, urlsplit
 
-from core.request_guard import GuardError, RequestFailed, RequestGuard
-from monitor.models import Platform, Resolution
+from core.request_guard import (
+    GuardError,
+    RequestFailed,
+    RequestGuard,
+    ResponseTooLarge,
+    RulesUnavailable,
+)
+from monitor.models import FOUND_BY_NAME_GUESS, FOUND_BY_URL, Platform, Resolution
 
 logger = logging.getLogger(__name__)
-
-FOUND_BY_URL = "url"
-FOUND_BY_NAME_GUESS = "name_guess"
 
 _MAX_NAME = 200
 _MAX_URL = 2000
@@ -70,12 +73,24 @@ class _LocalTarget(InvalidTarget):
 class ResolvedBoard(Resolution):
     """A Resolution that also says how the board was found."""
     found_by: str = ""      # FOUND_BY_URL, FOUND_BY_NAME_GUESS, or "" if not found
+    retryable: bool = False     # the failure can pass: worth looking up again
+
+
+def _can_pass(error: GuardError) -> bool:
+    """Whether a failure is temporary. A refusal by the site's rules, a human
+    check, a blocked address and an answer that will not change are not."""
+    if isinstance(error, RulesUnavailable):
+        return True
+    if not isinstance(error, RequestFailed) or isinstance(error, ResponseTooLarge):
+        return False
+    return error.status is None or error.status in (408, 429) or error.status >= 500
 
 
 def _unsupported(reason: str, platform: Platform | None = None,
-                 board_id: str | None = None, found_by: str = "") -> ResolvedBoard:
+                 board_id: str | None = None, found_by: str = "",
+                 retryable: bool = False) -> ResolvedBoard:
     return ResolvedBoard(platform, board_id, "not_yet_supported",
-                         reason_code=reason, found_by=found_by)
+                         reason_code=reason, found_by=found_by, retryable=retryable)
 
 
 def _is_local(host: str) -> bool:
@@ -233,7 +248,7 @@ class Resolver:
         try:
             postings = self._postings(platform, board)
         except GuardError as exc:
-            return _unsupported(exc.code, platform, board, FOUND_BY_URL)
+            return _unsupported(exc.code, platform, board, FOUND_BY_URL, _can_pass(exc))
         # Lever answers an unknown board with an empty list.
         if postings is None or (platform == Platform.LEVER and not postings):
             return _unsupported("request_failed", platform, board, FOUND_BY_URL)
@@ -250,7 +265,7 @@ class Resolver:
                     postings = self._postings(platform, board)
                 except GuardError as exc:
                     # Stop: skipping an unchecked board could pick an unrelated one.
-                    return _unsupported(exc.code)
+                    return _unsupported(exc.code, retryable=_can_pass(exc))
                 if postings is None:
                     continue
                 found = ResolvedBoard(platform, board, "supported",

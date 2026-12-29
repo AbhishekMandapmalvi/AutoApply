@@ -40,5 +40,10 @@
   "added": "Se añadió {name}.",
   "saved": "Se guardó {name}.",
   "removed": "Se quitó {name}.",
-  "starting_loaded": "Lista inicial cargada: {added} añadidas, {skipped} ya estaban."
+  "starting_loaded": "Lista inicial cargada: {added} añadidas, {skipped} ya estaban.",
+  "guessed": "Bolsa de empleo deducida a partir del nombre; compruébala. Si es de otra empresa, edítala e introduce la dirección de su página de empleo. Sus ofertas no se ponen en cola para postular hasta que la confirmes.",
+  "confirm_board": "Sí, es la bolsa correcta",
+  "open_board": "Abrir la bolsa de empleo",
+  "board_confirmed": "Se confirmó la bolsa de empleo de {name}.",
+  "retry_at": "La búsqueda se volverá a intentar después de {when}."
 }

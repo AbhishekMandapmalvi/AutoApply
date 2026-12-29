@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import logging
 from dataclasses import asdict
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from flask import Blueprint, jsonify
 
 from core.i18n import t
 from db.errors import Duplicate, NotFound
-from db.watchlist_store import InvalidUrl
-from monitor.models import Company
+from db.watchlist_store import BoardChanged, InvalidUrl
+from monitor.models import Company, Platform
 from monitor.resolver import InvalidTarget
 from routes.common import api_error, json_body, page_args, services
 
@@ -20,7 +20,21 @@ logger = logging.getLogger(__name__)
 
 watchlist_bp = Blueprint("watchlist", __name__)
 
-_INTERNAL_FIELDS = ("etag", "last_modified")
+_INTERNAL_FIELDS = ("etag", "last_modified", "lookup_attempts")
+
+# Public pages a person can open to check a board.
+_BOARD_PAGES = {
+    Platform.GREENHOUSE: "https://boards.greenhouse.io/{}",
+    Platform.ASHBY: "https://jobs.ashbyhq.com/{}",
+    Platform.LEVER: "https://jobs.lever.co/{}",
+}
+
+
+def _board_url(company: Company) -> str | None:
+    page = _BOARD_PAGES.get(company.platform) if company.platform else None
+    if page is None or company.board_id is None:
+        return None
+    return page.format(quote(company.board_id, safe=""))
 
 
 def _to_json(company: Company) -> dict:
@@ -29,6 +43,8 @@ def _to_json(company: Company) -> dict:
         del data[name]
     code = company.reason_code
     data["reason"] = t(f"common.reason.{code}") if code else None
+    data["board_unconfirmed"] = company.board_unconfirmed
+    data["board_url"] = _board_url(company)
     return data
 
 
@@ -121,6 +137,26 @@ def update_company(company_id: int):
     _publish(company.id, company.status)
     if company.enabled and company.status == "supported":
         _wake_monitor()
+    return jsonify(_to_json(company))
+
+
+@watchlist_bp.route("/api/watchlist/<int:company_id>/confirm-board", methods=["POST"])
+def confirm_board(company_id: int):
+    body = json_body()
+    if body is None:
+        return api_error("request_body_json", 400)
+    board_id = body.get("board_id")
+    if not isinstance(board_id, str) or not board_id:
+        return api_error("invalid_value", 400)
+    try:
+        company = services().watchlist.confirm_board(company_id, board_id)
+    except NotFound as e:
+        return _error(e)
+    except BoardChanged:
+        logger.info("Company %d: the board to confirm has changed", company_id)
+        return api_error("board_changed", 409)
+    _publish(company.id, company.status)
+    services().queue.refresh()      # its postings may be ready to apply now
     return jsonify(_to_json(company))
 
 

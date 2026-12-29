@@ -133,6 +133,8 @@ class QueueService:
                     continue
                 if self.applications.is_applied(platform, record.posting_id):
                     continue
+                if not self._board_trusted(posting):
+                    continue
                 item, created = self.store.enqueue(NewQueueItem(
                     posting_id=posting.id, company_id=posting.company_id,
                     platform=platform, board_id=record.board_id,
@@ -162,6 +164,18 @@ class QueueService:
             logger.info("Queue refreshed: %s added", added)
             self._publish(None)
         return added
+
+    def _board_trusted(self, posting) -> bool:
+        """The posting is from the company's current board, and that board was not
+        merely guessed from the name."""
+        try:
+            company = self.watchlist.get(posting.company_id)
+        except NotFound:
+            logger.debug("Company of posting %s no longer exists", posting.id)
+            return False
+        record = posting.record
+        return (not company.board_unconfirmed and company.board_id == record.board_id
+                and company.platform == record.platform)
 
     def open(self, item_id: int, *, auto_advance: bool = True) -> QueueItem:
         """Check state, resume and busy; move to preparing; hand to the queue thread;

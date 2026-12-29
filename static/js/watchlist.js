@@ -186,6 +186,16 @@ function createRow(id) {
   const reason = el('p', { cls: 'watchlist-reason' });
   const signIn = el('p', { cls: 'watchlist-signin', i18n: 'watchlist.needs_sign_in' });
   const paused = el('p', { cls: 'watchlist-paused', i18n: 'watchlist.paused' });
+  const retrying = el('p', { cls: 'watchlist-retry hidden' });
+  const boardLink = el('a', {
+    target: '_blank', rel: 'noopener noreferrer', i18n: 'watchlist.open_board',
+    'aria-describedby': titleId,
+  });
+  const confirmBoard = button('watchlist.confirm_board', 'btn-primary');
+  confirmBoard.setAttribute('aria-describedby', titleId);
+  const guess = el('div', { cls: 'watchlist-guess hidden' },
+    el('p', { i18n: 'watchlist.guessed' }),
+    el('div', { cls: 'watchlist-guess-actions' }, confirmBoard, boardLink));
 
   const unattendedHint = el('span', {
     id: `${titleId}-unattended-hint`, cls: 'watchlist-hint', i18n: 'watchlist.unattended_later',
@@ -218,7 +228,7 @@ function createRow(id) {
       el('dt', { i18n: 'watchlist.platform_label' }), platform,
       el('dt', { i18n: 'watchlist.url_label' }), careers,
       el('dt', { i18n: 'watchlist.last_checked' }), checked),
-    reason, signIn, paused,
+    reason, retrying, signIn, paused, guess,
     el('div', { cls: 'watchlist-unattended' },
       el('label', { cls: 'watchlist-check' }, unattended,
         el('span', { i18n: 'watchlist.unattended' })),
@@ -227,7 +237,7 @@ function createRow(id) {
 
   const row = {
     li, title, status, platform, link, address, checked, reason, signIn, paused, unattended,
-    edit, actions, form, save, rowError, name: name.input, url: url.input, enabled,
+    edit, actions, form, save, rowError, retrying, guess, boardLink, confirmBoard, name: name.input, url: url.input, enabled,
     company: null, original: null,
   };
 
@@ -241,6 +251,8 @@ function createRow(id) {
     whileBusy(save, () => saveEdit(row));
   });
   remove.addEventListener('click', () => whileBusy(remove, () => removeCompany(row)));
+  confirmBoard.addEventListener('click',
+    () => whileBusy(confirmBoard, () => confirmGuess(row)));
   return row;
 }
 
@@ -268,6 +280,11 @@ function update(row, company) {
   }
   setText(row.checked, checked);
   setText(row.reason, company.reason || '');
+  setText(row.retrying, company.retry_at ? t('watchlist.retry_at', {
+    when: new Date(company.retry_at).toLocaleString(getLocale()),
+  }) : '');
+  if (company.board_url) row.boardLink.setAttribute('href', company.board_url);
+  row.guess.classList.toggle('hidden', !company.board_unconfirmed);
   row.signIn.classList.toggle('hidden', !company.needs_sign_in);
   row.paused.classList.toggle('hidden', company.enabled !== false);
   row.unattended.checked = !!company.unattended_submit;
@@ -319,6 +336,23 @@ async function saveEdit(row) {
   }
   closeEdit(row);
   announce(t('watchlist.saved', { name: company.name }));
+  await refresh();
+}
+
+async function confirmGuess(row) {
+  const { id, name, board_id: boardId } = row.company;
+  setText(row.rowError, '');
+  try {
+    await apiJson(`${URL_API}/${id}/confirm-board`, {
+      method: 'POST', body: { board_id: boardId },
+    });
+  } catch (e) {
+    showError(row.rowError, e);
+    await refresh();
+    return;
+  }
+  row.edit.focus();   // the confirm button goes away
+  announce(t('watchlist.board_confirmed', { name }));
   await refresh();
 }
 

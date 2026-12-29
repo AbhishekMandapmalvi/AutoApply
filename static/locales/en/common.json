@@ -23,6 +23,7 @@
     "board_not_found": "No job board was found for this company.",
     "feed_format": "The job feed returned data in an unexpected format.",
     "name_or_url_required": "Enter a company name or careers page address.",
+    "board_changed": "The job board changed. Check it again.",
     "invalid_url": "Enter a valid public web address.",
     "duplicate_company": "This company is already on your list.",
     "starting_file_invalid": "The starting company list could not be read.",
