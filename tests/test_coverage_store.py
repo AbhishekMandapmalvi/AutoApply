@@ -123,3 +123,22 @@ def test_summary_counts_actionable_postings_only(store):
     store.save(Coverage(6, "error", error_code="request_failed"))
     store.save(coverage(3, gap()))
     assert store.summary() == {"postings": 3, "complete": 1, "with_gaps": 1, "unknown": 1}
+
+
+def test_saved_forms_are_read_by_company(store):
+    def form(label):
+        return QuestionSet("greenhouse", "b", "1", (Question(
+            "a", label, FieldType.SINGLE_SELECT, True, options=(Option("Yes", "1"),)),))
+
+    store.save_questions(1, "v", form("One"))
+    store.save_questions(2, "v", form("Two"))
+    store.save_questions(3, "v", form("Closed job"))
+    with connect(store.db_path) as conn:            # unreadable: skipped, not fatal
+        conn.execute("INSERT INTO posting_questions VALUES (6, 'v', '{}', ?)", (NOW,))
+
+    found = store.asked_by_company()
+
+    assert list(found) == ["Acme"]
+    assert [q["label"] for q in found["Acme"]] == ["One", "Two"]
+    assert found["Acme"][0]["field_type"] == "single_select"
+    assert found["Acme"][0]["options"][0]["label"] == "Yes"

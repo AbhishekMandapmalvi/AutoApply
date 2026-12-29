@@ -1,6 +1,6 @@
 {
   "title": "Questions without an answer",
-  "intro": "Each question is listed once. Your answer is stored and used for every posting that asks it.",
+  "intro": "Questions are grouped by company. An answer is stored and used for every job of that company that asks it.",
   "coverage": "Postings: {postings}. Fully answered: {complete}. Waiting for answers: {with_gaps}. Not checked: {unknown}.",
   "empty": "No questions are waiting for an answer.",
   "asked_one": "Asked by {count} posting",
@@ -22,5 +22,20 @@
   "accepted": "Answer reused. Postings no longer waiting on this question: {count}.",
   "rejected": "Noted. These two questions will not be matched again.",
   "showing": "Showing {shown} of {total} questions.",
-  "facts_first": "Unanswered in About you on Stored info: {count}. Answer those first; most questions here are worked out from them."
+  "facts_first": "Unanswered in About you on Stored info: {count}. Answer those first; most questions here are worked out from them.",
+  "every_company": "For every company",
+  "group_open": "Open: {questions}. Jobs waiting: {jobs}. Saved: {saved}.",
+  "group_done": "Nothing open. Saved: {saved}.",
+  "save_all": "Save all answers of this section",
+  "saved_many": "Answers saved: {count}.",
+  "saved_title": "Saved answers",
+  "change": "Change",
+  "delete": "Delete",
+  "cancel": "Cancel",
+  "reveal": "Reveal",
+  "hide": "Hide",
+  "hidden_value": "Hidden",
+  "confirm_delete": "Delete this saved answer? You will be asked again.",
+  "changed": "Answer changed.",
+  "deleted": "Answer deleted."
 }

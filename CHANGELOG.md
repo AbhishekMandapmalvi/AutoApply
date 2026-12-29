@@ -33,6 +33,9 @@ unverified.
   the app's own settings on Settings. The experience level boxes, which had no effect, are gone. (#231)
 - More wordings are answered from stored info: where you live, permission to work with sponsorship, moving
   for an office job, years of experience and degrees, if exactly one choice fits. (#233)
+- Needs answers has a section per company with its open questions and its saved answers, which can be
+  changed or deleted there. An answer to one company's own question is saved for that company. A question
+  about the job's own code is left for the form. (#235)
 - Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
 - Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or

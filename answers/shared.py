@@ -824,6 +824,15 @@ def fill(shared: Shared, question: Question, answers: Mapping[str, Answer]) -> t
     return None
 
 
+_PER_JOB = re.compile(r"\b(?:job|position|posting|req|requisition) (?:code|id|number)\b")
+
+
+def differs_per_job(question: Question) -> bool:
+    """True if the answer belongs to one posting, so that no stored one may be used."""
+    return question.field_type in (*_TEXTS, FieldType.NUMBER) and bool(
+        _PER_JOB.search(normalise_question(question.label)))
+
+
 _FOLLOW_UP = re.compile(r"if (?:you (?:answered|selected|said) )?(yes|no)\b")
 
 

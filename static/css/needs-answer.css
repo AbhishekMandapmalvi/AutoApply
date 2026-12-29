@@ -31,6 +31,19 @@
 .needs-answer-postings summary { cursor: pointer; color: var(--info); font-size: .9rem; }
 .needs-answer-postings ul { margin: 6px 0 0 20px; overflow-wrap: anywhere; }
 
+.needs-answer-groups { display: flex; flex-direction: column; gap: 12px; }
+.needs-answer-group { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; }
+.needs-answer-group > summary { cursor: pointer; }
+.needs-answer-group > summary:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.needs-answer-group[open] > summary { margin-bottom: 12px; }
+.needs-answer-group > .btn { margin-top: 12px; }
+.needs-answer-company { font-weight: 600; color: var(--text-bright); }
+.needs-answer-group h4 { margin: 16px 0 6px; }
+.needs-answer-saved { list-style: none; display: flex; flex-direction: column; }
+.needs-answer-saved li { border-top: 1px solid var(--border); padding: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.needs-answer-saved form { display: flex; flex-direction: column; gap: 10px; }
+.needs-answer-value { overflow-wrap: anywhere; white-space: pre-wrap; }
+
 @media (prefers-reduced-motion: reduce) {
   .needs-answer * { transition: none !important; animation: none !important; }
 }

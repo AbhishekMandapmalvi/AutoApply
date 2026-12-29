@@ -1,5 +1,6 @@
-/* NEEDS ANSWER - #needs-answer-root (SAD-TASK-032 sections 6.2 and 8)
-   One row per unanswered question. Rows are updated in place, so typed text and
+/* NEEDS ANSWER - #needs-answer-root (SAD-TASK-032 sections 6.2 and 8, #235)
+   One section per company with its unanswered questions and its saved answers, after a
+   section for what suits every company. One row per unanswered question. Rows are updated in place, so typed text and
    focus survive the periodic refresh. */
 
 import { t } from './i18n.js';
@@ -7,7 +8,10 @@ import { apiJson, subscribe } from './live.js';
 
 const LIMIT = 200;
 const CONTROLS = 'input, select, textarea';
+const MASK = '••••••';
 const rows = new Map();   // question_key -> row
+const groups = new Map(); // company name, or '' for every company -> section
+const revealed = new Set();  // ids of saved answers shown in full
 let els = null;
 let nextId = 0;
 
@@ -48,7 +52,7 @@ function displayValue(value) {
 /* ── Answer control, by field type ─────────────────────────────── */
 
 /** Each returns {node, read(): value or undefined, selected(): labels, restore(labels)}. */
-function buildControl(item, id) {
+export function buildControl(item, id) {
   return item.field_type === 'multi_select' ? checkboxGroup(item, id) : singleControl(item, id);
 }
 
@@ -170,7 +174,7 @@ function updatePostings(row, item) {
   const companies = [...new Set(item.postings.map(p => p.company_name))];
   const legal = item.category === 'legal';
   show(row.scope, !legal && companies.length === 1);
-  if (row.company !== companies[0]) row.scopeBox.checked = false;
+  if (row.company !== companies[0]) row.scopeBox.checked = !item.common;
   row.company = companies[0];
   setText(row.scopeText, t('needs-answer.only_company', { company: row.company }));
   show(row.companyPick, legal);
@@ -239,30 +243,38 @@ function setError(row, message) {
     node => node.setAttribute('aria-invalid', message ? 'true' : 'false'));
 }
 
-async function send(row, path, body, doneKey) {
-  if (row.busy) return;
+/** The reply, or null after showing why it failed. */
+async function post(row, path, body) {
+  if (row.busy) return null;
   row.busy = true;
   setError(row, '');
   try {
-    const res = await apiJson(path, { method: 'POST', body: { question_key: row.key, ...body } });
-    announce(t(doneKey, { count: res.cleared_postings }));
-    await refresh();
+    return await apiJson(path, { method: 'POST', body: { question_key: row.key, ...body } });
   } catch (e) {
     console.warn('[needs-answer] Request failed:', e.code);
     setError(row, e.message);
     announce(e.message);
+    return null;
   } finally {
     row.busy = false;
   }
 }
 
-function submit(row) {
+async function send(row, path, body, doneKey) {
+  const res = await post(row, path, body);
+  if (!res) return;
+  announce(t(doneKey, { count: res.cleared_postings }));
+  await refresh();
+}
+
+/** What to send for this row, or null after saying what is missing. */
+function collect(row) {
   const value = row.control && row.control.read();
   if (value === undefined) {
     setError(row, t('needs-answer.enter_answer'));
     announce(t('needs-answer.enter_answer'));
     focusRow(row);
-    return;
+    return null;
   }
   const body = { value };
   if (row.item.category === 'legal') {
@@ -270,13 +282,41 @@ function submit(row) {
       setError(row, t('needs-answer.choose_company'));
       announce(t('needs-answer.choose_company'));
       row.companySelect.focus();
-      return;
+      return null;
     }
     body.company = row.companySelect.value;
   } else if (!row.scope.classList.contains('hidden') && row.scopeBox.checked) {
     body.company = row.company;
   }
-  send(row, '/api/needs-answer/answer', body, 'needs-answer.saved');
+  return body;
+}
+
+function submit(row) {
+  const body = collect(row);
+  if (body) send(row, '/api/needs-answer/answer', body, 'needs-answer.saved');
+}
+
+/** Save every filled-in answer of a section; the others stay as they are. */
+async function saveGroup(group) {
+  if (group.busy) return;
+  const filled = [...rows.values()].filter(
+    row => row.group === group && row.control && row.control.read() !== undefined);
+  if (!filled.length) {
+    announce(t('needs-answer.enter_answer'));
+    return;
+  }
+  group.busy = true;
+  let saved = 0;
+  try {
+    for (const row of filled) {
+      const body = collect(row);
+      if (body && await post(row, '/api/needs-answer/answer', body)) saved += 1;
+    }
+  } finally {
+    group.busy = false;
+  }
+  if (saved) announce(t('needs-answer.saved_many', { count: saved }));
+  await refresh();
 }
 
 function decide(row, accept) {
@@ -285,9 +325,171 @@ function decide(row, accept) {
     accept ? 'needs-answer.accepted' : 'needs-answer.rejected');
 }
 
+/* ── Sections ──────────────────────────────────────────────────── */
+
+function createGroup(name) {
+  const group = { name, busy: false, saved: '', editing: null };
+  group.title = el('span', { class: 'needs-answer-company' });
+  group.count = el('span', { class: 'needs-answer-meta' });
+  group.list = el('ul', { class: 'needs-answer-list' });
+  group.all = tr('button', 'needs-answer.save_all', { type: 'button', class: 'btn btn-sm btn-primary hidden' });
+  group.all.addEventListener('click', () => saveGroup(group));
+  group.savedTitle = tr('h4', 'needs-answer.saved_title', { class: 'hidden' });
+  group.savedList = el('ul', { class: 'needs-answer-saved' });
+  group.node = el('details', { class: 'needs-answer-group', 'data-company': name },
+    el('summary', {}, group.title, ' ', group.count),
+    group.list, group.all, group.savedTitle, group.savedList);
+  return group;
+}
+
+/** Which section a question is in: its company's, or '' for what suits every company. */
+function groupName(item) {
+  const names = new Set(item.postings.map(p => p.company_name));
+  return item.common || names.size !== 1 ? '' : [...names][0];
+}
+
+function updateGroups(items, saved) {
+  const jobs = new Map();                       // section -> ids of the waiting postings
+  items.forEach(item => {
+    const name = groupName(item);
+    if (!jobs.has(name)) jobs.set(name, new Set());
+    item.postings.forEach(p => jobs.get(name).add(p.id));
+  });
+  const kept = new Map(saved.map(c => [c.company, c.answers]));
+  const waiting = name => jobs.get(name)?.size || 0;
+  const names = [...new Set([...jobs.keys(), ...kept.keys()])].sort((a, b) => (
+    (b === '') - (a === '') || waiting(b) - waiting(a) || a.localeCompare(b)));
+  const first = groups.size === 0;
+  names.forEach((name, index) => {
+    if (groups.has(name)) return;
+    const group = createGroup(name);
+    group.node.open = first && (index === 0 || names.length <= 3);
+    groups.set(name, group);
+  });
+  for (const [name, group] of groups) {
+    if (names.includes(name)) continue;
+    if (group.node.contains(document.activeElement)) els.heading.focus();
+    group.node.remove();
+    groups.delete(name);
+  }
+  // Only a section that is out of place moves: moving drops the focus.
+  let next = els.groups.firstElementChild;
+  names.forEach(name => {
+    const { node } = groups.get(name);
+    if (node === next) next = next.nextElementSibling;
+    else if (!node.contains(document.activeElement)) els.groups.insertBefore(node, next);
+  });
+  return { waiting, kept };
+}
+
+function finishGroups({ waiting, kept }) {
+  for (const [name, group] of groups) {
+    const open = [...rows.values()].filter(row => row.group === group);
+    const answers = kept.get(name) || [];
+    setText(group.title, name || t('needs-answer.every_company'));
+    setText(group.count, t(open.length ? 'needs-answer.group_open' : 'needs-answer.group_done',
+      { questions: open.length, jobs: waiting(name), saved: answers.length }));
+    show(group.all, open.filter(row => row.control).length > 1);
+    show(group.savedTitle, answers.length > 0);
+    renderSaved(group, answers);
+  }
+}
+
+/* Saved answers of one company. The list is left alone while one of them is edited. */
+function renderSaved(group, answers) {
+  const shown = answers.map(a => revealed.has(a.id));
+  const signature = JSON.stringify([answers, shown, document.documentElement.lang]);
+  if (group.editing || signature === group.saved) return;
+  group.saved = signature;
+  const active = group.savedList.contains(document.activeElement)
+    ? document.activeElement.closest('li')?.dataset.answer : null;
+  group.savedList.replaceChildren(...answers.map(a => savedRow(group, answers, a)));
+  if (active) (group.savedList.querySelector(`[data-answer="${active}"] button`) || els.heading).focus();
+}
+
+function savedButton(key, answer, action, onClick) {
+  const node = tr('button', key, { type: 'button', class: 'btn btn-ghost btn-sm', 'data-action': action });
+  node.setAttribute('aria-label', `${t(key)}: ${answer.question}`);
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function savedRow(group, answers, answer) {
+  const masked = answer.sensitive && !revealed.has(answer.id);
+  const value = el('p', { class: 'needs-answer-value' }, masked ? MASK : displayValue(answer.value));
+  if (masked) value.append(tr('span', 'needs-answer.hidden_value', { class: 'sr-only' }));
+  const buttons = el('div', { class: 'needs-answer-buttons' });
+  const node = el('li', { 'data-answer': answer.id },
+    el('p', { class: 'needs-answer-question' }, answer.question), value, buttons);
+  if (answer.sensitive) {
+    buttons.append(savedButton(masked ? 'needs-answer.reveal' : 'needs-answer.hide', answer, 'reveal', () => {
+      if (!revealed.delete(answer.id)) revealed.add(answer.id);
+      renderSaved(group, answers);
+    }));
+  }
+  buttons.append(
+    savedButton('needs-answer.change', answer, 'change', () => editSaved(group, node, answer)),
+    savedButton('needs-answer.delete', answer, 'delete', () => {
+      if (window.confirm(t('needs-answer.confirm_delete'))) change(group, node, answer, null);
+    }));
+  return node;
+}
+
+/** The field of a saved answer; if its form is gone, one by the kind of value. */
+function savedField(answer) {
+  const byValue = { choice: 'text', multi_choice: 'multi_select' }[answer.value_type] || answer.value_type;
+  const labels = answer.options.length ? answer.options : [].concat(answer.value);
+  return { question: answer.question, field_type: answer.field_type || byValue,
+    options: labels.map(label => ({ label: String(label), value: String(label) })) };
+}
+
+function editSaved(group, node, answer) {
+  if (group.editing) return;
+  group.editing = answer.id;
+  const id = `needs-answer-saved-${answer.id}`;
+  const control = buildControl(savedField(answer), id);
+  control.restore([].concat(answer.value).map(displayValue));
+  const error = el('p', { class: 'needs-answer-error hidden', role: 'alert' });
+  const done = () => { group.editing = null; group.saved = ''; refresh(); };
+  const cancel = tr('button', 'needs-answer.cancel', { type: 'button', class: 'btn btn-ghost btn-sm' });
+  cancel.addEventListener('click', done);
+  const form = el('form', { novalidate: '' }, control.node, error, el('div', { class: 'needs-answer-buttons' },
+    tr('button', 'needs-answer.save', { type: 'submit', class: 'btn btn-sm' }), cancel));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const value = control.read();
+    if (value === undefined) {
+      setText(error, t('needs-answer.enter_answer'));
+      show(error, true);
+      return;
+    }
+    if (await change(group, node, answer, value, error)) done();
+  });
+  node.replaceChildren(form);
+  form.querySelector(CONTROLS).focus();
+}
+
+/** Store a new value, or delete the answer with null. */
+async function change(group, node, answer, value, error = null) {
+  const number = answer.value_type === 'number' && value !== null;
+  try {
+    await apiJson(`/api/answers/${answer.id}`, value === null ? { method: 'DELETE' }
+      : { method: 'PATCH', body: { value: number ? Number(value) : value } });
+  } catch (e) {
+    console.warn('[needs-answer] Saved answer not changed:', e.code);
+    if (error) { setText(error, e.message); show(error, true); }
+    announce(e.message);
+    return false;
+  }
+  announce(t(value === null ? 'needs-answer.deleted' : 'needs-answer.changed'));
+  if (value === null) await refresh();
+  return true;
+}
+
 /* ── Screen ────────────────────────────────────────────────────── */
 
-function render(data) {
+function render(data, saved) {
+  const sections = updateGroups(data.items, saved);
   const keys = new Set(data.items.map(i => i.question_key));
   // Add and update first so that focus can move to a row that stays.
   data.items.forEach(item => {
@@ -295,11 +497,16 @@ function render(data) {
     if (!row) {
       row = createRow(item.question_key);
       rows.set(item.question_key, row);
-      els.list.append(row.node);   // existing rows are never moved: moving drops focus
+    }
+    const group = groups.get(groupName(item));
+    if (row.group !== group) {     // otherwise never moved: moving drops focus
+      group.list.append(row.node);
+      row.group = group;
     }
     updateRow(row, item);
   });
   [...rows.keys()].filter(k => !keys.has(k)).forEach(removeRow);
+  finishGroups(sections);
 
   setText(els.coverage, t('needs-answer.coverage', data.coverage));
   show(els.empty, data.total === 0);
@@ -309,7 +516,9 @@ function render(data) {
 
 async function refresh() {
   try {
-    render(await apiJson(`/api/needs-answer?limit=${LIMIT}`));
+    const [open, saved] = await Promise.all(
+      [apiJson(`/api/needs-answer?limit=${LIMIT}`), apiJson('/api/needs-answer/saved')]);
+    render(open, saved.companies || []);
     showFacts();
     show(els.loadError, false);
   } catch (e) {
@@ -343,17 +552,18 @@ export function init() {
     notice: el('p', { class: 'needs-answer-notice' }),
     loadError: el('p', { class: 'needs-answer-error hidden' }),
     empty: tr('p', 'needs-answer.empty', { class: 'needs-answer-meta hidden' }),
-    list: el('ul', { class: 'needs-answer-list', 'aria-labelledby': 'needs-answer-title' }),
+    groups: el('div', { class: 'needs-answer-groups' }),
     more: el('p', { class: 'needs-answer-meta hidden' }),
   };
   root.replaceChildren(el('section', { class: 'needs-answer', 'aria-labelledby': 'needs-answer-title' },
     els.heading, tr('p', 'needs-answer.intro', { class: 'needs-answer-meta' }), els.coverage,
-    els.facts, els.notice, els.loadError, els.empty, els.list, els.more));
+    els.facts, els.notice, els.loadError, els.empty, els.groups, els.more));
   subscribe('needs-answer', ['coverage_updated', 'answers_changed', 'postings_updated'], refresh);
 }
 
 export function load() {
   if (!els) return;
   setText(els.notice, '');
+  revealed.clear();
   refresh();
 }

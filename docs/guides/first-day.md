@@ -41,7 +41,8 @@ now** runs one at once. Matching jobs appear on **Postings**.
 ## 5. Answer the questions
 
 Open **Needs answers**. For Greenhouse jobs the app reads the questions ahead of time and lists
-each unanswered one once. Choose or type an answer and **Save answer**. Below the questions,
+each unanswered one once, in a section per company. Choose or type an answer and **Save answer**, or
+fill in several and **Save all answers of this section**. Below the questions,
 read each legal text and choose **Approve this text** only if you agree with it.
 
 For other platforms the questions are mostly not known before you open the form, so this screen

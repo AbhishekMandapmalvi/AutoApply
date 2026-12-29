@@ -115,13 +115,18 @@ Responses carry `Cache-Control: no-store`.
 | Method and path | Body or query | Response |
 |---|---|---|
 | GET `/api/needs-answer` | `limit`, `offset` | `{"items", "total", "coverage"}` |
+| GET `/api/needs-answer/saved` | | `{"companies": [{"company", "answers"}]}`: answers saved for one company, or that only its forms ask |
 | POST `/api/needs-answer/answer` | `question_key`, `value`, `company?` (required for legal) | `{"answer_id", "cleared_postings"}`; 400, 404, 409 `duplicate_answer` |
 | POST `/api/needs-answer/confirm` | `question_key`, `answer_id`, `accept` (boolean) | `{"accepted", "cleared_postings"}`; 404; 409 `protected_question` |
 
 Item: `question_key`, `question`, `field_type` (`text`, `long_text`, `single_select`,
 `multi_select`, `boolean`, `file`, `number`, `date`, `unsupported`), `category`, `options`
 (`label`, `value`), `postings`, `posting_count`, `suggestion` (null or `answer_id`, `question`,
-`value`, `confidence`). For selects send the option `value`.
+`value`, `confidence`), `common` (true if the answer suits every company). For selects send the
+option `value`.
+
+Saved answer: `id`, `question`, `value`, `value_type`, `category`, `sensitive`, `field_type` (null if
+its form is gone), `options` (labels). Change or delete it with `/api/answers/<id>`.
 
 `coverage`: `postings`, `complete`, `with_gaps`, `unknown`.
 

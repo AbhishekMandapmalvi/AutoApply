@@ -63,7 +63,7 @@ ENDPOINTS = [
     ("GET", "/api/answers"), ("POST", "/api/answers"), ("PATCH", "/api/answers/1"),
     ("DELETE", "/api/answers/1"), ("GET", "/api/answers/export"), ("DELETE", "/api/answers"),
     ("POST", "/api/answers/import"),
-    ("GET", "/api/needs-answer"),
+    ("GET", "/api/needs-answer"), ("GET", "/api/needs-answer/saved"),
     ("POST", "/api/needs-answer/answer"), ("POST", "/api/needs-answer/confirm"),
     ("GET", "/api/legal"), ("POST", "/api/legal/1/approve"), ("POST", "/api/legal/1/withdraw"),
     ("GET", "/api/queue"), ("POST", "/api/queue/refresh"), ("POST", "/api/queue/open-next"),
