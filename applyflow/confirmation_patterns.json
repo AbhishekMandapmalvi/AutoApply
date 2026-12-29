@@ -28,6 +28,7 @@
     "_note": "UNVERIFIED: no rendered Ashby form, confirmation or error has been saved. Selectors are Ashby's documented embed class hooks; the text patterns are guesses, and an employer may set its own success message, which then stays unconfirmed.",
     "verified": false,
     "confirm_url": [],
+    "text_counts_on": ["/application/?([?#].*)?$"],
     "confirm_text": [
       "^\\s*(thank you|thanks) for applying\\b",
       "^\\s*your application (has been|was) (successfully )?(received|submitted)\\b",
@@ -48,6 +49,7 @@
     "confirm_url": [
       "^https://jobs\\.lever\\.co/[^/?#]+/[^/?#]+/thanks/?([?#].*)?$"
     ],
+    "text_counts_on": ["/(apply|thanks)/?([?#].*)?$"],
     "confirm_text": [
       "^\\s*(thank you|thanks) for applying\\b",
       "^\\s*your application (has been|was) (successfully )?(received|submitted)\\b",
@@ -68,6 +70,7 @@
     "_note": "UNVERIFIED and synthetic: no signed-in Workday page, confirmation or error has ever been saved. Selectors and texts are assumptions, tested only on synthetic pages. No error selectors: a step's validation message while the owner is still working must not mark the application failed.",
     "verified": false,
     "confirm_url": [],
+    "text_counts_on": ["^https://(?!.*/(job|details)/(?!.*/apply([/?#]|$)))"],
     "confirm_text": [
       "^\\s*thank you for applying\\b",
       "^\\s*your application has been submitted\\b"

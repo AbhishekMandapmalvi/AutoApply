@@ -14,6 +14,8 @@ from types import SimpleNamespace
 import pytest
 
 from applyflow.employer_page import is_employer_page
+from applyflow.evidence import ConfirmationDetector
+from applyflow.models import PageSignal
 from db.answers_store import AnswersStore
 from db.database import Database
 from tests.ui_harness import open_ui, show_screen, ui_browser, ui_page  # noqa: F401
@@ -201,3 +203,38 @@ def test_a_careers_address_is_never_requested(target):
     Resolver(guard, frozenset({"greenhouse", "ashby", "lever"})).resolve(target)
 
     assert calls == []
+
+
+# -- a job description is not a confirmation --------------------------------------
+
+_DESCRIPTION = "<main><h1>Engineer</h1><p>About the role.</p><p>Thank you for applying!</p></main>"
+
+
+@pytest.mark.parametrize(("platform", "url"), [
+    ("lever", "https://jobs.lever.co/example/abc"),
+    ("ashby", "https://jobs.ashbyhq.com/example/abc"),
+    ("workday", "https://example.wd1.myworkdayjobs.com/en-US/Careers/job/Town/Engineer_R1"),
+    ("workday", "https://example.wd1.myworkdayjobs.com/Careers/details/Engineer_R1?q=x"),
+])
+def test_the_text_of_a_posting_page_does_not_mark_it_applied(ui_page, platform, url):  # noqa: F811
+    """These pages show no form, so a sentence in the description looked like success
+    as soon as the owner went back to read it."""
+    ui_page.route("**/*", lambda route: route.fulfill(body=_DESCRIPTION, content_type="text/html"))
+    ui_page.goto(url)
+
+    assert ConfirmationDetector().classify(ui_page, platform).signal == PageSignal.FORM_GONE
+
+
+@pytest.mark.parametrize(("platform", "url"), [
+    ("lever", "https://jobs.lever.co/example/abc/apply"),
+    ("lever", "https://jobs.lever.co/example/abc/thanks"),
+    ("ashby", "https://jobs.ashbyhq.com/example/abc/application"),
+    ("workday",
+     "https://example.wd1.myworkdayjobs.com/Careers/job/Town/Engineer_R1/apply/applyManually"),
+])
+def test_the_application_page_can_still_confirm(ui_page, platform, url):  # noqa: F811
+    ui_page.route("**/*", lambda route: route.fulfill(
+        body="<h2>Thank you for applying</h2>", content_type="text/html"))
+    ui_page.goto(url)
+
+    assert ConfirmationDetector().classify(ui_page, platform).signal == PageSignal.CONFIRMED

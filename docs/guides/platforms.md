@@ -8,7 +8,7 @@ response kept with the code, not the live site.
 
 | Platform | What is monitored | How you apply by default | Form filling in the app's browser |
 |---|---|---|---|
-| Greenhouse | The public job feed and each job's question list | App's browser (hosted forms); your own browser when the form is on the employer's site | Tested on one saved real application page. Never submitted. |
+| Greenhouse | The public job feed and each job's question list | App's browser (hosted forms); your own browser when the form is on the employer's site | Checked on one real form with made-up data and nothing sent. Never submitted. |
 | Ashby | The public job feed | Your own browser | **Unverified.** Written from documentation; never tried on a real form. |
 | Lever | The public job feed | Your own browser | **Unverified.** Written from documentation; no real Lever form has been loaded. |
 | Workday | The employer's sitemap | Your own browser | **Unverified.** Never tried on a real form. |
@@ -27,6 +27,10 @@ Submit. An application sent from your own browser is an ordinary one.
 - **Applying:** the hosted form on `greenhouse.io` is filled in the app's browser. The two forms
   inspected on real sites load an invisible reCAPTCHA, so flagging is possible; switch to your own
   browser in **Where to apply** if that worries you.
+- Your resume is uploaded to Greenhouse as soon as it is attached to the form, before you press
+  Submit. To avoid that, apply in your own browser and attach it yourself.
+- Some employers limit applications. Figma's postings, for example, allow 5 in 30 days. Read the
+  posting before you apply to many jobs at one employer.
 - Some employers send the hosted address to their own careers site. Where the posting's address
   is the employer's site, you apply in your own browser. Where a redirect happens only when the
   app opens the page, filling on that site is untried and may fail.

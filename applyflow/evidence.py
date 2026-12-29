@@ -22,7 +22,8 @@ logger = logging.getLogger(__name__)
 
 PATTERNS_FILE = Path(__file__).with_name("confirmation_patterns.json")
 # {"greenhouse": {"confirm_url": [regex], "confirm_text": [regex],
-#                 "error_selectors": [css], "form_selectors": [css]}}
+#                 "error_selectors": [css], "form_selectors": [css],
+#                 "text_counts_on": [regex for the address]  (optional)}}
 
 MAX_TEXT = 2000
 _MAX_MATCHES = 20
@@ -69,7 +70,12 @@ class ConfirmationDetector:
             # confirmation message inside a script before anything is submitted.
             text = page.locator("body").inner_text(timeout=_TEXT_TIMEOUT_MS).strip()
             url_match = any(re.search(p, url) for p in patterns.get("confirm_url", ()))
-            text_match = any(
+            # A description page shows no form either, and its wording is the
+            # employer's: it can read like a confirmation before anything is sent.
+            text_counts = any(
+                re.search(p, url) for p in patterns.get("text_counts_on", (r"",))
+            )
+            text_match = text_counts and any(
                 re.search(p, text, re.IGNORECASE | re.MULTILINE)
                 for p in patterns.get("confirm_text", ())
             )
