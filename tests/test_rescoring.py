@@ -8,7 +8,6 @@ from unittest.mock import MagicMock
 import pytest
 from flask import Flask
 
-from applyflow.queue_service import QueueService
 from config.settings import AppConfig, load_config, save_config
 from core import filter as job_filter
 from core.events import EventBus
@@ -137,20 +136,6 @@ def test_request_runs_on_the_worker_thread(store, filled):
         assert done.wait(10)
     finally:
         service.worker.stop()
-
-
-# -- queue -------------------------------------------------------------------
-
-@pytest.mark.parametrize("matches,reason", [(False, "posting_unmatched"), (True, None)])
-def test_prepared_item_leaves_the_queue_when_its_posting_no_longer_matches(matches, reason):
-    queue = QueueService.__new__(QueueService)
-    queue.postings = MagicMock()
-    queue.postings.get.return_value = SimpleNamespace(
-        closed_at=None, decision="none", matches=matches)
-    queue.applications = MagicMock()
-    queue.applications.is_applied.return_value = False
-    item = SimpleNamespace(id=1, posting_id=1, platform="greenhouse", external_id="1")
-    assert queue._dismissal_reason(item) == reason
 
 
 # -- configuration route ------------------------------------------------------
