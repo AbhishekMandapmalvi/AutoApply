@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from bot.search.base import RawJob
     from config.settings import AppConfig
     from db.database import Database
+    from monitor.models import PostingRecord, ScoreResult
 
 
 @dataclass
@@ -186,6 +187,13 @@ def score_job(
         id=job_id, raw=raw_job, score=score,
         pass_filter=pass_filter, skip_reason=skip_reason,
     )
+
+
+def score_posting(
+    record: "PostingRecord", company_name: str, config: "AppConfig | None",
+) -> "ScoreResult":
+    """Score a posting from a company feed. Scaffold stub (#130); #142 implements it."""
+    raise NotImplementedError
 
 
 def _extract_salary_number(salary_str: str) -> int | None:
