@@ -41,5 +41,27 @@
       ".ashby-application-form-field-entry",
       ".ashby-application-form-submit-button"
     ]
+  },
+  "lever": {
+    "_note": "UNVERIFIED: no Lever application, confirmation or error page has been saved. The address, text and selectors are guesses from public documentation and common form markup.",
+    "verified": false,
+    "confirm_url": [
+      "^https://jobs\\.lever\\.co/[^/?#]+/[^/?#]+/thanks/?([?#].*)?$"
+    ],
+    "confirm_text": [
+      "^\\s*(thank you|thanks) for applying\\b",
+      "^\\s*your application (has been|was) (successfully )?(received|submitted)\\b",
+      "^\\s*application (successfully )?(submitted|received)\\s*[.!]?\\s*$"
+    ],
+    "error_selectors": [
+      ".error-message",
+      "[aria-invalid='true']"
+    ],
+    "form_selectors": [
+      "#application-form",
+      "form input[type='file'][name='resume']",
+      "form input[type='email']",
+      "form input[name='email']"
+    ]
   }
 }

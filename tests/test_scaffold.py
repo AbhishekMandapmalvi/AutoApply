@@ -143,7 +143,7 @@ def test_build_services_starts_nothing(services, mock_data_dir):
     assert services.queue.store is services.queue_store
     assert set(services.poller.readers) == {"greenhouse", "ashby", "lever", "workday"}
     assert set(services.coverage.question_readers) == {"greenhouse"}
-    assert set(services.queue.preparers) == {"greenhouse"}
+    assert set(services.queue.preparers) == {"greenhouse", "ashby", "lever"}
     assert services.queue.human_check.__name__ == "detect_human_check"
 
 
