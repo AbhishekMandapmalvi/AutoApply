@@ -8,6 +8,7 @@ import { showReviewCard, hideReviewCard } from './review.js';
 import { showLoginGateModal, hideLoginGateModal } from './login-gate.js';
 import { updateAIIndicators } from './ai-status.js';
 import { t } from './i18n.js';
+import { bindSocket } from './live.js';
 
 // Polling runs only while the socket is down. /api/bot/* allows 10 requests a
 // minute and the user's clicks share it: 15 s uses 4 of them.
@@ -30,6 +31,7 @@ export function initSocket() {
     socket.on('connect_error', goOffline);
     socket.on('bot_status', handleBotStatus);
     socket.on('feed_event', handleFeedEvent);
+    bindSocket(socket);
   } catch (e) {
     console.warn('[socket] Could not connect:', e);
     goOffline();

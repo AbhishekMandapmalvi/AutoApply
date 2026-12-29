@@ -383,7 +383,9 @@
     "offer": "Offer",
     "withdrawn": "Withdrawn",
     "error": "Error",
-    "manual_required": "Manual Required"
+    "manual_required": "Manual Required",
+    "failed": "Failed",
+    "unknown": "Unknown"
   },
 
   "schedule": {

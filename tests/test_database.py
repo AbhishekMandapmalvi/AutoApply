@@ -102,7 +102,7 @@ class TestSchema:
                 ).fetchall()
             }
         # Assert
-        assert "idx_dedup" in indexes
+        assert "idx_dedup_active" in indexes
         assert "idx_status" in indexes
         assert "idx_applied_at" in indexes
 

@@ -383,7 +383,9 @@
     "offer": "Oferta",
     "withdrawn": "Retirada",
     "error": "Error",
-    "manual_required": "Requiere Acción Manual"
+    "manual_required": "Requiere Acción Manual",
+    "failed": "Fallida",
+    "unknown": "Desconocido"
   },
 
   "schedule": {

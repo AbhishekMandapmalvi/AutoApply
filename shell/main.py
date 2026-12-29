@@ -119,6 +119,7 @@ def _start_flask_thread(host: str, port: int) -> threading.Thread:
             from app import app, socketio
 
             logger.info("Starting Flask on %s:%d", host, port)
+            app.extensions["autoapply"].start(socketio)
             socketio.run(app, host=host, port=port, debug=False)
         except Exception as e:
             logger.error("Flask thread crashed: %s", e)

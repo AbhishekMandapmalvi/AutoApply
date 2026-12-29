@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import subprocess
 import threading
+from typing import TYPE_CHECKING
 
 from flask_socketio import SocketIO
 
@@ -19,12 +20,16 @@ from bot.state import BotState
 from core.scheduler import BotScheduler
 from db.database import Database
 
+if TYPE_CHECKING:
+    from app_services import Services
+
 # Populated by create_app() —————————————————————————————————————————————
 socketio: SocketIO | None = None
 db: Database | None = None
 bot_state: BotState = BotState()
 bot_scheduler: BotScheduler | None = None
 api_token: str = ""
+services: Services | None = None  # career-site monitoring (TASK-032)
 
 # Bot thread management ————————————————————————————————————————————————
 bot_lock = threading.Lock()
@@ -40,5 +45,5 @@ SAFE_FILENAME_RE = re.compile(r"^[a-zA-Z0-9_\- ]+\.txt$")
 VALID_APP_STATUSES = {
     "applied", "manual_required", "error", "skipped", "saved",
     "reviewed", "interview", "interviewed", "interviewing",
-    "rejected", "accepted", "withdrawn", "offer",
+    "rejected", "accepted", "withdrawn", "offer", "failed", "unknown",
 }

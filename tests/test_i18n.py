@@ -455,3 +455,5 @@ class TestSpanishTranslation:
             rv = c.put("/api/locale", json={"locale": "es"})
             assert rv.status_code == 200
             assert rv.get_json()["locale"] == "es"
+        from core.i18n import set_locale
+        set_locale("en")  # the locale is process-wide; later tests expect English

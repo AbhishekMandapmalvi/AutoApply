@@ -18,6 +18,7 @@ from flask import Flask, jsonify, request
 from flask_socketio import SocketIO
 
 import app_state
+from app_services import build_services
 from config.settings import get_data_dir
 from core.i18n import t
 from db.database import Database
@@ -71,7 +72,7 @@ def _check_auth():
         return None
     auth = request.headers.get("Authorization", "")
     if auth != f"Bearer {app_state.api_token}":
-        return jsonify({"error": t("errors.unauthorized")}), 401
+        return jsonify({"error": t("errors.unauthorized"), "code": "unauthorized"}), 401
 
 
 # ---------------------------------------------------------------------------
@@ -139,7 +140,7 @@ def _check_rate_limit():
         request.remote_addr or "unknown", request.path, request.method
     )
     if retry_after is not None:
-        resp = jsonify({"error": t("errors.too_many_requests")})
+        resp = jsonify({"error": t("errors.too_many_requests"), "code": "too_many_requests"})
         resp.status_code = 429
         resp.headers["Retry-After"] = str(retry_after)
         return resp
@@ -150,7 +151,7 @@ def handle_exception(e):
         desc = getattr(e, "description", str(e))
         return jsonify({"error": desc}), e.code
     logger.exception("Unhandled exception")
-    return jsonify({"error": t("errors.internal_error")}), 500
+    return jsonify({"error": t("errors.internal_error"), "code": "internal_error"}), 500
 
 
 def handle_400(e):
@@ -220,7 +221,14 @@ def graceful_shutdown() -> None:
         except Exception as e:
             logger.debug("Error terminating login browser: %s", e)
 
-    # 5. Close database
+    # 5. Stop monitoring, queue and browser services
+    if app_state.services is not None:
+        try:
+            app_state.services.stop()
+        except Exception as e:
+            logger.warning("Error stopping services: %s", e)
+
+    # 6. Close database
     db = app_state.db
     if db is not None:
         try:
@@ -281,18 +289,31 @@ def create_app() -> tuple[Flask, SocketIO]:
     app_state.socketio = sio
     app_state.db = Database(get_data_dir() / "autoapply.db")
     app_state.api_token = _get_or_create_api_token()
+    # Construction only: run.py and shell/main.py call start() before serving.
+    app_state.services = build_services()
+    flask_app.extensions["autoapply"] = app_state.services
 
     # Register blueprints
     from routes.analytics import analytics_bp
+    from routes.answers import answers_bp
     from routes.applications import applications_bp
     from routes.bot import bot_bp, init_scheduler
+    from routes.common import not_implemented
     from routes.config import config_bp
     from routes.knowledge_base import kb_bp
+    from routes.legal import legal_bp
     from routes.lifecycle import lifecycle_bp, register_socketio_handlers
     from routes.login import login_bp
+    from routes.monitor import monitor_bp
+    from routes.needs_answer import needs_answer_bp
     from routes.portal_auth import portal_auth_bp
+    from routes.postings import postings_bp
     from routes.profile import profile_bp
+    from routes.queue import queue_bp
+    from routes.reports import reports_bp
     from routes.resumes import resumes_bp
+    from routes.signin import signin_bp
+    from routes.watchlist import watchlist_bp
 
     flask_app.register_blueprint(applications_bp)
     flask_app.register_blueprint(bot_bp)
@@ -304,6 +325,11 @@ def create_app() -> tuple[Flask, SocketIO]:
     flask_app.register_blueprint(kb_bp)
     flask_app.register_blueprint(portal_auth_bp)
     flask_app.register_blueprint(lifecycle_bp)
+    for blueprint in (
+        watchlist_bp, postings_bp, monitor_bp, reports_bp, answers_bp,
+        needs_answer_bp, legal_bp, queue_bp, signin_bp,
+    ):
+        flask_app.register_blueprint(blueprint)
 
     # Register SocketIO handlers
     register_socketio_handlers(sio)
@@ -319,6 +345,7 @@ def create_app() -> tuple[Flask, SocketIO]:
     flask_app.before_request(_check_rate_limit)
     flask_app.after_request(_add_security_headers)
     flask_app.register_error_handler(Exception, handle_exception)
+    flask_app.register_error_handler(NotImplementedError, not_implemented)
     flask_app.register_error_handler(400, handle_400)
     flask_app.register_error_handler(404, handle_404)
     flask_app.register_error_handler(405, handle_405)

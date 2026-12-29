@@ -141,6 +141,7 @@ button, input, select, textarea {
 }
 .btn:hover { background: var(--accent-lt); }
 .btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 .btn-primary   { background: var(--accent); color: #fff; }
 .btn-primary:hover { background: var(--accent-lt); }
@@ -375,7 +376,7 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   padding: 0 24px;
   display: flex;
   align-items: center;
-  height: 52px;
+  min-height: 52px;
   position: sticky;
   top: 0;
   z-index: 100;
@@ -389,6 +390,7 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 }
 #navbar .logo span { color: var(--info); }
 #navbar .nav-tabs {
+  flex-wrap: wrap;
   display: flex;
   gap: 2px;
   list-style: none;
@@ -399,7 +401,8 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   align-items: center;
 }
 #navbar .nav-tabs li a {
-  padding: 0 14px;
+  padding: 0 10px;
+  min-height: 40px;
   height: 100%;
   display: flex;
   align-items: center;
@@ -1655,3 +1658,6 @@ tr.clickable-row:focus-visible { outline: 2px solid var(--info); outline-offset:
 @media (prefers-reduced-motion: reduce) {
   .rb-kb-entry, .rb-drop-zone, .rb-selected-entry { transition: none; }
 }
+
+/* The legacy Start/Stop controls are hidden (TASK-032): only the resume row is left. */
+#screen-dashboard .bot-toggles { border-top: 0; padding-top: 0; }
