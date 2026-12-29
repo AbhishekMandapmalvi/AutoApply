@@ -68,7 +68,8 @@ Some employers take only so many applications, for example 5 in 30 days. The app
 figure for every company unless you change it (**Watched companies**, **Edit**).
 
 - Everything recorded for the company counts: from the app's browser, your own browser, entries
-  you type in and **Mark applied**. Failed and unknown attempts do not count. An application you
+  you type in and **Mark applied**. Failed attempts do not count; one with an unknown result does,
+  because it may have arrived. An application you
   do not record is not counted.
 - Places left go to the highest-scoring, then newest, postings. The others wait under
   **Held by the company's limit**, with the date each can go.

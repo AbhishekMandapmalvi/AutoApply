@@ -26,7 +26,8 @@ MAX_COUNT = 100
 MAX_DAYS = 730
 
 # Application rows that are not an application the employer received.
-_NOT_RECEIVED = ("failed", "unknown", "error", "skipped", "saved", "manual_required")
+# "unknown" counts: such an application may well have reached the employer.
+_NOT_RECEIVED = ("failed", "error", "skipped", "saved", "manual_required")
 # Items the owner may still send, so a hold matters to them.
 _HOLDABLE = (ItemState.PREPARED, ItemState.FAILED, ItemState.UNKNOWN, ItemState.NEEDS_SIGNIN)
 _SUFFIXES = {"inc", "llc", "ltd", "limited", "corp", "corporation", "gmbh"}

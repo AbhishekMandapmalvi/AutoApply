@@ -83,9 +83,16 @@ def test_default_is_five_in_thirty_days_and_holds_with_the_next_date(world):
 
 def test_old_and_unsent_applications_do_not_count(world):
     _applied(world.path, world.company, _ago(31, _now()), n=5)
-    for status in ("failed", "unknown", "error", "skipped", "saved", "manual_required"):
+    for status in ("failed", "error", "skipped", "saved", "manual_required"):
         _applied(world.path, world.company, _ago(1, _now()), status=status)
     assert world.limits.holds() == {}
+
+
+def test_an_unknown_result_counts(world):
+    """It may have reached the employer, whose rule this is."""
+    _applied(world.path, world.company, _ago(1, _now()), status="unknown", n=5)
+    assert all(h.reached and h.used == 5 for h in world.limits.holds().values())
+    assert world.limits.holds()
 
 
 def test_every_route_and_spelling_counts(world):

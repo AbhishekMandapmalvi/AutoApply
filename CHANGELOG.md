@@ -19,6 +19,8 @@ unverified.
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or
   your own statement.
 - Sign-in status for employer accounts; you sign in yourself.
+- A limit on applications per company (5 in 30 days unless you change it), because some employers
+  set one.
 - A request guard: site rules, pacing and no working around human checks.
 - Guides: first day, monitoring, stored information, ready queue, platforms, signing in,
   outbound requests; a new API reference.
