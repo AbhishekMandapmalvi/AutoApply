@@ -259,7 +259,14 @@ class TestAppState:
         assert hasattr(app_state, "api_token")
 
     def test_default_values(self):
+        import importlib.util
+
         import app_state
+
+        # A fresh copy: create_app() elsewhere in the session fills the real module
+        spec = importlib.util.spec_from_file_location("_fresh_app_state", app_state.__file__)
+        app_state = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(app_state)
         assert app_state.api_token == ""
         assert app_state.bot_thread is None
         assert app_state.login_proc is None
