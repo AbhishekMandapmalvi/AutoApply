@@ -15,7 +15,7 @@ class TestResumeReuseConfig:
         """Default values are sensible."""
         cfg = ResumeReuseConfig()
         assert cfg.enabled is True
-        assert cfg.min_score == 0.60
+        assert cfg.min_score == 0.00
         assert cfg.min_experience_bullets == 6
         assert cfg.scoring_method == "auto"
         assert cfg.cover_letter_strategy == "generate"

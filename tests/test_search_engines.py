@@ -605,6 +605,7 @@ class TestLinkedInApplier:
     def test_successful_easy_apply(self, _sleep):
         page = _make_page("https://www.linkedin.com/jobs/view/123/")
         easy_btn = MagicMock()
+        easy_btn.inner_text.return_value = "Easy Apply"
         submit_btn = MagicMock()
         submit_btn.is_visible.return_value = True
         confirm = MagicMock()
@@ -662,6 +663,7 @@ class TestLinkedInApplier:
     def test_ran_out_of_steps(self, _sleep):
         page = _make_page("https://www.linkedin.com/jobs/view/123/")
         easy_btn = MagicMock()
+        easy_btn.inner_text.return_value = "Easy Apply"
 
         def qs(selector):
             if "Easy Apply" in selector or "jobs-apply-button" in selector:
@@ -693,12 +695,26 @@ class TestLinkedInApplier:
 
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume(self, _sleep):
-        page = _make_page()
+        page = _make_page("https://www.linkedin.com/jobs/view/123/")
+        easy_btn = MagicMock()
+        easy_btn.inner_text.return_value = "Easy Apply"
         fi = MagicMock()
-        page.query_selector.return_value = fi
+
+        def qs(selector):
+            if "jobs-apply-button" in selector:
+                return easy_btn
+            if "input[type='file']" in selector:
+                return fi
+            if "Submit" in selector:
+                return MagicMock()
+            return None
+
+        page.query_selector.side_effect = qs
         applier = LinkedInApplier(page)
-        applier._upload_resume(Path("/tmp/resume.pdf"))
-        fi.set_input_files.assert_called_once()
+        job = _make_scored_job("https://www.linkedin.com/jobs/view/123/", "linkedin")
+        resume_path = Path("/tmp/resume.pdf")
+        applier.apply(job, resume_path, "", _make_profile())
+        fi.set_input_files.assert_called_once_with(str(resume_path))
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_cover_letter(self, _sleep):

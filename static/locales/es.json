@@ -419,6 +419,10 @@
     "notice": "AutoApply ya no busca ni envía solicitudes en LinkedIn ni en Indeed. Las páginas de empleo de las empresas los sustituirán."
   },
   "errors": {
+    "template_not_found": "Plantilla no encontrada",
+    "pdflatex_not_found": "No se encontró pdflatex — la compilación de LaTeX no está disponible",
+    "compilation_failed": "Falló la compilación de LaTeX",
+    "invalid_request": "Solicitud no válida",
     "unauthorized": "No autorizado",
     "too_many_requests": "Demasiadas solicitudes",
     "internal_error": "Error interno del servidor",
@@ -560,6 +564,10 @@
   },
 
   "kb": {
+    "col_job_title": "Título del Puesto",
+    "col_company": "Empresa",
+    "col_dates": "Fechas",
+    "col_location": "Ubicación",
     "title": "Base de Conocimiento",
     "upload_title": "Subir Documentos",
     "upload_desc": "Sube currículums, descripciones de proyectos, exportaciones de LinkedIn — cuantos más, mejor.",
@@ -595,6 +603,18 @@
   },
 
   "reuse": {
+    "templates_title": "Plantillas de CV",
+    "templates_desc": "Sube tus propias plantillas de Overleaf/LaTeX (archivos .tex). Usa variables Jinja2 como \\VAR{name}, \\VAR{email}, \\BLOCK{for entry in experience} para contenido dinámico.",
+    "upload_template": "Subir Plantilla",
+    "template_name": "Nombre de la Plantilla",
+    "template_desc": "Descripción",
+    "set_default": "Establecer como Predeterminada",
+    "default_badge": "Predeterminada",
+    "custom_badge": "Personalizada",
+    "builtin_badge": "Incluida",
+    "no_custom_templates": "Aún no hay plantillas personalizadas. Sube un archivo .tex para empezar.",
+    "template_saved": "Plantilla guardada correctamente",
+    "template_deleted": "Plantilla eliminada",
     "settings_title": "Ensamblaje Inteligente de Currículum",
     "enabled": "Habilitar ensamblaje por Base de Conocimiento",
     "min_score": "Puntuación mínima de coincidencia",

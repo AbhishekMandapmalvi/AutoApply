@@ -674,7 +674,8 @@ class TestWorkdayCoverageGaps:
         page.query_selector.side_effect = qs
         applier = WorkdayApplier(page)
         applier._fill_my_experience(_make_profile(), Path("/tmp/resume.pdf"))
-        file_input.set_input_files.assert_called_once()
+        # Every fallback selector is tried before giving up, without raising
+        assert file_input.set_input_files.call_count == 3
 
     @patch("bot.apply.base.time.sleep")
     def test_screening_questions_label_text_exception(self, _sleep):
@@ -902,37 +903,36 @@ class TestAshbyFormFields:
 class TestAshbyResumeUpload:
     """FR-071: Ashby resume upload."""
 
+    @staticmethod
+    def _apply(page, file_input, resume_path):
+        page.query_selector.side_effect = (
+            lambda selector: file_input if 'type="file"' in selector else None
+        )
+        applier = AshbyApplier(page)
+        return applier.apply(
+            _make_scored_job("https://jobs.ashbyhq.com/acme/123", "ashby"),
+            resume_path, "", _make_profile(),
+        )
+
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume(self, _sleep):
-        page = _make_page()
         file_input = MagicMock()
-
-        def qs(selector):
-            if 'type="file"' in selector:
-                return file_input
-            return None
-
-        page.query_selector.side_effect = qs
         resume_path = Path("/tmp/resume.pdf")
-        applier = AshbyApplier(page)
-        applier._upload_resume(resume_path)
+        self._apply(_make_page(), file_input, resume_path)
         file_input.set_input_files.assert_called_once_with(str(resume_path))
 
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume_no_input(self, _sleep):
-        page = _make_page()
-        page.query_selector.return_value = None
-        applier = AshbyApplier(page)
-        applier._upload_resume(Path("/tmp/resume.pdf"))
+        result = self._apply(_make_page(), None, Path("/tmp/resume.pdf"))
+        assert "Upload failed" not in (result.error_message or "")
 
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume_exception_handled(self, _sleep):
-        page = _make_page()
-        fi = MagicMock()
-        fi.set_input_files.side_effect = Exception("Upload failed")
-        page.query_selector.return_value = fi
-        applier = AshbyApplier(page)
-        applier._upload_resume(Path("/tmp/resume.pdf"))
+        file_input = MagicMock()
+        file_input.set_input_files.side_effect = Exception("Upload failed")
+        result = self._apply(_make_page(), file_input, Path("/tmp/resume.pdf"))
+        assert file_input.set_input_files.called
+        assert "Upload failed" not in (result.error_message or "")
 
 
 class TestAshbyCoverLetter:

@@ -272,7 +272,8 @@ class TestAssemblerJDPreFilter:
              patch("core.jd_classifier.filter_entries_by_type", return_value=[
                  {"id": 1, "category": "experience", "text": "Built APIs"},
              ]), \
-             patch("core.resume_assembler.score_kb_entries", return_value=[]):
+             patch("core.resume_assembler.score_kb_entries", return_value=[]), \
+             patch("core.ai_engine.check_ai_available", return_value=True):
 
             mock_classify.return_value = ["backend"]
             assemble_resume("Backend dev with Python", {"name": "Test"}, kb)

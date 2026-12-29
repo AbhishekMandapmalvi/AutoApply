@@ -15,6 +15,7 @@ Requirement traceability:
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -72,7 +73,7 @@ def _make_config_payload() -> dict:
 
 
 @pytest.fixture
-def app_client(tmp_path, monkeypatch):
+def app_client(tmp_path, monkeypatch, idle_bot):
     """Yield (test_client, db, tmp_path) with all paths redirected to tmp_path."""
     # Redirect data dir to tmp_path everywhere it is referenced
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
@@ -777,16 +778,21 @@ class TestHealth:
 class TestShutdown:
     """Validates FR-026: POST /api/shutdown for graceful termination."""
 
-    def test_shutdown_returns_shutting_down(self, app_client, monkeypatch):
+    def test_shutdown_returns_shutting_down(self, app_client, monkeypatch, captured_threads):
         """AC-026-1: POST /api/shutdown from localhost returns shutting_down."""
         client, _db, _tmp = app_client
-        # Prevent actual shutdown by monkeypatching os.kill
-        monkeypatch.setattr("app.os.kill", lambda pid, sig: None)
-        monkeypatch.setattr("routes.lifecycle.os.kill", lambda pid, sig: None)
+        # Prevent actual shutdown: the kill thread is captured, then run while patched
+        killed = []
+        monkeypatch.setattr("routes.lifecycle.os.kill", lambda pid, sig: killed.append(pid))
+        monkeypatch.setattr("app.graceful_shutdown", lambda: None)
         resp = client.post("/api/shutdown")
         assert resp.status_code == 200
         data = resp.get_json()
         assert data["status"] == "shutting_down"
+
+        assert len(captured_threads) == 1
+        captured_threads[0].target()
+        assert killed == [os.getpid()]
 
     def test_shutdown_get_not_allowed(self, app_client):
         """FR-026 negative: GET to shutdown endpoint returns 405."""
