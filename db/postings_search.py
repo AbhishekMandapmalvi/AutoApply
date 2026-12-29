@@ -27,16 +27,20 @@ _READ_CHUNK = 500
 
 @dataclass(frozen=True)
 class JobFilter:
-    """An empty value does not filter. Country, region and city must fit one same place."""
+    """A posting fits if it has any of the values of every filter; an empty one does not
+    filter. Places are paths, so that the same name in two places is told apart:
+    'US', 'US/Oregon', 'US/Oregon/Portland', and 'DE//Berlin' where no region is known.
+    A region narrows only its own country, and a city only its own region (or its country
+    where no region is chosen): US, CA and 'US/Oregon' are Oregon and all of Canada."""
 
-    text: str = ""
-    country: str = ""                        # ISO code, or 'unstated'
-    region: str = ""
-    city: str = ""
+    texts: frozenset[str] = frozenset()
+    countries: frozenset[str] = frozenset()      # ISO codes, or 'unstated'
+    regions: frozenset[str] = frozenset()
+    cities: frozenset[str] = frozenset()
     levels: frozenset[str] = frozenset()
-    sponsorship: str = ""                    # offered | refused | unstated | not_refused
+    sponsorship: str = ""                        # offered | refused | unstated | not_refused
     remote: bool = False
-    company_id: int | None = None
+    companies: frozenset[int] = frozenset()
 
     @property
     def active(self) -> bool:
@@ -44,18 +48,38 @@ class JobFilter:
 
     def as_json(self) -> dict[str, Any]:
         return {
-            "q": self.text, "country": self.country, "region": self.region, "city": self.city,
+            "q": sorted(self.texts), "country": sorted(self.countries),
+            "region": sorted(self.regions), "city": sorted(self.cities),
             "level": [v for v in LEVELS if v in self.levels], "sponsorship": self.sponsorship,
-            "remote": self.remote, "company_id": self.company_id,
+            "remote": self.remote, "company_id": sorted(self.companies),
         }
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> JobFilter:
+        """Also reads the first version, which kept one value for each filter."""
+        country, region, city = data["country"], data["region"], data["city"]
+        if isinstance(country, str):
+            region, city = (
+                f"{country}/{region}" if isinstance(region, str) and region else region,
+                f"{country}/{region}/{city}" if isinstance(city, str) and city else city)
+
+        def several(value: Any) -> frozenset[Any]:
+            return frozenset(value if isinstance(value, list) else [value] if value else [])
+
         return cls(
-            text=data["q"], country=data["country"], region=data["region"], city=data["city"],
-            levels=frozenset(data["level"]), sponsorship=data["sponsorship"],
-            remote=data["remote"], company_id=data["company_id"],
+            texts=several(data["q"]), countries=several(country), regions=several(region),
+            cities=several(city), levels=frozenset(data["level"]),
+            sponsorship=data["sponsorship"], remote=data["remote"],
+            companies=several(data["company_id"]),
         )
+
+
+def region_path(place: Place) -> str:
+    return f"{place.country}/{place.region}"
+
+
+def city_path(place: Place) -> str:
+    return f"{place.country}/{place.region or ''}/{place.city}"
 
 
 @dataclass(frozen=True)
@@ -67,38 +91,57 @@ class _Row:
     facets: Facets
 
 
-def _place_fits(facets: Facets, wanted: JobFilter) -> bool:
-    if not (wanted.country or wanted.region or wanted.city):
-        return True
-    if wanted.country == UNSTATED:
-        return all(p.country is None for p in facets.places)
-    return any(
-        wanted.country in ("", p.country) and wanted.region in ("", p.region)
-        and wanted.city in ("", p.city)
-        for p in facets.places
-    )
+class _Wanted:
+    """A JobFilter made ready for many comparisons."""
+
+    def __init__(self, wanted: JobFilter) -> None:
+        self.filter = wanted
+        self.texts = [words for text in wanted.texts if (words := _words(text))]
+        self.by_country: dict[str, set[str]] = {}        # country -> its chosen regions
+        for path in wanted.regions:
+            self.by_country.setdefault(path.split("/")[0], set()).add(path)
+        self.narrowed: set[str] = set()                  # regions and countries with a city
+        for path in wanted.cities:
+            country, region, _ = path.split("/", 2)
+            self.narrowed |= {country, f"{country}/{region}"}
+
+    def has_place(self, place: Place) -> bool:
+        if place.country is None or place.country not in self.filter.countries:
+            return False
+        regions = self.by_country.get(place.country)
+        if regions and region_path(place) not in regions:
+            return False
+        scope = f"{place.country}/{place.region or ''}" if regions else place.country
+        return scope not in self.narrowed or city_path(place) in self.filter.cities
+
+    def places_fit(self, places: tuple[Place, ...]) -> bool:
+        if not self.filter.countries:
+            return True
+        if UNSTATED in self.filter.countries and all(p.country is None for p in places):
+            return True
+        return any(self.has_place(place) for place in places)
+
+    def fits(self, row: _Row) -> bool:
+        wanted, facets = self.filter, row.facets
+        if wanted.companies and row.company_id not in wanted.companies:
+            return False
+        if wanted.remote and not facets.remote:
+            return False
+        if wanted.levels and facets.level not in wanted.levels:
+            return False
+        if wanted.sponsorship == "not_refused":
+            if facets.sponsorship == "refused":
+                return False
+        elif wanted.sponsorship and facets.sponsorship != wanted.sponsorship:
+            return False
+        return self.places_fit(facets.places) and (
+            not self.texts or any(_text_fits(row.title, text) for text in self.texts))
 
 
 def _text_fits(title: str, wanted: list[str]) -> bool:
     """Every word typed starts a word of the title: "prog man" finds "Program Manager"."""
     words = _words(title)
     return all(any(word.startswith(w) for word in words) for w in wanted)
-
-
-def _fits(row: _Row, wanted: JobFilter, text: list[str]) -> bool:
-    facets = row.facets
-    if wanted.company_id is not None and row.company_id != wanted.company_id:
-        return False
-    if wanted.remote and not facets.remote:
-        return False
-    if wanted.levels and facets.level not in wanted.levels:
-        return False
-    if wanted.sponsorship == "not_refused":
-        if facets.sponsorship == "refused":
-            return False
-    elif wanted.sponsorship and facets.sponsorship != wanted.sponsorship:
-        return False
-    return _place_fits(facets, wanted) and (not text or _text_fits(row.title, text))
 
 
 class PostingsSearch:
@@ -111,40 +154,35 @@ class PostingsSearch:
             conn: sqlite3.Connection | None = None) -> list[int]:
         """Row ids of the postings that fit, in `order`. `clause` is SQL over `p`. With
         `conn`, as its open transaction sees them."""
-        text = _words(wanted.text)
-        return [row.id for row in self._rows(clause, params, order, conn)
-                if _fits(row, wanted, text)]
+        view = _Wanted(wanted)
+        return [row.id for row in self._rows(clause, params, order, conn) if view.fits(row)]
 
     def options(self, clause: str, params: list[Any], wanted: JobFilter) -> dict[str, Any]:
-        """What each filter can be set to, with counts. The count of a choice is what the
-        list would hold if it were chosen and the other filters stayed as they are."""
-        text = _words(wanted.text)
+        """What each filter can be set to, with counts. The count of a choice is how many
+        postings have it, among those that fit the other filters. Regions are those of the
+        chosen countries; cities those of the chosen regions, or of a country without one."""
         rows = self._rows(clause, params, "p.id")
 
         def fitting(**cleared: Any) -> list[_Row]:
-            view = replace(wanted, **cleared)
-            return [row for row in rows if _fits(row, view, text)]
+            view = _Wanted(replace(wanted, **cleared))
+            return [row for row in rows if view.fits(row)]
 
-        def places(found: list[_Row], name: str, within: JobFilter) -> Counter[str]:
-            counts: Counter[str] = Counter()
-            for row in found:
-                counts.update({
-                    getattr(p, name) for p in row.facets.places
-                    if getattr(p, name) and _place_fits(replace(row.facets, places=(p,)), within)
-                })
-            return counts
-
-        by_country = fitting(country="", region="", city="")
-        countries = places(by_country, "country", JobFilter())
+        none: frozenset[str] = frozenset()
+        by_country = fitting(countries=none, regions=none, cities=none)
+        countries = Counter(c for row in by_country
+                            for c in {p.country for p in row.facets.places if p.country})
         unstated = sum(all(p.country is None for p in r.facets.places) for r in by_country)
         regions = cities = Counter[str]()
-        if wanted.country and wanted.country != UNSTATED:
-            in_country = JobFilter(country=wanted.country)
-            regions = places(fitting(region="", city=""), "region", in_country)
-            cities = places(fitting(city=""), "city", replace(in_country, region=wanted.region))
+        if wanted.countries:
+            in_country = _Wanted(JobFilter(countries=wanted.countries))
+            regions = Counter(path for row in fitting(regions=none, cities=none) for path in {
+                region_path(p) for p in row.facets.places if p.region and in_country.has_place(p)})
+            in_region = _Wanted(replace(in_country.filter, regions=wanted.regions))
+            cities = Counter(path for row in fitting(cities=none) for path in {
+                city_path(p) for p in row.facets.places if p.city and in_region.has_place(p)})
         levels = Counter(r.facets.level for r in fitting(levels=frozenset()))
         sponsorship = Counter(r.facets.sponsorship for r in fitting(sponsorship=""))
-        by_company = fitting(company_id=None)
+        by_company = fitting(companies=frozenset())
         names = {r.company_id: r.company_name for r in by_company}
         companies = Counter(r.company_id for r in by_company)
         return {
@@ -207,4 +245,4 @@ def _listed(counts: Counter[str]) -> list[dict[str, Any]]:
             for v, n in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
 
 
-__all__ = ["UNSTATED", "JobFilter", "Place", "PostingsSearch"]
+__all__ = ["UNSTATED", "JobFilter", "PostingsSearch"]

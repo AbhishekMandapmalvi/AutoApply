@@ -3,7 +3,7 @@
   "clear": "Borrar filtros",
   "any": "Cualquiera",
   "counted": "{label} ({count})",
-  "role": "Nombre del puesto",
+  "role": "Nombres de puesto",
   "scope": "Mostrar",
   "scope_matching": "Ofertas coincidentes",
   "scope_all": "Todas las ofertas",
@@ -26,5 +26,10 @@
   "remote": "Solo en remoto",
   "hint": "La aplicación solo hace preguntas y prepara solicitudes para las ofertas coincidentes que cumplen estos filtros. Los valores salen de lo que dice cada oferta: la mayoría no menciona el patrocinio de visado y muchos títulos no indican el nivel.",
   "notice": "Aquí solo se usan las ofertas que cumplen tus filtros de la página Ofertas.",
-  "change": "Cambiar filtros"
+  "change": "Cambiar filtros",
+  "role_placeholder": "Escribe un puesto y pulsa Intro",
+  "remove": "Quitar {name}",
+  "search": "Buscar en esta lista",
+  "chosen": "{first} y {more} más",
+  "no_choice": "No hay nada que elegir."
 }

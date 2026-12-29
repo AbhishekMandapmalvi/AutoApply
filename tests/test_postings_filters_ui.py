@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OPTIONS = {
     "countries": [{"value": "US", "count": 7}, {"value": "GB", "count": 2},
                   {"value": "unstated", "count": 1}],
-    "regions": [{"value": "New York", "count": 4}], "cities": [{"value": "Albany", "count": 3}],
+    "regions": [{"value": "US/New York", "count": 4}, {"value": "US/Oregon", "count": 1}],
+    "cities": [{"value": "US/New York/Albany", "count": 3},
+               {"value": "US/Oregon/Portland", "count": 1}],
     "levels": [{"value": v, "count": n} for v, n in (
         ("intern", 0), ("entry", 1), ("senior", 2), ("staff", 3), ("director", 0),
         ("unstated", 4))],
@@ -34,7 +36,7 @@ def start(page, postings=None, **kwargs):
            "POST /api/postings/seen": {"updated": 0}}
     calls = open_ui(page, api, **kwargs)
     show_screen(page, "postings")
-    page.wait_for_selector('#postings-filter-country option[value="US"]', state="attached")
+    page.wait_for_selector('#postings-filter-country-list input[value="US"]', state="attached")
     return api, calls
 
 
@@ -42,11 +44,31 @@ def control(page, name):
     return page.locator(f"#postings-filter-{name}")
 
 
+def pick(page, name, *values):
+    """Open one list, tick or untick the values, and close it with the keyboard."""
+    control(page, name).click()
+    for value in values:
+        page.locator(f'#postings-filter-{name}-list input[value="{value}"]').click()
+    page.keyboard.press("Escape")
+
+
+def choices(page, name):
+    return [" ".join(text.split()) for text in
+            page.locator(f"#postings-filter-{name}-list .multi-select-row").all_text_contents()]
+
+
+def add_role(page, *names):
+    for name in names:
+        control(page, "q").fill(name)
+        page.keyboard.press("Enter")
+
+
 def asked(page, calls, path="/api/postings"):
     """The query of the last list request, once the screen is quiet."""
     page.wait_for_timeout(500)
     last = [c[1] for c in calls if urlsplit(c[1]).path == path][-1]
-    query = {k: v[0] for k, v in parse_qs(urlsplit(last).query).items()}
+    query = {k: v[0] if len(v) == 1 else v
+             for k, v in parse_qs(urlsplit(last).query).items()}
     for name in ("limit", "offset", "decision", "state"):
         query.pop(name, None)
     return query
@@ -54,38 +76,45 @@ def asked(page, calls, path="/api/postings"):
 
 def test_choices_have_names_and_counts(ui_page):
     start(ui_page)
-    assert control(ui_page, "country").locator("option").all_inner_texts() == [
-        "Any", "United States (7)", "United Kingdom (2)", "Not stated (1)"]
+    assert control(ui_page, "country").inner_text() == "Any"
+    control(ui_page, "country").click()
+    rows = ui_page.locator("#postings-filter-country-list .multi-select-row")
+    assert [" ".join(text.split()) for text in rows.all_inner_texts()] == [
+        "United States (7)", "United Kingdom (2)", "Not stated (1)"]
     assert "Hide jobs that say no (8)" in control(ui_page, "sponsorship").inner_text()
     assert "Senior or lead (2)" in " ".join(
         ui_page.locator(".postings-filter-levels").inner_text().split())
-    assert "<b>Acme</b> (10)" in control(ui_page, "company_id").inner_text()
+    assert choices(ui_page, "company_id") == ["<b>Acme</b>(10)"]
     assert ui_page.locator(".postings-filters b").count() == 0
 
 
 def test_filters_combine_in_one_request(ui_page):
     _, calls = start(ui_page)
     assert control(ui_page, "region").is_disabled()
-    control(ui_page, "q").type("program manager")
-    control(ui_page, "country").select_option("US")
-    control(ui_page, "region").select_option("New York")
-    control(ui_page, "city").select_option("Albany")
+    add_role(ui_page, "program manager", "product manager")
+    pick(ui_page, "country", "US", "GB")
+    pick(ui_page, "region", "US/New York", "US/Oregon")
+    pick(ui_page, "city", "US/New York/Albany")
     ui_page.get_by_label("Senior or lead").check()
     ui_page.get_by_label("Entry, associate or junior").check()
     control(ui_page, "sponsorship").select_option("not_refused")
     ui_page.locator(".postings-filters").get_by_label("Remote only").check()
-    expected = {"matching": "true", "q": "program manager", "country": "US",
-                "region": "New York", "city": "Albany", "level": "entry,senior",
+    expected = {"matching": "true", "q": ["program manager", "product manager"],
+                "country": ["US", "GB"], "region": ["US/New York", "US/Oregon"],
+                "city": "US/New York/Albany", "level": "entry,senior",
                 "sponsorship": "not_refused", "remote": "true"}
     assert asked(ui_page, calls) == expected
     assert asked(ui_page, calls, "/api/postings/filters") == expected
 
 
-def test_another_country_drops_region_and_city(ui_page):
+def test_unticking_a_place_drops_what_lies_in_it(ui_page):
     _, calls = start(ui_page)
-    control(ui_page, "country").select_option("US")
-    control(ui_page, "region").select_option("New York")
-    control(ui_page, "country").select_option("GB")
+    pick(ui_page, "country", "US", "GB")
+    pick(ui_page, "region", "US/New York", "US/Oregon")
+    pick(ui_page, "city", "US/New York/Albany", "US/Oregon/Portland")
+    pick(ui_page, "region", "US/Oregon")
+    assert asked(ui_page, calls)["city"] == "US/New York/Albany"
+    pick(ui_page, "country", "US")
     assert asked(ui_page, calls) == {"matching": "true", "country": "GB"}
 
 
@@ -113,12 +142,12 @@ def test_clear_keeps_the_scope_and_moves_focus(ui_page):
 
 def test_filters_survive_a_reload(ui_page):
     _, calls = start(ui_page)
-    control(ui_page, "country").select_option("GB")
+    pick(ui_page, "country", "GB")
     ui_page.reload()
     ui_page.wait_for_selector("html[data-screens-ready]")
     show_screen(ui_page, "postings")
     assert asked(ui_page, calls) == {"matching": "true", "country": "GB"}
-    assert control(ui_page, "country").input_value() == "GB"
+    assert control(ui_page, "country").inner_text() == "United Kingdom"
 
 
 @pytest.mark.parametrize("saved", ["{", "null", "[1]", '{"q": 5, "level": "x", "scope": "y"}'])
@@ -132,14 +161,14 @@ def test_unusable_saved_filters_are_ignored(ui_page, saved):
 def test_nothing_fits(ui_page):
     api, _ = start(ui_page, [])
     assert "No matching postings" in ui_page.inner_text(".postings-empty")
-    control(ui_page, "country").select_option("GB")
+    pick(ui_page, "country", "GB")
     ui_page.wait_for_function(
         "document.querySelector('.postings-empty').textContent.includes('fit these filters')")
 
 
 def test_new_only_asks_which_of_the_new_ones_fit(ui_page):
     _, calls = start(ui_page, [posting(1, state="new"), posting(2, state="new")])
-    control(ui_page, "country").select_option("US")
+    pick(ui_page, "country", "US")
     ui_page.get_by_label("New only").check()
     assert asked(ui_page, calls) == {"matching": "true", "ids": "1,2", "country": "US"}
 
@@ -160,7 +189,7 @@ def test_choices_are_not_read_again_without_a_change(ui_page):
 def test_list_works_when_choices_fail(ui_page):
     api, calls = start(ui_page)
     api["GET /api/postings/filters"] = (500, {"error": "x", "code": "x"})
-    control(ui_page, "country").select_option("US")
+    pick(ui_page, "country", "US")
     assert asked(ui_page, calls) == {"matching": "true", "country": "US"}
     assert ui_page.locator(".postings-item").count() == 1
 
@@ -168,16 +197,18 @@ def test_list_works_when_choices_fail(ui_page):
 def test_every_control_has_a_name_in_spanish(ui_page):
     start(ui_page, locale="es")
     panel = ui_page.get_by_role("region", name="Filtros")
-    for name in ("Nombre del puesto", "País", "Estado o región", "Ciudad", "Empresa"):
-        assert panel.get_by_label(name, exact=True).count() == 1
-    assert "Estados Unidos (7)" in control(ui_page, "country").inner_text()
+    assert panel.get_by_label("Nombres de puesto", exact=True).count() == 1
+    for name in ("País", "Estado o región", "Ciudad", "Empresa"):
+        assert panel.get_by_role("button", name=f"{name} Cualquiera").count() == 1
+    assert "Estados Unidos(7)" in choices(ui_page, "country")
 
 
 @pytest.mark.parametrize("locale", ["en", "es"])
 def test_every_key_used_exists(locale):
     strings = set(json.loads((ROOT / "static/locales" / locale / "postings-filters.json")
                              .read_text(encoding="utf-8")))
-    source = (ROOT / "static/js/postings-filters.js").read_text(encoding="utf-8")
+    source = "".join((ROOT / "static/js" / name).read_text(encoding="utf-8")
+                     for name in ("postings-filters.js", "multi-select.js"))
     used = set(re.findall(r"'postings-filters\.([a-z_]+)'", source))
     used |= {"title", "clear", "role", "country", "region", "city", "sponsorship", "company",
              "scope", "level", "remote", "hint", "notice", "change"}
@@ -185,17 +216,83 @@ def test_every_key_used_exists(locale):
     assert used == strings
 
 
-def test_text_typed_just_before_another_choice_is_kept(ui_page):
+def test_a_role_not_yet_entered_is_kept(ui_page):
     _, calls = start(ui_page)
     control(ui_page, "q").fill("program")
-    control(ui_page, "country").select_option("US")     # before the typing pause ends
-    assert control(ui_page, "q").input_value() == "program"
+    pick(ui_page, "country", "US")                      # leaves the field without Enter
     assert asked(ui_page, calls) == {"matching": "true", "q": "program", "country": "US"}
 
 
+def test_roles_can_be_added_and_removed(ui_page):
+    _, calls = start(ui_page)
+    add_role(ui_page, "designer", "designer")
+    control(ui_page, "q").press_sequentially("analyst,<i>x</i>")
+    ui_page.keyboard.press("Enter")
+    tags = ui_page.locator(".postings-roles .tag span")
+    assert tags.all_inner_texts() == ["designer", "analyst", "<i>x</i>"]
+    errors = []
+    ui_page.on("pageerror", lambda error: errors.append(str(error)))
+    ui_page.get_by_role("button", name="Remove analyst").click()
+    assert ui_page.evaluate("document.activeElement.id") == "postings-filter-q"
+    ui_page.keyboard.press("Backspace")
+    assert asked(ui_page, calls) == {"matching": "true", "q": "designer"}
+    assert errors == []
+
+
+def test_a_list_works_with_the_keyboard_and_keeps_its_place(ui_page):
+    api, calls = start(ui_page)
+    country = control(ui_page, "country")
+    country.focus()
+    ui_page.keyboard.press("ArrowDown")
+    ui_page.keyboard.press("ArrowDown")                 # to the second country
+    assert country.get_attribute("aria-expanded") == "true"
+    api["GET /api/postings/filters"] = {
+        **OPTIONS, "countries": [{"value": "GB", "count": 5}, {"value": "US", "count": 1}]}
+    ui_page.keyboard.press("Space")
+    assert asked(ui_page, calls) == {"matching": "true", "country": "GB"}
+    # New counts, but the same order and the focus where it was, while it is open.
+    assert choices(ui_page, "country")[:2] == ["United States(1)", "United Kingdom(5)"]
+    assert ui_page.evaluate("document.activeElement.value") == "GB"
+    ui_page.keyboard.press("Escape")
+    assert country.get_attribute("aria-expanded") == "false"
+    assert ui_page.evaluate("document.activeElement.id") == "postings-filter-country"
+    country.click()
+    assert choices(ui_page, "country")[0] == "United Kingdom(5)"     # chosen ones first
+    ui_page.locator("#screen-postings-title").click()
+    assert country.get_attribute("aria-expanded") == "false"
+
+
+def test_a_long_list_can_be_searched(ui_page):
+    cities = [{"value": f"US/Texas/City {n}", "count": 1} for n in range(30)]
+    api, _ = start(ui_page)
+    api["GET /api/postings/filters"] = {
+        **OPTIONS, "cities": [*cities, {"value": "BR//S\u00e3o Paulo", "count": 1}]}
+    pick(ui_page, "country", "US")
+    ui_page.wait_for_function(
+        "document.querySelectorAll('#postings-filter-city-list .multi-select-row').length > 30")
+    control(ui_page, "city").click()
+    box = ui_page.locator("#postings-filter-city-list input[type=search]")
+    box.fill("sao")
+    rows = ui_page.locator("#postings-filter-city-list .multi-select-row:visible")
+    assert rows.count() == 1
+    box.fill("nowhere")
+    assert rows.count() == 0
+    assert "Nothing to choose" in ui_page.inner_text("#postings-filter-city-list")
+
+
+def test_the_button_says_what_is_chosen(ui_page):
+    api, _ = start(ui_page)
+    api["GET /api/postings/filters"] = (500, {"error": "x"})     # names do not wait for it
+    pick(ui_page, "country", "US", "GB")
+    assert control(ui_page, "country").inner_text() == "United States · United Kingdom"
+    assert choices(ui_page, "region")[0] == "New York, United States(4)"
+    pick(ui_page, "country", "unstated")
+    assert control(ui_page, "country").inner_text() == "United States and 2 more"
+
+
 SAVED = "/api/postings/saved-filter"
-US = {"q": "", "country": "US", "region": "", "city": "", "level": ["senior"],
-      "sponsorship": "", "remote": False, "company_id": None}
+US = {"q": [], "country": ["US"], "region": [], "city": [], "level": ["senior"],
+      "sponsorship": "", "remote": False, "company_id": []}
 
 
 def puts(calls):
@@ -204,14 +301,14 @@ def puts(calls):
 
 def test_every_change_is_given_to_the_app(ui_page):
     _, calls = start(ui_page)
-    control(ui_page, "country").select_option("US")
+    pick(ui_page, "country", "US")
     ui_page.get_by_label("Senior or lead").check()
-    control(ui_page, "company_id").select_option("3")
+    pick(ui_page, "company_id", "3")
     asked(ui_page, calls)
-    assert puts(calls)[-1] == {**US, "company_id": 3}
+    assert puts(calls)[-1] == {**US, "company_id": [3]}
     ui_page.get_by_role("button", name="Clear filters").click()
     asked(ui_page, calls)
-    assert puts(calls)[-1] == {**US, "country": "", "level": []}
+    assert puts(calls)[-1] == {**US, "country": [], "level": []}
 
 
 def test_showing_all_jobs_does_not_change_the_filter(ui_page):
@@ -223,7 +320,7 @@ def test_showing_all_jobs_does_not_change_the_filter(ui_page):
 
 def test_the_app_s_filter_wins_over_the_browser_s_copy(ui_page):
     ui_page.add_init_script("localStorage.setItem('autoapply_postings_filters',"
-                            " JSON.stringify({country: 'GB', q: 'old'}));")
+                            " JSON.stringify({country: ['GB'], q: ['old']}));")
     api = {"GET /api/postings": {"items": [], "total": 0},
            "GET /api/postings/filters": OPTIONS, f"GET {SAVED}": {"filter": US}}
     calls = open_ui(ui_page, api)
@@ -234,7 +331,7 @@ def test_the_app_s_filter_wins_over_the_browser_s_copy(ui_page):
 
 def test_a_filter_only_this_browser_knows_is_given_to_the_app(ui_page):
     ui_page.add_init_script("localStorage.setItem('autoapply_postings_filters',"
-                            " JSON.stringify({country: 'US', level: ['senior']}));")
+                            " JSON.stringify({country: ['US'], level: ['senior']}));")
     calls = open_ui(ui_page, {f"GET {SAVED}": {"filter": None}})     # no screen opened yet
     ui_page.wait_for_timeout(500)
     assert puts(calls) == [US]
@@ -244,12 +341,12 @@ def test_a_failed_save_is_tried_again(ui_page):
     ui_page.clock.install()
     api, calls = start(ui_page)
     api[f"PUT {SAVED}"] = (429, {"error": "Too many requests", "code": "too_many_requests"})
-    control(ui_page, "country").select_option("US")
+    pick(ui_page, "country", "US")
     ui_page.clock.run_for(1_000)
     api[f"PUT {SAVED}"] = {}
     ui_page.clock.run_for(6_000)
     ui_page.clock.run_for(20_000)
-    assert [p["country"] for p in puts(calls)] == ["US", "US"]
+    assert [p["country"] for p in puts(calls)] == [["US"], ["US"]]
 
 
 @pytest.mark.parametrize("screen", ["needs-answer", "queue"])
@@ -259,7 +356,7 @@ def test_other_screens_say_that_a_filter_is_on(ui_page, screen):
     show_screen(ui_page, screen)
     assert notice.is_hidden()
     show_screen(ui_page, "postings")
-    control(ui_page, "country").select_option("US")
+    pick(ui_page, "country", "US")
     show_screen(ui_page, screen)
     assert "Only jobs that fit your filters" in notice.inner_text()
     notice.get_by_role("button", name="Change filters").click()
