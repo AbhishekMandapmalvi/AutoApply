@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from answers.resume_file import ResumeError
-from applyflow.browser_session import BrowserClosed, BrowserError
+from applyflow.browser_session import BrowserBusy, BrowserClosed, BrowserError
 from applyflow.employer_page import is_employer_page
 from applyflow.models import (
     Detection,
@@ -64,7 +64,7 @@ _AUTO_DISMISSED = ("posting_closed", "posting_dismissed", "posting_unmatched")
 
 class QueueError(Exception):
     """code: queue_empty | queue_busy | item_awaiting_owner | unsupported_platform |
-    employer_hosted"""
+    employer_hosted | signin_in_progress"""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -92,6 +92,7 @@ class QueueService:
         apply_method: Callable[[str], str] | None = None,
         app_can_fill: Callable[[str, str], bool] | None = None,
         has_question_reader: Callable[[str], bool] | None = None,
+        signing_in: Callable[[], bool] | None = None,
     ) -> None:
         self.store: QueueStore = store
         self.postings = postings
@@ -116,6 +117,11 @@ class QueueService:
         # False for a posting whose form the app window cannot fill (platform, address).
         self.app_can_fill = app_can_fill or (lambda platform, url: True)
         self.has_question_reader = has_question_reader or (lambda platform: True)
+        # True while the owner signs in: no form is opened or brought forward then.
+        self.signing_in = signing_in or (lambda: False)
+        # Automatic steps a sign-in held back (queue thread only).
+        self._deferred: tuple[int, bool] | None = None
+        self._advance_pending = False
         self._jobs: queue.Queue[tuple[int, bool] | None] = queue.Queue()
         self._approved: deque[int] = deque()
         self._watch: _Watch | None = None
@@ -371,13 +377,19 @@ class QueueService:
             job = None          # nothing was opened; this tick is for watching
         if self._stop.is_set():
             return
+        if job is None and self._deferred is not None and not self.signing_in():
+            job, self._deferred = self._deferred, None
         if job is not None:
-            self._prepare(*job)
-            return
+            if not self.signing_in():
+                self._prepare(*job)
+                return
+            self._deferred = job        # watching goes on meanwhile
         if self._watch is not None:
             self._look(self._watch)
         if self._approved:
             self._open_approved()
+        elif self._advance_pending and not self.signing_in():
+            self._advance()
 
     def _loop(self) -> None:
         while not self._stop.is_set():
@@ -403,6 +415,8 @@ class QueueService:
             self._settle(item, result, check, auto_advance)
         except _NotAllowed:
             self._fail(item, "disallowed_by_rules")
+        except BrowserBusy:
+            self._deferred = (item_id, auto_advance)    # continues after the sign-in
         except (GuardError, BrowserClosed) as e:
             self._fail(item, e.code)
         except BrowserError as e:
@@ -579,9 +593,12 @@ class QueueService:
         self._publish(item)
 
     def _advance(self) -> None:
+        self._advance_pending = False
         try:
             self.open_next(auto_advance=True)
         except (QueueError, ResumeError, InvalidTransition) as e:
+            if isinstance(e, QueueError) and e.code == "signin_in_progress":
+                self._advance_pending = True
             logger.info("Queue did not advance: %s", e)
 
     def _open_approved(self) -> None:
@@ -607,7 +624,9 @@ class QueueService:
                 and self.apply_method(item.platform) == "app_browser")
 
     def _check_free(self, item_id: int | None) -> None:
-        """Refuse to take the browser from another item."""
+        """Refuse to take the browser from another item or from a sign-in."""
+        if self.signing_in():
+            raise QueueError("signin_in_progress")
         active = self.store.active()
         if active is not None and active.id != item_id:
             waiting = active.state in (ItemState.READY, ItemState.SUBMITTED)

@@ -158,6 +158,7 @@ def build_services() -> Services:
         apply_method=lambda platform: settings.apply_method(load(), platform),
         app_can_fill=settings.app_can_fill,
         has_question_reader=lambda platform: platform in coverage.question_readers,
+        signing_in=sessions.signing_in,
     )
     answer_sheet = AnswerSheetService(
         store=queue_store, postings=postings, coverage_store=coverage_store,

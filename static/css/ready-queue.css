@@ -26,3 +26,6 @@
   .ready-queue-item, #ready-queue-root .btn { transition: none; }
   #ready-queue-root .btn:active { transform: none; }
 }
+
+/* Applications waiting for a sign-in are listed below (#183). */
+#screen-queue.needs-signin-waiting .ready-queue-empty { display: none; }

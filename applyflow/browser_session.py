@@ -49,12 +49,20 @@ class BrowserClosed(BrowserError):
     code = "page_closed"
 
 
+class BrowserBusy(BrowserError):
+    """The owner is signing in, so the form page may not be opened or brought forward."""
+    code = "signin_in_progress"
+
+
 class BrowserSession:
     def __init__(self, profile_dir: Path | None = None, *, headless: bool = False) -> None:
         """No side effects. profile_dir None -> get_data_dir()/'browser_profile',
         resolved at first use. Default automation flags; no hiding."""
         self.profile_dir = profile_dir
         self.headless = headless
+        # True while the owner is signing in (set by SessionStatusService): the form
+        # page must not take the keyboard from the sign-in tab.
+        self.hold: Callable[[], bool] = lambda: False
         self._lock = threading.Lock()
         self._jobs: queue.Queue[_Job | None] = queue.Queue()
         self._thread: threading.Thread | None = None
@@ -73,7 +81,9 @@ class BrowserSession:
             reopen: bool = True) -> T:
         """Run fn(page) on the single browser thread and wait. Starts the browser and
         page if needed; with reopen=False a closed page raises BrowserClosed.
-        Exceptions from fn propagate; closed-target errors become BrowserClosed."""
+        Exceptions from fn propagate; closed-target errors become BrowserClosed.
+        While hold() is true only reopen=False runs, which never takes the focus;
+        anything else raises BrowserBusy."""
         return self._submit(fn, timeout, reopen, None)
 
     def run_tab(self, name: str, fn: Callable[[Page], T], *, timeout: float = 120.0,
@@ -166,6 +176,9 @@ class BrowserSession:
 
     def _ready_page(self, reopen: bool) -> Any:
         self._check_alive()
+        # Asked here, on the browser thread, so a sign-in tab opened meanwhile counts.
+        if reopen and self.hold():
+            raise BrowserBusy("A sign-in is in progress")
         if self._page is not None:
             if reopen and self._had_tab:
                 self._page.bring_to_front()
