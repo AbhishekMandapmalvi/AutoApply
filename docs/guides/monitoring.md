@@ -58,8 +58,8 @@ if it appeared after the company's first check; **New only** shows just those.
 
 ### Filters
 
-Narrow the list by role name, country, state or region, city, level, visa sponsorship, company and
-remote. The number beside a choice is how many jobs you would see. **Show** switches between jobs that
+Narrow the list by role name, country, state or region, city, level, company, remote and who
+can apply. The number beside a choice is how many jobs you would see. **Show** switches between jobs that
 match your preferences and all jobs at the companies you watch. Filters are kept until you press
 **Clear filters**.
 
@@ -83,14 +83,17 @@ The app reads these from what each posting says and does not guess:
   job listed as "Remote - US" has a country but no state, so choosing a state hides it.
 - **Level:** taken from the title. "Program Manager" names no level and is under **Not stated**, so
   tick that too when you look for entry or mid-level jobs.
-- **Visa sponsorship:** most postings do not mention it. **Hide jobs that say no** keeps those that
-  say nothing; ask the employer.
-- **Hide jobs open only to:** tick the groups you do not belong to. The app reads rules such as "must
-  be a U.S. citizen", "US persons" (citizens, permanent residents, refugees and asylees) and required
-  security clearances, also where being able to get one is enough. US clearances normally need US
-  citizenship. Jobs that state no rule stay, and so do those where a clearance is only a plus or listed
-  under a heading such as "What we value". Read the posting before you apply: unusual wording can
-  be missed, and an application form may ask about this although the posting does not.
+- **Hide jobs that:** tick what rules you out. The number is how many jobs each box hides; jobs
+  that state no rule stay.
+  - **Say they do not sponsor visas.** Most postings do not mention sponsorship; ask the employer.
+  - **Take only US citizens**, or **only US citizens and permanent residents**: rules such as "must be
+    a U.S. citizen" and "US persons" (citizens, permanent residents, refugees and asylees).
+  - **Need a security clearance**, also where being able to get one is enough. US clearances normally
+    need US citizenship. A clearance that is only a plus, or listed under a heading such as "What we
+    value", does not count.
+
+  Read the posting before you apply: unusual wording can be missed, and an application form may ask
+  about this although the posting does not.
 
 A job matches when its score reaches your **Minimum Match Score** (default 75). Companies on
 **Companies to Skip** and jobs with an excluded keyword never match. See [Scoring](scoring.md).

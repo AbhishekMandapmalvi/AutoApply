@@ -2,7 +2,6 @@
   "title": "Filtros",
   "clear": "Borrar filtros",
   "any": "Cualquiera",
-  "counted": "{label} ({count})",
   "role": "Nombres de puesto",
   "scope": "Mostrar",
   "scope_matching": "Ofertas coincidentes",
@@ -12,10 +11,6 @@
   "city": "Ciudad",
   "not_stated": "No indicado",
   "company": "Empresa",
-  "sponsorship": "Patrocinio de visado",
-  "sponsorship_not_refused": "Ocultar las que dicen que no",
-  "sponsorship_offered": "Solo las que dicen que sí",
-  "sponsorship_refused": "Solo las que dicen que no",
   "level": "Nivel",
   "level_intern": "Prácticas",
   "level_entry": "Inicial, asociado o júnior",
@@ -32,8 +27,9 @@
   "search": "Buscar en esta lista",
   "chosen": "{first} y {more} más",
   "no_choice": "No hay nada que elegir.",
-  "limits": "Ocultar los empleos solo para",
-  "limit_citizen": "Ciudadanos de EE. UU.",
-  "limit_resident": "Ciudadanos y residentes permanentes de EE. UU.",
-  "limit_clearance": "Personas que tienen o pueden obtener una autorización de seguridad"
+  "limits": "Ocultar los empleos que",
+  "limit_citizen": "Solo aceptan ciudadanos de EE. UU.",
+  "limit_resident": "Solo aceptan ciudadanos y residentes permanentes de EE. UU.",
+  "limit_clearance": "Exigen una autorización de seguridad",
+  "no_sponsorship": "Dicen que no patrocinan visados"
 }

@@ -2,7 +2,6 @@
   "title": "Filters",
   "clear": "Clear filters",
   "any": "Any",
-  "counted": "{label} ({count})",
   "role": "Role names",
   "scope": "Show",
   "scope_matching": "Matching jobs",
@@ -12,10 +11,6 @@
   "city": "City",
   "not_stated": "Not stated",
   "company": "Company",
-  "sponsorship": "Visa sponsorship",
-  "sponsorship_not_refused": "Hide jobs that say no",
-  "sponsorship_offered": "Only jobs that say yes",
-  "sponsorship_refused": "Only jobs that say no",
   "level": "Level",
   "level_intern": "Intern",
   "level_entry": "Entry, associate or junior",
@@ -32,8 +27,9 @@
   "search": "Search this list",
   "chosen": "{first} and {more} more",
   "no_choice": "Nothing to choose.",
-  "limits": "Hide jobs open only to",
-  "limit_citizen": "US citizens",
-  "limit_resident": "US citizens and permanent residents",
-  "limit_clearance": "People who have or can get a security clearance"
+  "limits": "Hide jobs that",
+  "limit_citizen": "Take only US citizens",
+  "limit_resident": "Take only US citizens and permanent residents",
+  "limit_clearance": "Need a security clearance",
+  "no_sponsorship": "Say they do not sponsor visas"
 }
