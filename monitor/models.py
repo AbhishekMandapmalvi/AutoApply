@@ -86,6 +86,8 @@ class Company:
     found_by: str = ""              # FOUND_BY_*, "" if not known
     lookup_attempts: int = 0        # temporary lookup failures so far
     retry_at: str | None = None     # when the lookup is tried again
+    limit_count: int | None = None  # applications in limit_days days; None: default
+    limit_days: int | None = None
 
     @property
     def board_unconfirmed(self) -> bool:
