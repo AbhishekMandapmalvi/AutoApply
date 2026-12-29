@@ -58,7 +58,7 @@ or null), `board_id`, `status` (`resolving`, `supported`, `not_yet_supported`,
 
 | Method and path | Body or query | Response |
 |---|---|---|
-| GET `/api/postings` | `state`, `decision`, `matching=true\|false`, `company_id`, `limit`, `offset` | `{"items": [Posting], "total", "new_count"}`; 400 `invalid_filter` |
+| GET `/api/postings` (newest publication first) | `state` (also `open`: new or seen), `decision`, `matching=true\|false`, `company_id`, `limit`, `offset` | `{"items": [Posting], "total", "new_count"}`; 400 `invalid_filter` |
 | GET `/api/postings/<id>` | | Posting plus `description_text`; 404 |
 | POST `/api/postings/seen` | `ids` (up to 200 integers) | `{"updated"}`; 400 `invalid_ids` |
 | POST `/api/postings/<id>/dismiss` | | Posting |
@@ -125,7 +125,7 @@ Item: `question_key`, `question`, `field_type` (`text`, `long_text`, `single_sel
 
 | Method and path | Body or query | Response |
 |---|---|---|
-| GET `/api/queue` | `state` (repeatable), `limit`, `offset` | `{"items", "total", "counts", "active_id"}` |
+| GET `/api/queue` (newest publication first; applied by when applied) | `state` (repeatable), `limit`, `offset` | `{"items", "total", "counts", "active_id"}` |
 | POST `/api/queue/refresh` | | `{"added"}` |
 | POST `/api/queue/open-next` | `{"auto_advance"?: bool}` | 202 Item |
 | POST `/api/queue/<id>/open` | `{"auto_advance"?: bool}` | 202 Item |

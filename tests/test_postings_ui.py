@@ -31,7 +31,7 @@ class FakeApi(dict):
     def __init__(self, postings: list[dict]):
         super().__init__()
         self.postings = postings
-        for state in ("new", "seen"):
+        for state in ("open", "new"):
             for limit in (50, 100):
                 self[f"GET /api/postings?matching=true&decision=none&state={state}"
                      f"&limit={limit}&offset=0"] = self._list(state, limit)
@@ -44,7 +44,8 @@ class FakeApi(dict):
     def _list(self, state, limit):
         def answer(_body):
             found = [p for p in self.postings
-                     if p["state"] == state and p["decision"] == "none"]
+                     if p["state"] in (["new", "seen"] if state == "open" else [state])
+                     and p["decision"] == "none"]
             found.sort(key=lambda p: p["first_seen_at"], reverse=True)
             return {"items": found[:limit], "total": len(found), "new_count": 0}
         return answer

@@ -116,11 +116,8 @@ export async function load() {
     await sheet.loadMethods();
     const query = WAITING_STATES.map(s => `state=${s}`).join('&');
     waiting = await apiJson(`/api/queue?${query}&limit=${LIMIT}`);
-    const count = (waiting.counts && waiting.counts.applied) || 0;
-    if (count > 0) {
-      // The list is oldest first: ask for its tail.
-      const offset = Math.max(0, count - APPLIED_SHOWN);
-      applied = await apiJson(`/api/queue?state=applied&limit=${APPLIED_SHOWN}&offset=${offset}`);
+    if (waiting.counts && waiting.counts.applied > 0) {
+      applied = await apiJson(`/api/queue?state=applied&limit=${APPLIED_SHOWN}`);
     }
   } catch (e) {
     if (mine !== sequence) return;
@@ -133,7 +130,7 @@ export async function load() {
     loadFailed = false;
     showError('');
   }
-  const items = [...(waiting.items || []), ...[...(applied.items || [])].reverse()];
+  const items = [...(waiting.items || []), ...(applied.items || [])];
   shown = items;
   announceChanges(items);
   render(items, waiting.counts || {});
@@ -282,7 +279,7 @@ async function onClick(event) {
     return;
   }
   if (action === 'open' || action === 'open-next') {
-    // "Open next" takes the oldest item the app window applies to.
+    // "Open next" takes the newest posting the app window applies to.
     const prepared = shown.filter(item => item.state === 'prepared');
     const next = action === 'open'
       ? prepared.find(item => item.id === id) : prepared.find(sheet.appBrowser);

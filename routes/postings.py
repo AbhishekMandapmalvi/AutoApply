@@ -18,7 +18,7 @@ postings_bp = Blueprint("postings", __name__)
 
 MAX_SEEN_IDS = 200
 _FILTERS: dict[str, dict[str, Any]] = {
-    "state": {value: value for value in STATES},
+    "state": {value: value for value in (*STATES, "open")},
     "decision": {value: value for value in DECISIONS},
     "matching": {"true": True, "false": False},
 }

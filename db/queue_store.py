@@ -30,6 +30,13 @@ _HAS_APPLICATION = """EXISTS (SELECT 1 FROM applications a
 _HAS_EVIDENCE = """EXISTS (SELECT 1 FROM evidence e
     WHERE e.queue_id = application_queue.id)"""
 
+# Waiting items: newest publication first (first seen, then queued, stand in).
+# Applied ones: the latest application first.
+_NEWEST_FIRST = """CASE state WHEN 'applied' THEN datetime(updated_at) ELSE COALESCE(
+    (SELECT COALESCE(datetime(p.published_at), datetime(p.first_seen_at))
+       FROM postings p WHERE p.id = application_queue.posting_id),
+    datetime(created_at)) END DESC, id"""
+
 _ACTIVE_SQL = f"state IN ({', '.join(repr(s.value) for s in ACTIVE_STATES)})"
 
 
@@ -91,13 +98,13 @@ class QueueStore:
             return _fetch(conn, item_id)
 
     def list_items(self, states: Sequence[ItemState] | None = None) -> list[QueueItem]:
-        """Oldest first."""
+        """Newest publication first; applied items by when they were applied."""
         where: str = ""
         params: tuple[str, ...] = ()
         if states is not None:
             params = tuple(ItemState(s).value for s in states)
             where = f"WHERE state IN ({', '.join('?' * len(params))})"
-        sql = f"SELECT * FROM application_queue {where} ORDER BY created_at, id"  # noqa: S608
+        sql = f"SELECT * FROM application_queue {where} ORDER BY {_NEWEST_FIRST}"  # noqa: S608
         with connect(self.db_path) as conn:
             return [_item(row) for row in conn.execute(sql, params)]
 
@@ -110,11 +117,11 @@ class QueueStore:
     def next_prepared(
         self, wanted: Callable[[QueueItem], bool] | None = None,
     ) -> QueueItem | None:
-        """Oldest prepared item that may still be opened (and is `wanted`)."""
+        """Newest published prepared item that may still be opened (and is `wanted`)."""
         sql = (
             "SELECT * FROM application_queue WHERE state = 'prepared' "  # noqa: S608
             f"AND NOT {_HAS_APPLICATION} AND NOT {_HAS_EVIDENCE} "
-            "ORDER BY created_at, id"
+            f"ORDER BY {_NEWEST_FIRST}"
         )
         with connect(self.db_path) as conn:
             items = (_item(row) for row in conn.execute(sql))

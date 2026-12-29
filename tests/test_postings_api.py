@@ -33,6 +33,7 @@ def env(tmp_path):
             " VALUES ('Acme', 'supported', ?, ?)", (AT, AT),
         ).lastrowid
     store = PostingsStore(path)
+    store.apply_poll(company, FeedResult(), {}, "2025-12-31T00:00:00Z")  # the first check
     records = tuple(
         PostingRecord(
             platform=Platform.LEVER, board_id="acme", posting_id=pid, title=f"Role {pid}",
@@ -85,7 +86,7 @@ def test_list_filters(env, query, expected):
 
 
 @pytest.mark.parametrize("query", [
-    "state=open", "decision=maybe", "matching=yes", "company_id=x", "company_id=-1",
+    "state=shut", "decision=maybe", "matching=yes", "company_id=x", "company_id=-1",
     "company_id=" + "9" * 30,
 ])
 def test_list_rejects_bad_filters(env, query):

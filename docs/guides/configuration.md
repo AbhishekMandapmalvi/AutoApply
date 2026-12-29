@@ -6,7 +6,7 @@ Settings are on the **Settings** screen and saved in `config.json` in the data f
 | Section | Setting | Notes |
 |---|---|---|
 | Language | Language | English or Spanish |
-| Profile | Name, email, phone, address, bio, LinkedIn, portfolio | Copied into [Stored info](stored-information.md) by **Import existing answers**. Later changes here do not overwrite stored answers; edit those on Stored info. |
+| Profile | Name, email, phone, address, bio, LinkedIn, portfolio | Copied into [Stored info](stored-information.md) when you save. Answers you edited there are not overwritten. |
 | AI Provider | Provider, model, API key | Only for the frozen [resume builder](knowledge-base.md). The key is kept in your system keyring when one is available. |
 | Job Preferences | Job titles, locations, remote only, minimum salary | Used to [score](scoring.md) postings |
 | | Keywords to include / exclude | Exclude: such postings never match |

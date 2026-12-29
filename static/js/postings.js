@@ -6,7 +6,6 @@ import { apiJson, subscribe } from './live.js';
 
 const PAGE = 50;
 const MAX_LIMIT = 200;               // SAD section 6: list limit and /seen batch
-const OPEN_STATES = ['new', 'seen']; // the API filters one state at a time
 
 let root = null;
 let list, summary, notice, noticeText, undoBtn, emptyText, moreBtn;
@@ -14,6 +13,9 @@ let wanted = PAGE;
 let request = 0;                     // drops answers that arrive out of order
 let lastCount = null;
 let undoId = null;
+let newOnly = false;
+let newOnlyBox = null;
+const freshItems = new Map();        // posting id -> posting, for "new only"
 const rows = new Map();              // posting id -> row
 const fresh = new Set();             // ids that were new: badge stays this session
 const reported = new Set();          // ids already sent to /seen
@@ -59,6 +61,12 @@ export function init() {
   if (!root) return;
   label(el('p', 'postings-intro', root), 'postings.intro');
   summary = el('p', 'postings-summary', root);
+  const filter = el('label', 'postings-new-only', root);
+  newOnlyBox = el('input', '', filter);
+  newOnlyBox.type = 'checkbox';
+  newOnlyBox.checked = newOnly;
+  newOnlyBox.addEventListener('change', () => { showNewOnly(newOnlyBox.checked); load(); });
+  label(el('span', '', filter), 'postings.new_only');
   notice = el('div', 'postings-notice hidden', root);
   noticeText = el('span', '', notice);
   undoBtn = button('btn btn-ghost btn-sm', 'postings.undo', notice, undo);
@@ -78,11 +86,12 @@ export async function load() {
   if (root) await refresh();
 }
 
-async function fetchState(state) {
+// The server sorts: newest publication first.
+async function fetchItems(state, count) {
   const items = [];
   let total = 0;
-  for (let offset = 0; offset < wanted; offset += MAX_LIMIT) {
-    const limit = Math.min(MAX_LIMIT, wanted - offset);
+  for (let offset = 0; offset < count; offset += MAX_LIMIT) {
+    const limit = Math.min(MAX_LIMIT, count - offset);
     const page = await apiJson('/api/postings?matching=true&decision=none'
       + `&state=${state}&limit=${limit}&offset=${offset}`);
     items.push(...(page.items || []));
@@ -92,11 +101,29 @@ async function fetchState(state) {
   return { items, total };
 }
 
+// "New only" keeps what turned up as new this session, although showing it marks
+// it seen on the server.
+async function fetchList() {
+  if (!newOnly) return fetchItems('open', wanted);
+  const page = await fetchItems('new', Number.MAX_SAFE_INTEGER);
+  page.items.forEach(p => freshItems.set(p.id, p));
+  const when = p => Date.parse(p.published_at) || Date.parse(p.first_seen_at) || 0;
+  const items = [...freshItems.values()].sort((a, b) => when(b) - when(a) || b.id - a.id);
+  return { items, total: items.length };
+}
+
+/** Show only the postings that are new (the dashboard's link), or all again. */
+export function showNewOnly(on = true) {
+  newOnly = on;
+  if (!on) freshItems.clear();
+  if (newOnlyBox) newOnlyBox.checked = on;
+}
+
 async function refresh() {
   const mine = ++request;
-  let pages;
+  let page;
   try {
-    pages = await Promise.all(OPEN_STATES.map(fetchState));
+    page = await fetchList();
   } catch (e) {
     console.warn('[postings] Could not load postings:', e);
     if (mine === request) showNotice(e.message, { error: true });
@@ -104,11 +131,8 @@ async function refresh() {
   }
   if (mine !== request) return;
   if (notice.classList.contains('postings-error')) notice.classList.add('hidden');
-  const items = pages.flatMap(p => p.items)
-    .sort((a, b) => String(b.first_seen_at).localeCompare(String(a.first_seen_at)) || b.id - a.id)
-    .slice(0, wanted);
-  render(items, pages.reduce((sum, p) => sum + p.total, 0));
-  markSeen(items);
+  render(page.items, page.total);
+  markSeen(page.items);
 }
 
 function render(items, total) {
@@ -266,6 +290,7 @@ function markApplied(posting) {
       throw e;
     }
     removeRow(posting.id);
+    freshItems.delete(posting.id);
     showNotice(t('postings.marked_applied', names));
   });
 }
@@ -274,6 +299,7 @@ function dismiss(posting) {
   act(posting.id, async () => {
     await apiJson(`/api/postings/${posting.id}/dismiss`, { method: 'POST' });
     removeRow(posting.id);
+    freshItems.delete(posting.id);
     showNotice(t('postings.dismissed', { title: posting.title, company: posting.company_name }),
       { undo: posting.id });
   });

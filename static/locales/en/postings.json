@@ -1,5 +1,5 @@
 {
-  "intro": "Open postings that match your preferences, newest first.",
+  "intro": "Open postings that match your preferences, most recently published first.",
   "list_label": "Matching postings",
   "summary": "Showing {shown} of {total} postings, {new} new.",
   "empty": "No matching postings to review.",
@@ -19,5 +19,6 @@
   "marked_applied": "Marked as applied: {title} at {company}.",
   "dismissed": "Dismissed: {title} at {company}.",
   "undo": "Undo",
-  "restored": "The posting is back in the list."
+  "restored": "The posting is back in the list.",
+  "new_only": "New only"
 }
