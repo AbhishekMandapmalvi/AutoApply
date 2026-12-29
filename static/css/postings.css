@@ -1,5 +1,6 @@
 /* postings screen (TASK-032). Classes are prefixed with the area name. */
 .postings-intro, .postings-summary, .postings-empty { color: var(--text-dim); margin-bottom: 12px; }
+.postings-new-only { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .postings-notice {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
   padding: 10px 14px; margin-bottom: 12px;

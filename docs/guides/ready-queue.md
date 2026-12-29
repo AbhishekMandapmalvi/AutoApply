@@ -17,6 +17,8 @@ A matching, open job you have not dismissed or applied to, from a board you have
 A job with unanswered questions waits on **Needs answers**. **Check for new** looks again at once.
 You also need a default resume.
 
+The queue lists the most recently published jobs first, and **Open next** takes the top one.
+
 ## Choosing where to apply
 
 **Where to apply, per platform** sets **My own browser** or **The app's browser**. The defaults
@@ -78,4 +80,4 @@ The **Proof** button shows which it was.
 **Retry** after "Result unknown" can send a second application; check first. A job recorded as
 applied cannot be queued again.
 
-**Approve all** is greyed out: it is not available. There is no unattended submit.
+There is no unattended submit: you press Submit on every application.

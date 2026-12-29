@@ -1,11 +1,15 @@
-"""One-time, repeatable import of the saved profile and screening answers (SAD 5.5).
+"""Repeatable import of the saved profile and screening answers (SAD 5.5).
 
-The importer only ever adds. An answer that already exists (same key, or same
-question or accepted alias, for every company) is left as the owner last wrote it.
+It runs by itself at start and when the profile is saved, and on request. An answer
+that already exists (same key, or same question or accepted alias, for every
+company) is left as the owner last wrote it; only one the import itself wrote and
+nobody has edited follows the profile. A run by itself never adds again what it
+handled before, so a deleted answer stays deleted.
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
 import re
@@ -13,7 +17,14 @@ from collections.abc import Callable
 from typing import Any
 
 from answers import matching
-from answers.models import CANONICAL_KEYS, Category, ImportReport, NewAnswer, normalise_question
+from answers.models import (
+    CANONICAL_KEYS,
+    Answer,
+    Category,
+    ImportReport,
+    NewAnswer,
+    normalise_question,
+)
 from db.errors import Duplicate
 
 logger = logging.getLogger(__name__)
@@ -40,6 +51,15 @@ _PROFILE_FIELDS = {
     "portfolio_url": "Portfolio URL",
 }
 
+# Other wordings forms use for the same profile field.
+_PROFILE_ALIASES = {
+    "email": ("Email Address",),
+    "phone": ("Phone Number",),
+    "location": ("Current Location",),
+    "zip_code": ("Postal Code",),
+    "linkedin_url": ("LinkedIn URL", "LinkedIn"),
+}
+
 # screening_answers name (as the settings screen saves it) -> (canonical key, question)
 _SCREENING_FIELDS = {
     "work_authorization": ("standing.work_authorization", "Work Authorization"),
@@ -53,6 +73,13 @@ _SCREENING_FIELDS = {
     "veteran_status": ("demographic.veteran_status", "Veteran Status"),
     "disability_status": ("demographic.disability_status", "Disability Status"),
 }
+
+
+def _marker(key: str | None, question: str) -> str:
+    """The canonical key, or a digest: a question the owner wrote is personal data."""
+    if key:
+        return key
+    return hashlib.sha256(normalise_question(question).encode("utf-8")).hexdigest()
 
 
 def _is_secret(*texts: str) -> bool:
@@ -116,10 +143,14 @@ class AnswersImporter:
         self.store = store
         self.config_loader = config_loader
 
-    def run(self) -> ImportReport:
+    def run(self, *, automatic: bool = False) -> ImportReport:
         """From config.profile and profile.screening_answers. Never overwrites an
         existing (key, company) or (question_norm, company). Skips any key or question
         containing 'password', 'passwd', 'secret' or 'token' (reason 'secret').
+
+        An answer this import wrote and nobody edited takes a changed profile value
+        (listed as imported). With `automatic`, what was handled before and is gone
+        stays gone (reason 'removed').
 
         Other skip reasons: 'exists', 'empty', 'invalid'.
         """
@@ -128,26 +159,55 @@ class AnswersImporter:
             logger.info("Answer import: no saved configuration")
             return ImportReport(imported=(), skipped=())
 
-        keys: set[str] = set()
-        questions: set[str] = set()
+        by_key: dict[str, Answer] = {}
+        by_question: dict[str, Answer] = {}
         for answer in self.store.list_all():
             if answer.company is None:
                 if answer.key:
-                    keys.add(answer.key)
-                questions.add(normalise_question(answer.question))
-                questions.update(answer.aliases)
+                    by_key[answer.key] = answer
+                for wording in (normalise_question(answer.question), *answer.aliases):
+                    by_question.setdefault(wording, answer)
 
+        handled = self.store.imported_markers()
+        markers: set[str] = set()
+        keys = set(by_key)
+        questions = set(by_question)
         imported: list[str] = []
         skipped: list[tuple[str, str]] = []
         for name, key, question, value in self._candidates(config.profile):
-            reason = self._add(name, key, question, value, keys, questions)
+            marker = _marker(key, question)
+            current = by_key.get(key) if key else None
+            current = current or by_question.get(normalise_question(question))
+            if current is not None and self._follow(current, key, value):
+                reason = None
+            elif automatic and marker in handled and not (key in keys or current):
+                reason = "removed"
+            else:
+                reason = self._add(name, key, question, value, keys, questions)
             if reason is None:
                 imported.append(question)
             else:
                 skipped.append((question, reason))
+            if reason in (None, "exists"):
+                markers.add(marker)
+        self.store.add_imported_markers(markers)
 
         logger.info("Answer import: %d imported, %d skipped", len(imported), len(skipped))
         return ImportReport(imported=tuple(imported), skipped=tuple(skipped))
+
+    def _follow(self, answer: Answer, key: str | None, value: Any) -> bool:
+        """Give an untouched imported answer the profile's new value."""
+        if answer.source != "import" or answer.key != key or _is_empty(value):
+            return False
+        try:
+            new = _convert(value, answer.value_type)
+            if new == answer.value:
+                return False
+            self.store.update(answer.id, value=new, source="import")
+        except ValueError:
+            logger.warning("Answer import: one saved answer has an unusable value")
+            return False
+        return True
 
     @staticmethod
     def _candidates(profile: Any) -> list[tuple[str, str | None, str, Any]]:
@@ -157,6 +217,8 @@ class AnswersImporter:
             (name, f"profile.{name}", question, getattr(profile, name))
             for name, question in _PROFILE_FIELDS.items()
         ]
+        if _is_empty(profile.phone):     # a dialling code alone says nothing
+            found = [c for c in found if c[0] != "phone_country_code"]
         custom: list[tuple[str, str | None, str, Any]] = []
         for raw_name, value in profile.screening_answers.items():
             name = str(raw_name)
@@ -187,10 +249,14 @@ class AnswersImporter:
             else:
                 kind, value_type = "standing", _infer_type(value)
                 category = matching.classify_category(question, "", Category.GENERAL)
-            self.store.add(NewAnswer(
+            added = self.store.add(NewAnswer(
                 kind=kind, question=question, value=_convert(value, value_type),
                 value_type=value_type, category=category, key=key, source="import",
             ))
+            if key and kind == "profile":
+                for wording in _PROFILE_ALIASES.get(name, ()):
+                    if normalise_question(wording) not in questions:
+                        self.store.add_alias(added.id, wording, True)
         except Duplicate:
             logger.debug("Answer import: an entry appeared while importing")
             return "exists"

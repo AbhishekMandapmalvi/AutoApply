@@ -11,7 +11,7 @@ you in to your normal browser, or the other way round.
 
 ## Sign in to the app's browser
 
-1. Open **Sign-ins**. It lists watched companies that need an account.
+1. Open **Sign-ins** (under **More** in the top bar). It lists watched companies that need an account.
 2. Choose **Sign in**. A browser window opens at the employer's careers page.
 3. Sign in there, or create your account there.
 

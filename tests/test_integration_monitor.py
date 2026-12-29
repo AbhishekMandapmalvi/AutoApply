@@ -75,7 +75,7 @@ def test_feed_to_dashboard_over_poll_cycles(world):
     other = world.company(unsupported)
     assert other["status"] == "not_yet_supported" and other["reason"]
 
-    # -- first cycle: everything is new and scored -----------------------------
+    # -- first cycle: all scored, nothing is "new" yet -----------------------------
     expected = {
         "figma": len(figma["jobs"]), "anthropic": len(anthropic["jobs"]),
         "linear": len(load_fixture("ashby", "jobs_linear")["jobs"]),
@@ -84,13 +84,10 @@ def test_feed_to_dashboard_over_poll_cycles(world):
     first = {name: _postings(world, cid) for name, cid in ids.items()}
     assert {name: len(found) for name, found in first.items()} == expected
     everything = [p for found in first.values() for p in found.values()]
-    assert all(p["state"] == "new" for p in everything)
+    assert all(p["state"] == "seen" for p in everything)
     matching = _postings(world, matching="true")
     assert matching and len(matching) < len(everything)
     assert all(p["score"] >= 50 for p in matching.values())
-    assert world.get("/api/postings")["new_count"] == len(everything)
-
-    world.post("/api/postings/seen", {"ids": [p["id"] for p in everything]})
     assert world.get("/api/postings")["new_count"] == 0
 
     # -- second cycle: changed, new, vanished, one feed fails -------------------

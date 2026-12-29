@@ -1,5 +1,6 @@
 {
   "nav": {
+    "more": "More",
     "watchlist": "Companies",
     "postings": "Postings",
     "needs_answer": "Needs answers",
@@ -7,7 +8,6 @@
     "queue": "Apply queue",
     "signin": "Sign-ins"
   },
-  "approve_all": "Approve all",
   "errors": {
     "employer_hosted": "This employer hosts the form on its own site. Apply in your own browser.",
     "browser_not_opened": "Your browser could not be opened.",

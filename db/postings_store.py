@@ -30,6 +30,9 @@ logger = logging.getLogger(__name__)
 CLOSE_AFTER_MISSES = 2
 
 STATES = ("new", "seen", "closed")
+# Newest publication first; first seen stands in for a missing or unreadable date.
+# datetime() puts the feeds' different offsets on one scale.
+NEWEST_FIRST = "COALESCE(datetime(p.published_at), datetime(p.first_seen_at)) DESC, p.id DESC"
 DECISIONS = ("none", "dismissed", "applied")
 
 # A closed row has no column that says whether the owner had already seen it, and
@@ -101,6 +104,9 @@ class PostingsStore:
             key = _LAST_POLL_KEY.format(company_id)
             last = conn.execute("SELECT value FROM app_kv WHERE key=?", (key,)).fetchone()
             replay = last is not None and last["value"] == at
+            # What the first check finds was there before the company was watched:
+            # it is not news, so it starts as 'seen'.
+            first = last is None
 
             if result.not_modified:
                 new = updated = 0
@@ -118,6 +124,11 @@ class PostingsStore:
                 new, updated, seen, absent = self._upsert(
                     conn, company_id, result.postings, scores, at
                 )
+                if first:
+                    conn.execute(
+                        "UPDATE postings SET state='seen' WHERE company_id=? AND state='new'",
+                        (company_id,),
+                    )
 
             closed = 0 if replay or result.partial else self._miss(conn, absent, at)
             conn.execute(
@@ -250,9 +261,11 @@ class PostingsStore:
     def list_page(self, *, state: str | None = None, decision: str | None = None,
              matching: bool | None = None, company_id: int | None = None,
              limit: int = 50, offset: int = 0) -> tuple[list[Posting], int]:
-        """Newest first_seen_at first."""
+        """Newest publication first (first seen if unpublished). `state` may also be
+        'open': new or seen."""
         filters: list[tuple[str, Any]] = [
-            ("p.state=?", state),
+            ("p.state<>?" if state == "open" else "p.state=?",
+             "closed" if state == "open" else state),
             ("p.decision=?", decision),
             ("p.matches=?", None if matching is None else int(matching)),
             ("p.company_id=?", company_id),
@@ -266,7 +279,7 @@ class PostingsStore:
                 f"SELECT COUNT(*) FROM postings p{where}", params
             ).fetchone()[0]
             rows = conn.execute(
-                f"{_SELECT}{where} ORDER BY p.first_seen_at DESC, p.id DESC LIMIT ? OFFSET ?",
+                f"{_SELECT}{where} ORDER BY {NEWEST_FIRST} LIMIT ? OFFSET ?",
                 [*params, limit, min(offset, _MAX_ID)],
             ).fetchall()
         return [_posting(row) for row in rows], total
@@ -276,7 +289,7 @@ class PostingsStore:
         with connect(self.db_path) as conn:
             rows = conn.execute(
                 f"{_SELECT} WHERE p.matches=1 AND p.decision='none' AND p.state<>'closed'"
-                " ORDER BY p.first_seen_at DESC, p.id DESC"
+                f" ORDER BY {NEWEST_FIRST}"
             ).fetchall()
         return [_posting(row) for row in rows]
 

@@ -355,6 +355,10 @@ def _delete_portal_secret(domain: str) -> bool:
         return False
 
 
+# Sent applications of the last seven days (the dashboard's count and its list).
+_APPLIED_THIS_WEEK = ("datetime(applied_at) >= datetime('now', '-7 days')"
+                      " AND status NOT IN ('failed', 'unknown', 'error', 'manual_required')")
+
 class Database:
     def __init__(self, db_path: Path) -> None:
         self.db_path = db_path
@@ -575,9 +579,13 @@ class Database:
         search: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        this_week: bool = False,
     ) -> list[Application]:
         query = "SELECT * FROM applications WHERE 1=1"
         params: list = []
+
+        if this_week:
+            query += f" AND {_APPLIED_THIS_WEEK}"
 
         if status:
             query += " AND status = ?"
@@ -595,6 +603,12 @@ class Database:
         with self._connect() as conn:
             rows = conn.execute(query, params).fetchall()
             return [Application(**dict(row)) for row in rows]
+
+    def count_applications_this_week(self) -> int:
+        with self._connect() as conn:
+            return int(conn.execute(
+                f"SELECT COUNT(*) FROM applications WHERE {_APPLIED_THIS_WEEK}"  # nosec B608
+            ).fetchone()[0])
 
     def get_application(self, application_id: int) -> Application | None:
         with self._connect() as conn:

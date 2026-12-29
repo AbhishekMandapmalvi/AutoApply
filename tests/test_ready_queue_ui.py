@@ -209,7 +209,7 @@ def test_reasons_unfilled_fields_and_untrusted_text(ui_page):
     for expected in ("<img src=x", "Notice period", "captcha", "still need you"):
         assert expected in text
     assert row(ui_page, 1).locator("img, a").count() == 0
-    assert ui_page.is_disabled("#approve-all-btn")
+    assert ui_page.locator("#approve-all-btn").count() == 0
 
 
 def test_proof_with_screenshot(ui_page):

@@ -7,6 +7,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.4/socket.io.min.js" integrity="sha512-skuhu6jj+sQnhLq1Txsack8VfnIrX8wL+MTFilYlFFT/NuLJm7eya7zOROs39Jy5cjASMEWqxLzijRVmKhsqWQ==" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="/static/css/main.css">
+<link rel="stylesheet" href="/static/css/dashboard.css">
 <link rel="stylesheet" href="/static/css/watchlist.css">
 <link rel="stylesheet" href="/static/css/postings.css">
 <link rel="stylesheet" href="/static/css/needs-answer.css">
@@ -25,7 +26,7 @@
      ════════════════════════════════════════════════════════════════ -->
 <div id="wizard-overlay" class="hidden" role="region" aria-label="Setup Wizard">
   <div id="wizard-box" role="form" aria-label="Setup Wizard Form">
-    <div class="wizard-progress" id="wizard-progress" role="progressbar" aria-label="Setup progress" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1"></div>
+    <div class="wizard-progress" id="wizard-progress" role="progressbar" aria-label="Setup progress" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1"></div>
 
     <!-- Step 1: Welcome -->
     <div class="wizard-step" data-step="0">
@@ -44,30 +45,8 @@
       </div>
     </div>
 
-    <!-- Step 2: Experience Folder -->
+    <!-- Step 2: Profile -->
     <div class="wizard-step" data-step="1">
-      <h2 data-i18n="wizard.experience_title">Experience Folder</h2>
-      <p class="subtitle" data-i18n="wizard.experience_subtitle">
-        AutoApply reads your professional experiences from text files. Place your work history, projects,
-        certifications, and skills into separate files in the experiences folder. The AI uses these to
-        craft perfectly tailored resumes.
-      </p>
-      <div class="card" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-        <code style="font-size:.9rem; color:var(--info); word-break:break-all;">~/.autoapply/profile/experiences/</code>
-        <button class="btn btn-ghost btn-sm" onclick="alert('Open this path in your file explorer:\n\n~/.autoapply/profile/experiences/')" data-i18n="wizard.open_folder">Open Folder</button>
-      </div>
-      <div style="margin-bottom:8px">
-        Files detected: <strong id="wizard-file-count">0</strong>
-        <button class="btn btn-ghost btn-sm" onclick="wizardRefreshFiles()" style="margin-left:8px" data-i18n="wizard.refresh">Refresh</button>
-      </div>
-      <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <button class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
-      </div>
-    </div>
-
-    <!-- Step 3: Profile -->
-    <div class="wizard-step" data-step="2">
       <h2 data-i18n="wizard.profile_title">Your Profile</h2>
       <p class="subtitle" data-i18n="wizard.profile_subtitle">Basic information used across your applications.</p>
       <div class="flex-col gap-md">
@@ -183,8 +162,8 @@
       </div>
     </div>
 
-    <!-- Step 4: Job Preferences -->
-    <div class="wizard-step" data-step="3">
+    <!-- Step 3: Job Preferences -->
+    <div class="wizard-step" data-step="2">
       <h2 data-i18n="wizard.preferences_title">Job Preferences</h2>
       <p class="subtitle" data-i18n="wizard.preferences_subtitle">Tell us what you're looking for.</p>
       <div class="flex-col gap-md">
@@ -271,8 +250,8 @@
       </div>
     </div>
 
-    <!-- Step 5: Fallback Resume -->
-    <div class="wizard-step" data-step="4">
+    <!-- Step 4: Fallback Resume -->
+    <div class="wizard-step" data-step="3">
       <h2 data-i18n="wizard.resume_title">Fallback Resume</h2>
       <p class="subtitle" data-i18n="wizard.resume_subtitle">
         Upload a PDF resume to use when AI generation is unavailable. This is optional.
@@ -294,8 +273,8 @@
       </div>
     </div>
 
-    <!-- Step 6: Retired job sources -->
-    <div class="wizard-step" data-step="5">
+    <!-- Step 5: Retired job sources -->
+    <div class="wizard-step" data-step="4">
       <h2 data-i18n="retired.title">LinkedIn and Indeed retired</h2>
       <p class="subtitle" role="note" data-i18n="retired.notice">AutoApply no longer searches or applies on LinkedIn or Indeed. Company career sites will replace them.</p>
       <div class="wizard-nav">
@@ -304,8 +283,8 @@
       </div>
     </div>
 
-    <!-- Step 7: Done -->
-    <div class="wizard-step" data-step="6">
+    <!-- Step 6: Done -->
+    <div class="wizard-step" data-step="5">
       <h2 style="color:var(--success);" data-i18n="wizard.done_title">You're All Set!</h2>
       <p class="subtitle" data-i18n="wizard.done_subtitle">
         AutoApply is configured and ready to help you land your next role. Here's a summary:
@@ -324,21 +303,28 @@
      ════════════════════════════════════════════════════════════════ -->
 <nav id="navbar" class="hidden" aria-label="Main navigation">
   <div class="logo" aria-hidden="true">Auto<span>Apply</span></div>
-  <ul class="nav-tabs" role="tablist">
-    <li role="presentation"><a role="tab" class="active" data-screen="dashboard" aria-selected="true" tabindex="0" data-i18n="nav.dashboard">Dashboard</a></li>
-    <li role="presentation"><a role="tab" data-screen="watchlist" aria-selected="false" tabindex="-1" data-i18n="common.nav.watchlist">Companies</a></li>
-    <li role="presentation"><a role="tab" data-screen="postings" aria-selected="false" tabindex="-1" data-i18n="common.nav.postings">Postings</a></li>
-    <li role="presentation"><a role="tab" data-screen="needs-answer" aria-selected="false" tabindex="-1" data-i18n="common.nav.needs_answer">Needs answers</a></li>
-    <li role="presentation"><a role="tab" data-screen="stored-info" aria-selected="false" tabindex="-1" data-i18n="common.nav.stored_info">Stored info</a></li>
-    <li role="presentation"><a role="tab" data-screen="queue" aria-selected="false" tabindex="-1" data-i18n="common.nav.queue">Apply queue</a></li>
-    <li role="presentation"><a role="tab" data-screen="signin" aria-selected="false" tabindex="-1" data-i18n="common.nav.signin">Sign-ins</a></li>
-    <li role="presentation"><a role="tab" data-screen="applications" aria-selected="false" tabindex="-1" data-i18n="nav.applications">Applications</a></li>
-    <li role="presentation"><a role="tab" data-screen="profile" aria-selected="false" tabindex="-1" data-i18n="nav.profile">Profile</a></li>
-    <li role="presentation"><a role="tab" data-screen="analytics" aria-selected="false" tabindex="-1" data-i18n="nav.analytics">Analytics</a></li>
-    <li role="presentation"><a role="tab" data-screen="resumes" aria-selected="false" tabindex="-1" data-i18n="nav.resumes">Resume Library</a></li>
-    <li role="presentation"><a role="tab" data-screen="knowledge-base" aria-selected="false" tabindex="-1" data-i18n="nav.knowledge_base">Knowledge Base</a></li>
-    <li role="presentation"><a role="tab" data-screen="settings" aria-selected="false" tabindex="-1" data-i18n="nav.settings">Settings</a></li>
-  </ul>
+  <div class="nav-menu">
+    <ul class="nav-tabs" role="tablist">
+      <li role="presentation"><a role="tab" class="active" data-screen="dashboard" aria-selected="true" tabindex="0" data-i18n="nav.dashboard">Dashboard</a></li>
+      <li role="presentation"><a role="tab" data-screen="watchlist" aria-selected="false" tabindex="-1" data-i18n="common.nav.watchlist">Companies</a></li>
+      <li role="presentation"><a role="tab" data-screen="postings" aria-selected="false" tabindex="-1" data-i18n="common.nav.postings">Postings</a></li>
+      <li role="presentation"><a role="tab" data-screen="needs-answer" aria-selected="false" tabindex="-1" data-i18n="common.nav.needs_answer">Needs answers</a></li>
+      <li role="presentation"><a role="tab" data-screen="stored-info" aria-selected="false" tabindex="-1" data-i18n="common.nav.stored_info">Stored info</a></li>
+      <li role="presentation"><a role="tab" data-screen="queue" aria-selected="false" tabindex="-1" data-i18n="common.nav.queue">Apply queue</a></li>
+      <li role="presentation"><a role="tab" data-screen="applications" aria-selected="false" tabindex="-1" data-i18n="nav.applications">Applications</a></li>
+      <li role="presentation"><a role="tab" data-screen="settings" aria-selected="false" tabindex="-1" data-i18n="nav.settings">Settings</a></li>
+    </ul>
+    <div class="nav-more">
+      <button type="button" id="nav-more-btn" aria-expanded="false" aria-controls="nav-more-list"><span data-i18n="common.nav.more">More</span> <span aria-hidden="true">&#9662;</span></button>
+      <ul id="nav-more-list" class="nav-more-list hidden">
+        <li><a href="#screen-signin" data-screen="signin" data-i18n="common.nav.signin">Sign-ins</a></li>
+        <li><a href="#screen-analytics" data-screen="analytics" data-i18n="nav.analytics">Analytics</a></li>
+        <li><a href="#screen-resumes" data-screen="resumes" data-i18n="nav.resumes">Resume Library</a></li>
+        <li><a href="#screen-knowledge-base" data-screen="knowledge-base" data-i18n="nav.knowledge_base">Knowledge Base</a></li>
+        <li><a href="#screen-profile" data-screen="profile" data-i18n="nav.profile">Experience Files</a></li>
+      </ul>
+    </div>
+  </div>
   <div class="nav-right">
     <span class="flex items-center gap-sm" id="nav-ai-indicator" role="status" aria-live="polite">
       <span class="dot dot-gray" aria-hidden="true"></span>
@@ -355,6 +341,7 @@
   <!-- DASHBOARD -->
   <div class="screen" id="screen-dashboard">
     <p class="sr-only" id="screen-dashboard-status" role="status" aria-live="polite"></p>
+    <div id="dashboard-root"></div>
     <div id="monitor-control-root"></div>
     <div class="card" style="margin-bottom:24px">
       <div class="default-resume-control">
@@ -407,7 +394,6 @@
   <div class="screen hidden" id="screen-queue" role="tabpanel" aria-labelledby="screen-queue-title">
     <h2 id="screen-queue-title" data-i18n="common.nav.queue">Apply queue</h2>
     <p class="sr-only" id="screen-queue-status" role="status" aria-live="polite"></p>
-    <button type="button" class="btn btn-primary btn-sm" id="approve-all-btn" disabled data-i18n="common.approve_all">Approve all</button>
     <div id="ready-queue-root"></div>
     <div id="needs-signin-root"></div>
   </div>
@@ -424,7 +410,7 @@
     <div class="card" style="margin-bottom:20px">
       <div class="filter-bar">
         <select class="form-control" id="filter-status" onchange="loadApplications()" aria-label="Filter by status">
-          <option value="">All Statuses</option>
+          <option value="" data-i18n="dashboard.all_statuses">All Statuses</option>
           <option value="applied">Applied</option>
           <option value="interview">Interview</option>
           <option value="rejected">Rejected</option>
@@ -436,9 +422,18 @@
           <option value="unknown" data-i18n="status.unknown">Unknown</option>
         </select>
         <select class="form-control" id="filter-platform" onchange="loadApplications()" aria-label="Filter by platform">
-          <option value="">All Platforms</option>
+          <option value="" data-i18n="dashboard.all_platforms">All Platforms</option>
+          <option value="greenhouse">Greenhouse</option>
+          <option value="ashby">Ashby</option>
+          <option value="lever">Lever</option>
+          <option value="workday">Workday</option>
           <option value="linkedin">LinkedIn</option>
           <option value="indeed">Indeed</option>
+          <option value="manual" data-i18n="dashboard.platform_manual">Added by hand</option>
+        </select>
+        <select class="form-control" id="filter-period" onchange="loadApplications()" data-i18n-aria-label="dashboard.period.label" aria-label="Filter by date">
+          <option value="" data-i18n="dashboard.period.any">Any date</option>
+          <option value="week" data-i18n="dashboard.period.week">Last 7 days</option>
         </select>
         <input type="text" class="form-control" id="filter-search" placeholder="Search jobs..." data-i18n-placeholder="placeholder.search" oninput="debounceSearch()" aria-label="Search jobs">
         <button class="btn btn-ghost btn-sm" id="export-csv" onclick="exportCSV()" data-i18n="button.export_csv">Export CSV</button>

@@ -48,7 +48,9 @@ changes nothing.
 
 ## Postings
 
-**Postings** lists open jobs that match your preferences, newest first.
+**Postings** lists open jobs that match your preferences, the most recently published first (a
+job with no publication date counts from when the app first saw it). A job is marked **New** only
+if it appeared after the company's first check; **New only** shows just those.
 
 - **Open apply page** opens the employer's page.
 - **Mark applied** records, on your word, that you applied.

@@ -1,6 +1,6 @@
 # Experience files (frozen)
 
-> **Frozen.** The **Experience Files** screen still edits plain `.txt` files in
+> **Frozen.** The **Experience Files** screen (under **More**) still edits plain `.txt` files in
 > `.autoapply/profile/experiences/`, but nothing in this version reads them: not the apply queue
 > and not the resume builder.
 

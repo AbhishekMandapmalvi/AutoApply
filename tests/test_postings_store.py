@@ -43,7 +43,11 @@ def add_company(path, name: str) -> int:
             " VALUES (?, 'supported', ?, ?)",
             (name, at(0), at(0)),
         )
-        return int(cursor.lastrowid or 0)
+        company_id = int(cursor.lastrowid or 0)
+        # Checked once already, so that what a test's polls bring in is new.
+        conn.execute("INSERT INTO app_kv (key, value) VALUES (?, 'before')",
+                     (f"postings.last_poll.{company_id}",))
+        return company_id
 
 
 @pytest.fixture

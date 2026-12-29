@@ -83,6 +83,9 @@ def update_config():
 
 def _apply_changes(old: AppConfig | None, new: AppConfig) -> None:
     """Let running services act on saved settings without waiting for a poll."""
+    if old is None or old.profile != new.profile:
+        services().import_profile()
+
     def matching(c: AppConfig) -> tuple:
         return (c.search_criteria, c.bot.min_match_score, c.company_blacklist)
 

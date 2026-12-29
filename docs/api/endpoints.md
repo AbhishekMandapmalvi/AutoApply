@@ -63,7 +63,7 @@ A company also has `limit_count` and `limit_days` (default 5 in 30). A queue ite
 
 | Method and path | Body or query | Response |
 |---|---|---|
-| GET `/api/postings` | `state`, `decision`, `matching=true\|false`, `company_id`, `limit`, `offset` | `{"items": [Posting], "total", "new_count"}`; 400 `invalid_filter` |
+| GET `/api/postings` (newest publication first) | `state` (also `open`: new or seen), `decision`, `matching=true\|false`, `company_id`, `limit`, `offset` | `{"items": [Posting], "total", "new_count"}`; 400 `invalid_filter` |
 | GET `/api/postings/<id>` | | Posting plus `description_text`; 404 |
 | POST `/api/postings/seen` | `ids` (up to 200 integers) | `{"updated"}`; 400 `invalid_ids` |
 | POST `/api/postings/<id>/dismiss` | | Posting |
@@ -130,7 +130,7 @@ Item: `question_key`, `question`, `field_type` (`text`, `long_text`, `single_sel
 
 | Method and path | Body or query | Response |
 |---|---|---|
-| GET `/api/queue` | `state` (repeatable), `limit`, `offset` | `{"items", "total", "counts", "active_id"}` |
+| GET `/api/queue` (newest publication first; applied by when applied) | `state` (repeatable), `limit`, `offset` | `{"items", "total", "counts", "active_id"}` |
 | POST `/api/queue/refresh` | | `{"added"}` |
 | POST `/api/queue/open-next` | `{"auto_advance"?: bool}` | 202 Item |
 | POST `/api/queue/<id>/open` | `{"auto_advance"?: bool}` | 202 Item |
@@ -187,7 +187,7 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 
 | Method and path | Body or query | Response |
 |---|---|---|
-| GET `/api/applications` | `status`, `platform`, `search`, `limit` (50), `offset` | `[Application]` |
+| GET `/api/applications` | `status`, `platform`, `search`, `period=week` (sent in the last 7 days), `limit` (50), `offset` | `[Application]` |
 | POST `/api/applications` | `posting_id`, or `job_title` and `company` with `apply_url?`, `location?`, `platform?`; `status?` (`applied`, `failed`, `unknown`), `applied_at?`, `notes?` | 201 Application; 400 `invalid_status`, `invalid_date`, `invalid_value`, `missing_fields`, `invalid_url`; 404 `posting_not_found`; 409 `already_applied` |
 | GET `/api/applications/<id>` | | Application |
 | PATCH `/api/applications/<id>` | `status?`, `notes?` | `{"success": true}`; 409 `already_applied` |
@@ -213,6 +213,12 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 | GET `/api/health` | no token | `{"status": "ok"}` |
 | POST `/api/shutdown` | | `{"status": "shutting_down"}` |
 | GET `/` | no token | the dashboard |
+
+## Dashboard
+
+| Method and path | Response |
+|---|---|
+| GET `/api/dashboard` | `new_postings`, `questions`, `legal_texts`, `ready`, `needs_signin`, `applied_week`, `next_step` (`add_company`, `add_resume`, `answer_questions` or null) |
 
 ## Analytics and feed
 

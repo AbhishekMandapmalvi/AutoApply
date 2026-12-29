@@ -2,6 +2,10 @@
 
 From an empty install to your first application. Allow time to read what you send.
 
+The **Dashboard** counts what is waiting: new matching postings, unanswered questions, legal
+texts to read, applications ready to open, applications waiting for sign-in and those sent in the
+last 7 days. Each number opens its screen. Above them it names your next step.
+
 ## 1. Set up your profile
 
 On first start the wizard asks for:
@@ -12,18 +16,15 @@ On first start the wizard asks for:
 - your resume, PDF or DOCX up to 5 MB (**Fallback Resume**). This is the file attached to every
   application.
 
-The wizard's **Experience Folder** step is used only by frozen features; skip past it.
-
 ## 2. Add your resume, if you skipped it
 
 On the **Dashboard**, next to **Default Resume**, choose **Upload**. Without a resume the app
 cannot prepare an application.
 
-## 3. Import your profile into stored information
+## 3. Check your stored information
 
-Open **Stored info** and choose **Import existing answers**. It copies your profile and
-application answers into the store. It only adds; it never overwrites. Check the values, and use
-**Add** for anything marked **Not set**.
+Open **Stored info**. Your profile and application answers are already there. Check the values,
+and use **Add** for anything marked **Not set**.
 
 ## 4. Add companies
 

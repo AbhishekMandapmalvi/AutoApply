@@ -11,12 +11,31 @@ from answers import matching
 from answers.importer import AnswersImporter
 from answers.models import Answer, Category, NewAnswer, normalise_question
 from config.settings import AppConfig
+from db.answers_store import AnswersStore
+from db.database import Database
 from db.errors import Duplicate
 
 
 class FakeStore:
     def __init__(self) -> None:
         self.answers: list[Answer] = []
+        self.markers: set[str] = set()
+
+    def imported_markers(self) -> set[str]:
+        return set(self.markers)
+
+    def add_imported_markers(self, markers: set[str]) -> None:
+        self.markers |= markers
+
+    def add_alias(self, answer_id: int, question: str, accepted: bool) -> None:
+        answer = self.answers[answer_id - 1]
+        self.answers[answer_id - 1] = replace(
+            answer, aliases=(*answer.aliases, normalise_question(question)))
+
+    def update(self, answer_id: int, *, value, source="manual") -> Answer:
+        self.answers[answer_id - 1] = replace(
+            self.answers[answer_id - 1], value=value, source=source)
+        return self.answers[answer_id - 1]
 
     def list_all(self, *, kind=None, category=None) -> list[Answer]:
         return list(self.answers)
@@ -210,3 +229,69 @@ def test_no_configuration_imports_nothing():
     store = FakeStore()
     report = AnswersImporter(store, lambda: None).run()
     assert report.imported == () and report.skipped == () and store.answers == []
+
+
+# -- the import that runs by itself, against the real store (#206) ---------------
+
+
+@pytest.fixture
+def real(tmp_path):
+    Database(tmp_path / "autoapply.db")
+    return AnswersStore(tmp_path / "autoapply.db")
+
+
+def auto(store, screening=None, **profile):
+    loader = lambda: make_config(screening, **profile)  # noqa: E731
+    return AnswersImporter(store, loader).run(automatic=True)
+
+
+def test_deleted_answers_stay_deleted_until_asked_for(real):
+    auto(real, {"favorite_tool": "vim"})
+    for answer in real.list_all():
+        if answer.key == "profile.email" or answer.question == "favorite tool":
+            real.delete(answer.id)
+
+    report = auto(real, {"favorite_tool": "emacs"}, email="new@example.com")
+
+    assert report.imported == ()
+    assert ("Email", "removed") in report.skipped
+    assert real.find_by_key("profile.email") is None
+    assert "favorite tool" not in {a.question for a in real.list_all()}
+    again = run(real, {"favorite_tool": "vim"})           # the Import button
+    assert set(again.imported) == {"Email", "favorite tool"}
+
+
+def test_an_untouched_import_follows_the_profile_and_an_edit_does_not(real):
+    auto(real)
+    real.update(real.find_by_key("profile.phone").id, value="5550999")
+
+    report = auto(real, email="new@example.com", phone="5550123")
+
+    assert report.imported == ("Email",)
+    assert real.find_by_key("profile.email").value == "new@example.com"
+    assert real.find_by_key("profile.phone").value == "5550999"
+    assert auto(real, email="", phone="5550123").imported == ()
+    assert real.find_by_key("profile.email").value == "new@example.com"
+
+
+def test_an_answer_the_owner_added_first_is_left_and_not_replaced_later(real):
+    mine = real.add(NewAnswer(
+        kind="profile", question="Email", value="mine@example.com", value_type="text",
+        category=Category.GENERAL, key="profile.email"))
+    auto(real)
+    assert real.get(mine.id).value == "mine@example.com"
+    real.delete(mine.id)
+    auto(real)
+    assert real.find_by_key("profile.email") is None
+
+
+def test_the_record_holds_no_question_text_and_other_wordings_are_known(real):
+    auto(real, {"name_of_my_pet": "Rex"})
+    assert not any("pet" in marker for marker in real.imported_markers())
+    assert "email address" in real.find_by_key("profile.email").aliases
+    assert real.find_by_key("profile.phone_country_code").value == "+1"
+
+
+def test_a_dialling_code_is_not_imported_without_a_phone(real):
+    auto(real, phone="")
+    assert real.find_by_key("profile.phone_country_code") is None

@@ -71,6 +71,7 @@ def get_applications():
         search=search,
         limit=limit,
         offset=offset,
+        this_week=request.args.get("period") == "week",
     )
     return jsonify([a.model_dump() for a in applications])
 
