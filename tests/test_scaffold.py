@@ -52,8 +52,6 @@ NEW_TABLES = {
     "evidence", "account_sessions", "app_kv",
 }
 ENDPOINTS = [
-    ("GET", "/api/watchlist"), ("POST", "/api/watchlist"), ("PATCH", "/api/watchlist/1"),
-    ("DELETE", "/api/watchlist/1"), ("POST", "/api/watchlist/load-starting"),
     ("GET", "/api/postings"), ("GET", "/api/postings/1"), ("POST", "/api/postings/seen"),
     ("POST", "/api/postings/1/dismiss"), ("POST", "/api/postings/1/restore"),
     ("POST", "/api/applications"), ("GET", "/api/monitor/status"),
@@ -177,7 +175,6 @@ def test_gate_never_allows():
 
 def test_stubs_raise_not_implemented(services):
     for call in (
-        services.watchlist.list_all,
         services.postings.new_count,
         services.coverage.refresh_all,
         services.queue.refresh,
