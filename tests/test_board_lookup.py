@@ -194,3 +194,13 @@ def test_only_a_trusted_board_is_queued(tmp_path, change, added):
     service.watchlist = SimpleNamespace(
         get=lambda i: watched(service.postings, i, **change))
     assert service.refresh() == added
+
+
+@pytest.mark.parametrize("url", [
+    "https://acme.wd1.myworkdayjobs.com/", "https://acme.wd1.myworkdayjobs.com/en-US",
+    "https://wd5.myworkdaysite.com/recruiting/acme",
+])
+def test_workday_address_without_a_site_asks_for_the_careers_page(url):
+    done = Resolver(Guard(AssertionError("no request")), {"workday"}).resolve(url)
+    assert (done.platform, done.board_id, done.status, done.needs_sign_in, done.reason_code) == (
+        Platform.WORKDAY, None, "not_yet_supported", True, "workday_needs_url")

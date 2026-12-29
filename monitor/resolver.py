@@ -235,11 +235,14 @@ class Resolver:
 
         platform, board = _from_url(parts)
         if platform == Platform.WORKDAY:
-            readable = platform.value in self.supported
+            reason = None
+            if platform.value not in self.supported:
+                reason = "workday_from_m6"
+            elif board is None:
+                reason = "workday_needs_url"    # the address names no careers site
             return ResolvedBoard(platform, board,
-                                 "supported" if readable else "not_yet_supported",
-                                 needs_sign_in=True,
-                                 reason_code=None if readable else "workday_from_m6",
+                                 "not_yet_supported" if reason else "supported",
+                                 needs_sign_in=True, reason_code=reason,
                                  found_by=FOUND_BY_URL)
         if platform is None or board is None:
             return _unsupported("unknown_platform")
