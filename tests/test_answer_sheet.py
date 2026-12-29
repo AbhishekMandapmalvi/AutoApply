@@ -208,7 +208,7 @@ def test_the_setting_is_saved(world):
               world.client.get("/api/apply-methods").get_json()["platforms"]}
     assert listed["greenhouse"]["method"] == "own_browser"
     assert listed["greenhouse"]["app_available"] and listed["ashby"]["app_available"]
-    assert not listed["lever"]["app_available"]
+    assert listed["lever"]["app_available"] and not listed["workday"]["app_available"]
 
 
 @pytest.mark.parametrize(("method", "path", "body", "status"), [
