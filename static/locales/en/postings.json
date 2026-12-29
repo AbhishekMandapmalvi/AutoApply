@@ -1,1 +1,23 @@
-{}
+{
+  "intro": "Open postings that match your preferences, newest first.",
+  "list_label": "Matching postings",
+  "summary": "Showing {shown} of {total} postings, {new} new.",
+  "empty": "No matching postings to review.",
+  "load_more": "Show more",
+  "badge_new": "New",
+  "location_unknown": "Location not given",
+  "published": "Published {time}",
+  "published_unknown": "Publish time not given",
+  "score": "Match score {score} of 100",
+  "open": "Open apply page",
+  "open_label": "Open apply page: {title} at {company} (new window)",
+  "mark_applied": "Mark applied",
+  "mark_applied_label": "Mark applied: {title} at {company}",
+  "dismiss": "Dismiss",
+  "dismiss_label": "Dismiss: {title} at {company}",
+  "confirm_applied": "Record that you applied to {title} at {company}?",
+  "marked_applied": "Marked as applied: {title} at {company}.",
+  "dismissed": "Dismissed: {title} at {company}.",
+  "undo": "Undo",
+  "restored": "The posting is back in the list."
+}
