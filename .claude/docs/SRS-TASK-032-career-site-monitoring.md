@@ -1,8 +1,8 @@
-# SRS-TASK-032: Career-Site Monitoring and One-Click Apply (M0-M3)
+# SRS-TASK-032: Career-Site Monitoring and One-Click Apply (M0-M3, M6)
 
 **Stories**: `PRD-TASK-032-career-site-monitoring.md` · **Design**: `SAD-TASK-032-career-site-monitoring.md`
-M4-M6 requirements are written by issue #131 and the M4/M5 issues; section 12 lists the
-few constraints M0-M3 must already respect.
+M6 (account portals) is section 13; M4 and M5 requirements are written by their own issues.
+Section 12 lists the few constraints M0-M3 must already respect.
 
 Ids are `FR-032-nnn` and `NFR-032-nn`. Criteria are Given / When / Then.
 
@@ -135,7 +135,10 @@ Ids are `FR-032-nnn` and `NFR-032-nn`. Criteria are Given / When / Then.
 | US-015 | FR-032-070 to 072, 075 |
 | US-016 | FR-032-042, 073, 074 |
 | US-017 | FR-032-041, 075, 076 |
-| US-018 to US-023 | Written in #131 and the M4/M5 issues |
+| US-018 to US-020 | Written in the M4/M5 issues |
+| US-021 | FR-032-102 to 108, 113, 114 |
+| US-022 | FR-032-109 to 112 |
+| US-023 | FR-032-100, 101 |
 
 ## 12. Constraints M0-M3 already respect for M4-M6
 
@@ -144,3 +147,35 @@ Ids are `FR-032-nnn` and `NFR-032-nn`. Criteria are Given / When / Then.
 - A preparer may discover questions on the page, span several steps, and report that sign-in is needed.
 - No stored passwords and no automatic account creation, on every platform.
 - Unattended submit needs all four: no human check, every required answer from the store, legal text approved, company opted in; 'applied' still needs a captured confirmation.
+
+## 13. Account portals: Workday (M6; US-021, US-022, US-023)
+
+Design: SAD section 13. An "account portal" is an employer that needs the owner to have an
+account and be signed in to apply (`needs_sign_in`).
+
+| ID | Requirement | Acceptance criteria |
+|----|-------------|---------------------|
+| FR-032-100 | Each Workday employer is monitored only from a sitemap that its own robots.txt names for that site, and only where those rules allow it. | Given rules that list `/{site}/siteMap.xml`, then postings are read from it through the guard. Given no such line, or a disallow, then no sitemap request is sent and the company is `not_monitored_rules`. |
+| FR-032-101 | A tenant that refuses (human check on any request, or 401/403) is marked not monitored, is not polled again, and is left to the owner by a link to its careers page. A 5xx, timeout, plain 429 or network error is a failed poll, retried at the next interval. | Given a challenge on robots.txt, then exactly one request is made, the status is `not_monitored_rules` with reason `challenge_page`, and the company row and sign-in panel show the careers link. Given a 503, the status stays `supported`. |
+| FR-032-102 | No portal password is stored, read or typed by the app. | No code reads the value of, fills, focuses or clicks a password field; no table, file, log or API field holds one. A page with a password field is reported as sign-in needed. |
+| FR-032-103 | No account is created by the app. | No code clicks a create-account link or button; a create-account page is reported as sign-in needed. |
+| FR-032-104 | A session is created only by the owner signing in, in the app's visible browser. The app reuses that browser profile and no other. | "Sign in" opens the employer's careers page in the app's browser. It works without a system Chrome. The app clicks and types nothing on it. |
+| FR-032-105 | Each account-portal employer shows one of: no session, signed in, expired, or unknown. "Signed in" needs a positive marker on the employer's own host; doubt is never "signed in". | A sign-in page gives no session (expired if a session was seen before). An unrecognised page changes nothing. |
+| FR-032-106 | Opening or watching a sign-in does not disturb an application that is open in the queue. | Given a `ready` item, when Sign in is used, then its page is unchanged. |
+| FR-032-107 | The status updates on screen after the owner signs in, without a reload, and also without the socket. | The panel shows `signed_in` within 10 s of the marker appearing. |
+| FR-032-108 | For each employer the app records when a session was first seen, last seen working, and found expired, and reports the observed lifetimes. The app does not visit a portal just to measure. | On seeded data the report gives, per ended session, a lower bound (last seen) and an upper bound (found expired). |
+| FR-032-109 | An application that needs sign-in moves to a "needs sign-in" list, with the same employer's other waiting applications, and the queue continues with the rest. | Given items for employers A and B, when A needs sign-in, then A's items are `needs_signin`, B's opens (with auto-advance), and A is not navigated again. |
+| FR-032-110 | After sign-in the waiting applications return to the queue as the same items. The owner can also return them by hand when the app does not notice the sign-in. | Ids are unchanged, state `prepared`. |
+| FR-032-111 | Matching Workday postings enter the queue without a coverage result, because their questions are only visible inside the application. | A matching Workday posting becomes `prepared`; a Greenhouse posting still needs `complete`. |
+| FR-032-112 | The needs-sign-in list and sign-in panel are translated (en, es), keyboard operable and labelled, with a live region. | Frontend tests. |
+| FR-032-113 | The preparer fills each step from stored information inside the signed-in session and never submits. It moves on only with a button whose visible label is on an allow list; anything else stops it for the owner. Values the portal already holds are kept. | No click on any control labelled Submit, on any page. Given a button with an unknown label, then it is not clicked and the item is `ready` with reason `incomplete`. |
+| FR-032-114 | The preparer stops at a human check or a sign-in page and leaves the page untouched. Workday applications are never submitted unattended. | Outcomes `human_check` and `sign_in_required`; `submit_selector` is always none. |
+
+### 13.1 Verification limits
+
+We cannot capture signed-in Workday pages, create an account, or (for two of three watchlist
+employers) read the rules at all. Tests of signed-in behaviour use hand-written pages
+(`tests/fixtures/synthetic/`): they prove the safety rules (FR-032-102, 103, 113, 114), **not**
+that real pages are recognised or filled. FR-032-105, 113 and the confirmation detection stay
+**unverified** until the owner saves real pages (SAD 13.9) or uses them for the first time.
+
