@@ -665,3 +665,11 @@ FR-027 and FR-029 marked N/A (deprecated). See rows above.
 | FR-FIX-09 | Issue #96 | — | `.github/workflows/release.yml` | CI release workflow | — | CHANGELOG §2.4.1 | — | ✅ |
 | FR-FIX-10 | Issue #97 | FR-090 | `run.py` | `test_run.py::TestFrozenGUIDefault` (3 tests) | — | CHANGELOG §2.4.1 | — | ✅ |
 | FR-FIX-11 | Issue #98 | FR-047 | `bot/apply/linkedin.py` | `test_appliers_coverage.py::TestLinkedInUploadResumeException::test_external_application_detected` | — | CHANGELOG §2.4.1 | — | ✅ |
+
+### TASK-032 M4 and M6 - Ashby, Lever and Workday
+
+| Req ID | User Story | Design Ref | Source Files | Unit Tests | Integ Tests | Docs | Security | Status |
+|--------|------------|------------|--------------|------------|-------------|------|----------|--------|
+| TASK-032 M4 | Issues #177, #179 | SAD-TASK-032 | `applyflow/preparers/{ashby,lever,_common}.py` | `test_preparer_ashby.py`, `test_preparer_lever.py` | synthetic pages only | `docs/guides/platforms.md` | SEC-TASK-032-m4 | Unverified on real forms |
+| TASK-032 M6 | Issues #182, #183, #184 | SAD-TASK-032 §13 | `applyflow/{session_status,needs_signin,session_report}.py`, `applyflow/preparers/workday.py` | `test_session_status.py`, `test_needs_signin.py`, `test_preparer_workday.py` | synthetic pages only | `docs/guides/signing-in.md` | SEC-TASK-032-m6 | Unverified on a real account |
+

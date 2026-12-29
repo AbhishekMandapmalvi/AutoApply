@@ -6,7 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Ashby and Lever forms (TASK-032)**: the app's browser can fill them and stops before Submit. Unverified against real forms. See `docs/guides/platforms.md`. (#177, #179, #186)
+- **Workday (TASK-032)**: new postings from the employer's sitemap, a Sign-ins screen where you sign in yourself, and filling that stops before Submit. Unverified against a signed-in account. See `docs/guides/signing-in.md`. (#182, #183, #184, #189)
+
 ### Security
+- A posting's description page can no longer be taken for a confirmation on Ashby, Lever or Workday, which marked an application as applied without it being sent. (#186)
 - **Stored portal passwords removed (TASK-032)**: AutoApply no longer stores or types job-portal passwords and no longer creates portal accounts. On first start, saved portal credentials are deleted from the database and the OS keyring, and `workday_password` is dropped from screening answers. If the keyring cannot be reached, removal is retried on the next start. When a portal needs a sign-in, the bot says so and waits for you to sign in yourself. (#122)
 - The portal credential API and the password fields in the dashboard are gone. Passwords may still exist in your own backups of the data folder; change any password you reused.
 
