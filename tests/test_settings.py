@@ -101,11 +101,6 @@ class TestBotConfig:
         # Assert
         assert bot.enabled_platforms == []
         assert bot.min_match_score == 75
-        assert bot.max_applications_per_day == 50
-        assert bot.delay_between_applications_seconds == 45
-        assert bot.search_interval_seconds == 1800
-        assert bot.watch_mode is False
-        assert bot.cover_letter_template == ""
 
 
 class TestAppConfig:
@@ -277,9 +272,8 @@ class TestRetiredPlatforms:
 
         assert config.bot.enabled_platforms == ["other"]
         assert config.bot.min_match_score == 61
-        assert config.bot.apply_mode == "review"
-        assert config.bot.schedule.enabled is True
-        assert config.bot.schedule.start_time == "07:30"
+        # Settings of the retired bot are ignored, not an error
+        assert set(config.bot.model_dump()) == {"enabled_platforms", "min_match_score"}
         assert config.company_blacklist == ["Acme"]
         assert config.profile.first_name == valid_profile_data["first_name"]
 

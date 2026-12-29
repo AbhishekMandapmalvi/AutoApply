@@ -2,13 +2,12 @@
    NAV TABS — with ARIA tablist keyboard navigation (WCAG 2.1 §2.1.1)
    ═══════════════════════════════════════════════════════════════ */
 import { state } from './state.js';
-import { loadFeedHistory } from './feed.js';
 import { loadApplications } from './applications.js';
 import { loadProfileFiles } from './profile.js';
 import { loadAnalytics } from './analytics.js';
 import { loadResumes } from './resumes.js';
 import { loadKnowledgeBase } from './knowledge-base.js';
-import { loadSettings, loadApplyMode, loadDefaultResume } from './settings.js';
+import { loadSettings, loadDefaultResume } from './settings.js';
 import * as monitorControl from './monitor-control.js';
 import * as watchlist from './watchlist.js';
 import * as platformSplit from './platform-split.js';
@@ -84,7 +83,7 @@ export function switchScreen(name) {
   if (el) el.classList.remove('hidden');
 
   // Load data for the screen
-  if (name === 'dashboard') { loadFeedHistory(); loadApplyMode(); loadDefaultResume(); }
+  if (name === 'dashboard') loadDefaultResume();
   if (name === 'applications') loadApplications();
   if (name === 'profile') loadProfileFiles();
   if (name === 'analytics') loadAnalytics();

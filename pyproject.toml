@@ -40,7 +40,7 @@ dev = [
 # ─── Setuptools ──────────────────────────────────────────────────────────
 
 [tool.setuptools.packages.find]
-include = ["answers*", "applyflow*", "bot*", "config*", "core*", "db*", "monitor*", "routes*", "shell*"]
+include = ["answers*", "applyflow*", "config*", "core*", "db*", "monitor*", "routes*", "shell*"]
 
 # ─── Ruff ────────────────────────────────────────────────────────────────
 
@@ -68,7 +68,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["answers", "app", "app_services", "app_state", "applyflow", "bot", "config", "core", "db", "monitor", "routes", "shell"]
+known-first-party = ["answers", "app", "app_services", "app_state", "applyflow", "config", "core", "db", "monitor", "routes", "shell"]
 
 # ─── Pytest ──────────────────────────────────────────────────────────────
 

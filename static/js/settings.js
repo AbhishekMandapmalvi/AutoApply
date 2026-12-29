@@ -3,7 +3,6 @@
    ═══════════════════════════════════════════════════════════════ */
 import { state } from './state.js';
 import { setTags } from './tag-input.js';
-import { checkLoginSessions } from './login.js';
 import { t, getLocale, setLocale } from './i18n.js';
 import { updateAIIndicators } from './ai-status.js';
 
@@ -79,17 +78,6 @@ export async function loadSettings() {
       cb.checked = (pr.experience_levels || []).includes(cb.value);
     });
 
-    // Schedule
-    const sched = (cfg.bot || {}).schedule || {};
-    document.getElementById('set-schedule-enabled').checked = !!sched.enabled;
-    const schedDays = sched.days_of_week || ['mon','tue','wed','thu','fri'];
-    document.querySelectorAll('.set-schedule-day').forEach(cb => {
-      cb.checked = schedDays.includes(cb.value);
-    });
-    document.getElementById('set-schedule-start').value = sched.start_time || '09:00';
-    document.getElementById('set-schedule-end').value = sched.end_time || '17:00';
-    updateScheduleUI();
-    checkLoginSessions();
     _loadLocaleDropdown();
   } catch { }
 }
@@ -185,20 +173,6 @@ export async function saveSettings() {
       body: JSON.stringify(config),
     });
 
-    // Save schedule separately via dedicated endpoint
-    const schedData = {
-      enabled:      document.getElementById('set-schedule-enabled').checked,
-      days_of_week: [...document.querySelectorAll('.set-schedule-day:checked')].map(c => c.value),
-      start_time:   document.getElementById('set-schedule-start').value,
-      end_time:     document.getElementById('set-schedule-end').value,
-    };
-    await fetch('/api/bot/schedule', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(schedData),
-    });
-    updateScheduleUI();
-
     // Refresh AI availability indicator after config change
     try {
       const statusRes = await fetch('/api/setup/status');
@@ -215,67 +189,6 @@ export async function saveSettings() {
   } catch {
     alert(t('settings.save_error'));
   }
-}
-
-export function updateScheduleUI() {
-  const enabled = document.getElementById('set-schedule-enabled').checked;
-  const badge = document.getElementById('schedule-status-badge');
-  if (enabled) {
-    badge.classList.remove('hidden');
-  } else {
-    badge.classList.add('hidden');
-  }
-}
-
-export async function changeApplyMode(mode) {
-  try {
-    await fetch('/api/config', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bot: { apply_mode: mode } }),
-    });
-  } catch (e) {
-    console.warn('Could not save apply_mode:', e);
-  }
-}
-
-export function initBotToggles() {
-  const adaptive = document.getElementById('set-adaptive-resume');
-  const coverLetter = document.getElementById('set-cover-letter');
-  if (adaptive) {
-    adaptive.addEventListener('change', () => {
-      fetch('/api/config', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resume_reuse: { enabled: adaptive.checked } }),
-      }).catch(e => console.warn('Could not save adaptive resume:', e));
-    });
-  }
-  if (coverLetter) {
-    coverLetter.addEventListener('change', () => {
-      fetch('/api/config', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bot: { cover_letter_enabled: coverLetter.checked } }),
-      }).catch(e => console.warn('Could not save cover letter:', e));
-    });
-  }
-}
-
-export async function loadApplyMode() {
-  try {
-    const res = await fetch('/api/config');
-    const cfg = await res.json();
-    const mode = (cfg.bot && cfg.bot.apply_mode) || 'full_auto';
-    const sel = document.getElementById('apply-mode-select');
-    if (sel) sel.value = mode;
-
-    // Load bot toggles on dashboard
-    const adaptive = document.getElementById('set-adaptive-resume');
-    const coverLetter = document.getElementById('set-cover-letter');
-    if (adaptive) adaptive.checked = (cfg.resume_reuse || {}).enabled !== false;
-    if (coverLetter) coverLetter.checked = (cfg.bot || {}).cover_letter_enabled !== false;
-  } catch { }
 }
 
 // ---------------------------------------------------------------------------
@@ -321,7 +234,11 @@ export async function loadDefaultResume() {
 function _updateDefaultResumeUI(filename) {
   const nameEl = document.getElementById('default-resume-name');
   const removeBtn = document.getElementById('btn-remove-default-resume');
-  if (nameEl) nameEl.textContent = filename || 'None';
+  if (nameEl) {
+    if (filename) delete nameEl.dataset.i18n;
+    else nameEl.dataset.i18n = 'settings.no_default_resume';
+    nameEl.textContent = filename || t('settings.no_default_resume');
+  }
   if (removeBtn) removeBtn.classList.toggle('hidden', !filename);
 }
 

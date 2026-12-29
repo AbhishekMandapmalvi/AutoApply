@@ -40,19 +40,11 @@ class TestFR012SocketIO:
         """Index page loads socket.io client library."""
         assert "socket.io" in html
 
-    def test_activity_feed_container(self, html):
-        """Activity feed container exists for real-time events."""
-        assert 'id="feed-list"' in html
-
-    def test_bot_status_elements(self, html):
-        """Bot status display elements exist for real-time updates."""
-        assert 'id="bot-status-label"' in html
-
-    def test_stat_counters_exist(self, html):
-        """Real-time stat counters (found, applied, errors) exist."""
-        assert 'id="stat-found"' in html
-        assert 'id="stat-applied"' in html
-        assert 'id="stat-errors"' in html
+    def test_no_controls_of_the_retired_bot(self, html):
+        """Nothing is left of the removed Start/Stop loop and its gates."""
+        for element_id in ("bot-status-label", "review-card", "modal-login-gate",
+                           "feed-list", "apply-mode-select", "set-schedule-enabled"):
+            assert f'id="{element_id}"' not in html
 
 
 # ===================================================================
@@ -67,24 +59,9 @@ class TestFR014Dashboard:
         """Dashboard screen container is present."""
         assert 'id="screen-dashboard"' in html
 
-    def test_dashboard_bot_controls(self, html):
-        """Dashboard has bot control buttons (start, pause, stop)."""
-        assert "botControl('start')" in html or 'botControl' in html
-        assert 'id="btn-start"' in html or 'btn-start' in html
-
-    def test_dashboard_stats_panel(self, html):
-        """Dashboard has statistics panel."""
-        assert 'id="stat-found"' in html
-        assert 'id="stat-uptime"' in html
-
-    def test_dashboard_mode_selector(self, html):
-        """Dashboard has apply mode selector."""
-        assert 'id="apply-mode-select"' in html
-
-    def test_dashboard_activity_feed(self, html):
-        """Dashboard has activity feed section."""
-        assert 'id="feed-list"' in html
-        assert 'data-i18n="dashboard.activity_feed"' in html or 'Activity Feed' in html
+    def test_dashboard_monitor_and_default_resume(self, html):
+        assert 'id="monitor-control-root"' in html
+        assert 'id="default-resume-input"' in html
 
 
 # ===================================================================
@@ -138,38 +115,6 @@ class TestFR039AIWarning:
     def test_ai_status_indicator(self, html):
         """AI status indicator element exists."""
         assert 'id="ai-status"' in html or 'ai-status' in html
-
-
-# ===================================================================
-# FR-064 — Schedule UI
-# ===================================================================
-
-
-class TestFR064ScheduleUI:
-    """FR-064: Schedule UI renders day checkboxes and time inputs."""
-
-    def test_schedule_enabled_toggle(self, html):
-        """Schedule has enabled/disabled toggle."""
-        assert 'id="set-schedule-enabled"' in html
-
-    def test_schedule_day_checkboxes(self, html):
-        """Schedule has checkboxes for each day of the week."""
-        days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-        for day in days:
-            assert f'value="{day}"' in html, f"Missing schedule day: {day}"
-
-    def test_schedule_day_checkboxes_class(self, html):
-        """Schedule day checkboxes have the correct CSS class."""
-        assert "set-schedule-day" in html
-
-    def test_schedule_time_inputs(self, html):
-        """Schedule has start and end time inputs."""
-        assert 'id="set-schedule-start"' in html
-        assert 'id="set-schedule-end"' in html
-
-    def test_schedule_status_badge(self, html):
-        """Schedule status badge exists."""
-        assert 'id="schedule-status-badge"' in html
 
 
 # ===================================================================

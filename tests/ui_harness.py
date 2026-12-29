@@ -52,7 +52,7 @@ window.io = () => {
 _CHART_STUB = "window.Chart = class { destroy() {} update() {} };"
 
 # Existing screens expect lists from these.
-_DEFAULTS: dict[str, object] = {"GET /api/feed": [], "GET /api/applications": []}
+_DEFAULTS: dict[str, object] = {"GET /api/applications": []}
 
 
 def _launch(playwright):

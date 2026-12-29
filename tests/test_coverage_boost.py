@@ -348,37 +348,8 @@ class TestLifecycleRoutes:
 
 
 # ===================================================================
-# routes/login.py — _find_system_chrome and login_sessions
+# routes/login.py — login_open and login_close
 # ===================================================================
-
-
-class TestLoginFindChrome:
-    """Test routes/login.py _find_system_chrome."""
-
-    @patch("platform.system", return_value="Windows")
-    @patch("os.path.isfile", return_value=False)
-    def test_windows_no_chrome(self, mock_isfile, mock_sys):
-        from routes.login import _find_system_chrome
-
-        result = _find_system_chrome()
-        assert result is None
-
-    @patch("platform.system", return_value="Darwin")
-    @patch("os.path.isfile", return_value=True)
-    def test_darwin_chrome_found(self, mock_isfile, mock_sys):
-        from routes.login import _find_system_chrome
-
-        result = _find_system_chrome()
-        assert result is not None
-
-    @patch("platform.system", return_value="Linux")
-    @patch("os.path.isfile")
-    def test_linux_chromium_found(self, mock_isfile, mock_sys):
-        from routes.login import _find_system_chrome
-
-        mock_isfile.side_effect = lambda p: p == "/usr/bin/chromium"
-        result = _find_system_chrome()
-        assert result == "/usr/bin/chromium"
 
 
 class TestLoginOpenEdgeCases:
@@ -390,20 +361,20 @@ class TestLoginOpenEdgeCases:
         self.app = app.app
         self.client = self.app.test_client()
 
-    @patch("routes.login._find_system_chrome", return_value="/usr/bin/chrome")
+    @patch("routes.login.find_browser", return_value="/usr/bin/chrome")
     @patch("routes.login.subprocess.Popen", side_effect=OSError("Cannot start"))
     def test_popen_failure(self, mock_popen, mock_chrome):
         import json
 
         resp = self.client.post(
             "/api/login/open",
-            data=json.dumps({"url": "https://www.linkedin.com/login"}),
+            data=json.dumps({"url": "https://jobs.example.com/login"}),
             content_type="application/json",
         )
         assert resp.status_code == 500
         assert "Failed" in resp.get_json()["error"]
 
-    @patch("routes.login._find_system_chrome", return_value="/usr/bin/chrome")
+    @patch("routes.login.find_browser", return_value="/usr/bin/chrome")
     @patch("routes.login.subprocess.Popen")
     def test_terminate_previous_browser_exception(self, mock_popen, mock_chrome):
         import json
@@ -421,7 +392,7 @@ class TestLoginOpenEdgeCases:
 
         resp = self.client.post(
             "/api/login/open",
-            data=json.dumps({"url": "https://www.linkedin.com/login"}),
+            data=json.dumps({"url": "https://jobs.example.com/login"}),
             content_type="application/json",
         )
         assert resp.status_code == 200
@@ -448,77 +419,3 @@ class TestLoginCloseEdgeCases:
         assert resp.status_code == 200
         assert resp.get_json()["status"] == "closed"
         app_state.login_proc = None  # cleanup
-
-
-class TestLoginSessions:
-    """Test login_sessions cookie checking."""
-
-    @pytest.fixture(autouse=True)
-    def setup_app(self):
-        import app
-        self.app = app.app
-        self.client = self.app.test_client()
-
-    @patch("routes.login.get_data_dir")
-    def test_no_cookies_file(self, mock_dir, tmp_path):
-        mock_dir.return_value = tmp_path
-        resp = self.client.get("/api/login/sessions")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["linkedin"] is False
-        assert data["indeed"] is False
-
-    @patch("routes.login.get_data_dir")
-    def test_with_cookies_db(self, mock_dir, tmp_path):
-        import sqlite3
-
-        # Create the cookies DB
-        cookies_dir = tmp_path / "browser_profile" / "Default" / "Network"
-        cookies_dir.mkdir(parents=True)
-        cookies_db = cookies_dir / "Cookies"
-
-        conn = sqlite3.connect(str(cookies_db))
-        conn.execute("""
-            CREATE TABLE cookies (
-                host_key TEXT, name TEXT, value TEXT,
-                path TEXT, expires_utc INTEGER, is_secure INTEGER,
-                is_httponly INTEGER, last_access_utc INTEGER,
-                has_expires INTEGER, is_persistent INTEGER,
-                priority INTEGER, encrypted_value BLOB,
-                samesite INTEGER, source_scheme INTEGER,
-                source_port INTEGER, last_update_utc INTEGER,
-                source_type INTEGER, has_cross_site_ancestor INTEGER
-            )
-        """)
-        conn.execute("""
-            INSERT INTO cookies (host_key, name, value, path, expires_utc,
-                is_secure, is_httponly, last_access_utc, has_expires,
-                is_persistent, priority, encrypted_value, samesite,
-                source_scheme, source_port, last_update_utc, source_type,
-                has_cross_site_ancestor)
-            VALUES ('.linkedin.com', 'li_at', 'token123', '/', 0,
-                1, 1, 0, 1, 1, 1, X'', 0, 0, 0, 0, 0, 0)
-        """)
-        conn.commit()
-        conn.close()
-
-        mock_dir.return_value = tmp_path
-        resp = self.client.get("/api/login/sessions")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["linkedin"] is True
-        assert data["indeed"] is False
-
-    @patch("routes.login.get_data_dir")
-    def test_cookies_db_error(self, mock_dir, tmp_path):
-        # Create an invalid cookies file
-        cookies_dir = tmp_path / "browser_profile" / "Default" / "Network"
-        cookies_dir.mkdir(parents=True)
-        cookies_db = cookies_dir / "Cookies"
-        cookies_db.write_text("not a database")
-
-        mock_dir.return_value = tmp_path
-        resp = self.client.get("/api/login/sessions")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["linkedin"] is False
