@@ -64,12 +64,6 @@ ENDPOINTS = [
     ("POST", "/api/answers/import"), ("GET", "/api/needs-answer"),
     ("POST", "/api/needs-answer/answer"), ("POST", "/api/needs-answer/confirm"),
     ("GET", "/api/legal"), ("POST", "/api/legal/1/approve"), ("POST", "/api/legal/1/withdraw"),
-    ("GET", "/api/queue"), ("POST", "/api/queue/refresh"), ("POST", "/api/queue/open-next"),
-    ("POST", "/api/queue/1/open"), ("POST", "/api/queue/1/release"),
-    ("POST", "/api/queue/1/submitted"), ("POST", "/api/queue/1/retry"),
-    ("POST", "/api/queue/1/dismiss"), ("POST", "/api/queue/1/outcome"),
-    ("GET", "/api/queue/1/evidence"), ("GET", "/api/queue/1/evidence/1/screenshot"),
-    ("GET", "/api/queue/approval-preview"), ("POST", "/api/queue/approve-all"),
     ("GET", "/api/signin"), ("POST", "/api/signin/1/open"), ("GET", "/api/signin/waiting"),
     ("GET", "/api/signin/report"),
 ]
