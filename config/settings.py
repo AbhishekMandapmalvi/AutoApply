@@ -108,13 +108,6 @@ class SearchCriteria(BaseModel):
     experience_levels: list[str] = ["mid", "senior"]
 
 
-class ScheduleConfig(BaseModel):
-    enabled: bool = False
-    days_of_week: list[str] = ["mon", "tue", "wed", "thu", "fri"]
-    start_time: str = "09:00"  # HH:MM in 24-hour local time
-    end_time: str = "17:00"    # HH:MM in 24-hour local time
-
-
 class LLMConfig(BaseModel):
     provider: str = ""  # "anthropic" | "openai" | "google" | "deepseek"
     api_key: str = ""
@@ -164,16 +157,9 @@ def _drop_retired_platforms(data: dict) -> None:
 
 
 class BotConfig(BaseModel):
+    """Settings under ``bot``. Keys saved by older versions are ignored."""
     enabled_platforms: list[str] = []
     min_match_score: int = 75
-    max_applications_per_day: int = 50
-    delay_between_applications_seconds: int = 45
-    search_interval_seconds: int = 1800
-    apply_mode: str = "full_auto"  # "full_auto" | "review" | "watch"
-    watch_mode: bool = False  # Deprecated: use apply_mode instead
-    cover_letter_enabled: bool = True
-    cover_letter_template: str = ""
-    schedule: ScheduleConfig = ScheduleConfig()
 
 
 class MonitorConfig(BaseModel):

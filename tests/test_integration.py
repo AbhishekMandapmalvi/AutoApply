@@ -30,7 +30,7 @@ from db.database import Database
 
 
 @pytest.fixture
-def env(tmp_path, monkeypatch, idle_bot):
+def env(tmp_path, monkeypatch):
     """Full integration environment with Flask client, real DB, and real filesystem."""
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
@@ -63,12 +63,9 @@ def env(tmp_path, monkeypatch, idle_bot):
     monkeypatch.setattr("app.db", test_db)
     monkeypatch.setattr("app_state.db", test_db)
 
-    from app import app, bot_state
+    from app import app
 
     app.config["TESTING"] = True
-
-    # Reset bot state to ensure clean slate for each test
-    bot_state.stop()
 
     return app.test_client(), test_db, tmp_path
 
@@ -377,44 +374,6 @@ class TestAnalyticsIntegration:
 
 
 # ===================================================================
-# FR-006 — Bot State Integration
-# ===================================================================
-
-
-class TestBotStateIntegration:
-    """FR-006: Bot control API maintains consistent state across transitions."""
-
-    def test_bot_control_state_consistency(self, env):
-        """Validates FR-006: Bot start/pause/stop/status maintain consistent state."""
-        client, db, tmp_path = env
-
-        # Initial state
-        r = client.get("/api/bot/status")
-        assert r.get_json()["status"] == "stopped"
-
-        # Start
-        r = client.post("/api/bot/start")
-        assert r.get_json()["status"] == "running"
-        r = client.get("/api/bot/status")
-        assert r.get_json()["status"] == "running"
-        assert r.get_json()["uptime_seconds"] >= 0
-
-        # Pause
-        r = client.post("/api/bot/pause")
-        assert r.get_json()["status"] == "paused"
-        r = client.get("/api/bot/status")
-        assert r.get_json()["status"] == "paused"
-
-        # Stop
-        r = client.post("/api/bot/stop")
-        assert r.get_json()["status"] == "stopped"
-        r = client.get("/api/bot/status")
-        s = r.get_json()
-        assert s["status"] == "stopped"
-        assert s["uptime_seconds"] == 0
-
-
-# ===================================================================
 # FR-009 — Config Partial Update
 # ===================================================================
 
@@ -438,7 +397,7 @@ class TestConfigPartialUpdate:
                 "bio": "Bio",
             },
             "search_criteria": {"job_titles": ["Eng"], "locations": ["NYC"]},
-            "bot": {"watch_mode": False, "max_applications_per_day": 50},
+            "bot": {"min_match_score": 75},
         }
         client.put(
             "/api/config",
@@ -449,7 +408,7 @@ class TestConfigPartialUpdate:
         # Partial update - only change bot settings
         client.put(
             "/api/config",
-            data=json.dumps({"bot": {"watch_mode": True}}),
+            data=json.dumps({"bot": {"min_match_score": 60}}),
             content_type="application/json",
         )
 
@@ -457,7 +416,7 @@ class TestConfigPartialUpdate:
         r = client.get("/api/config")
         cfg = r.get_json()
         assert cfg["profile"]["first_name"] == "Jane"
-        assert cfg["bot"]["watch_mode"] is True
+        assert cfg["bot"]["min_match_score"] == 60
 
 
 # ===================================================================
@@ -518,7 +477,6 @@ class TestApiResponseTime:
 
         endpoints = [
             ("GET", "/api/setup/status"),
-            ("GET", "/api/bot/status"),
             ("GET", "/api/applications"),
             ("GET", "/api/profile/experiences"),
             ("GET", "/api/profile/status"),
