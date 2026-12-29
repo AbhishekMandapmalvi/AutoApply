@@ -134,3 +134,14 @@ def test_a_greenhouse_apply_url_does_not_open_other_boards():
     assert not is_employer_page("https://job-boards.greenhouse.io/other/jobs/1", item)
 
 
+# -- the dashboard ---------------------------------------------------------------------
+
+def test_third_party_scripts_are_pinned_by_hash():
+    html = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+    external = re.findall(r"<script[^>]+src=\"https?://[^>]*>", html)
+
+    assert external
+    for tag in external:
+        assert 'integrity="sha' in tag and 'crossorigin="anonymous"' in tag, tag
+
+
