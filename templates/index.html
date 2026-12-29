@@ -1018,24 +1018,44 @@
           <input type="number" class="form-control" id="set-salary" style="max-width:220px">
         </div>
         <div class="form-group">
-          <label data-i18n="form.keywords_include">Keywords to Include</label>
+          <label id="set-include-label" data-i18n="form.keywords_include">Keywords to Include</label>
           <div class="tag-input-container">
             <div class="tag-input-row">
               <div class="tag-input-wrap" id="set-include-tags" data-field="include_keywords" data-placeholder="e.g. Python, AWS"></div>
               <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-include-tags')" data-i18n="button.add_tag">Add</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_include">Jobs must mention these keywords to pass the filter.</div>
+            <div class="form-hint" id="set-include-hint" data-i18n="form.hint_include">Jobs must mention these keywords to pass the filter.</div>
           </div>
         </div>
         <div class="form-group">
-          <label data-i18n="form.keywords_exclude">Keywords to Exclude</label>
+          <label id="set-exclude-label" data-i18n="form.keywords_exclude">Keywords to Exclude</label>
           <div class="tag-input-container">
             <div class="tag-input-row">
               <div class="tag-input-wrap" id="set-exclude-tags" data-field="exclude_keywords" data-placeholder="e.g. Intern, Unpaid"></div>
               <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-exclude-tags')" data-i18n="button.add_tag">Add</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_exclude">Jobs with these keywords are automatically skipped.</div>
+            <div class="form-hint" id="set-exclude-hint" data-i18n="form.hint_exclude">Jobs with these keywords are automatically skipped.</div>
           </div>
+        </div>
+        <div class="form-group">
+          <label id="set-blacklist-label" data-i18n="settings.company_blacklist">Companies to Skip</label>
+          <div class="tag-input-container">
+            <div class="tag-input-row">
+              <div class="tag-input-wrap" id="set-blacklist-tags" data-keep-commas data-placeholder="e.g. Example Corp"></div>
+              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-blacklist-tags')" data-i18n="button.add_tag">Add</button>
+            </div>
+            <div class="form-hint" id="set-blacklist-hint" data-i18n="settings.hint_company_blacklist">Postings from companies with these names are never matched. Press Enter to add a name.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="set-min-score" data-i18n="settings.min_score">Minimum Match Score</label>
+          <input type="number" class="form-control" id="set-min-score" min="0" max="100" step="1" aria-describedby="set-min-score-hint" style="max-width:220px">
+          <div class="form-hint" id="set-min-score-hint" data-i18n="settings.hint_min_score">From 0 to 100. Only postings that score at least this are listed and queued.</div>
+        </div>
+        <div class="form-group">
+          <label for="set-polls-per-day" data-i18n="settings.polls_per_day">Checks per Day</label>
+          <input type="number" class="form-control" id="set-polls-per-day" min="1" max="24" step="1" aria-describedby="set-polls-hint" style="max-width:220px">
+          <div class="form-hint" id="set-polls-hint" data-i18n="settings.hint_polls_per_day">How often each watched company is checked for postings, from 1 to 24.</div>
         </div>
         <div class="form-group">
           <label data-i18n="form.experience_levels">Experience Levels</label>
@@ -1145,6 +1165,7 @@
         <div style="margin-top:12px;">
           <button class="btn btn-success" onclick="saveSettings()" data-i18n="button.save_settings">Save Settings</button>
           <span id="settings-saved-msg" class="hidden" style="margin-left:12px; color:var(--success); font-weight:600;">Saved!</span>
+          <span id="settings-error-msg" role="alert" style="margin-left:12px; color:var(--danger); font-weight:600;"></span>
         </div>
       </div>
     </div>
