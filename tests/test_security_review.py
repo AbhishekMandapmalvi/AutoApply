@@ -21,6 +21,33 @@ from tests.ui_harness import open_ui, show_screen, ui_browser, ui_page  # noqa: 
 ROOT = Path(__file__).resolve().parent.parent
 
 
+# -- local server: DNS rebinding ------------------------------------------------
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("PYTHON_KEYRING_BACKEND", "keyring.backends.null.Keyring")
+    from app import create_app
+
+    return create_app()[0].test_client()
+
+
+@pytest.mark.parametrize("host", ["rebound.example", "rebound.example:5000",
+                                  "localhost.rebound.example:5000"])
+def test_a_foreign_host_name_gets_nothing(client, host):
+    """The dashboard page carries the API token."""
+    response = client.get("/", headers={"Host": host})
+
+    assert response.status_code == 400
+    assert b"__apiToken" not in response.data
+    assert client.get("/api/config", headers={"Host": host}).status_code == 400
+
+
+@pytest.mark.parametrize("host", ["localhost", "localhost:5000", "127.0.0.1:5003"])
+def test_the_local_host_names_work(client, host):
+    assert client.get("/", headers={"Host": host}).status_code == 200
+
+
 # -- the employer's own page --------------------------------------------------------
 
 ITEM = SimpleNamespace(platform="greenhouse", board_id="Acme", external_id="42",

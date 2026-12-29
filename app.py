@@ -278,6 +278,9 @@ def create_app() -> tuple[Flask, SocketIO]:
     """Application factory — creates Flask app, SocketIO, registers all blueprints."""
     flask_app = Flask(__name__)
     flask_app.config["SECRET_KEY"] = _get_or_create_secret_key()
+    # The page served at "/" carries the API token. Refusing other host names stops
+    # a website whose own name is re-pointed at this computer from reading it.
+    flask_app.config["TRUSTED_HOSTS"] = ["localhost", "127.0.0.1"]
 
     sio = SocketIO(
         flask_app,
