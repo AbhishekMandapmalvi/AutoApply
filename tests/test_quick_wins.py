@@ -419,7 +419,7 @@ class TestExportCleanup:
     """NFR-QW5: export_applications cleans up temp files."""
 
     def test_export_uses_bytesio(self):
-        """export_applications reads CSV into memory and deletes temp file.  # AC-QW5.1"""
+        """export_applications builds the CSV in memory, not in a temp file.  # AC-QW5.1"""
         import inspect
 
         import app as app_module
@@ -427,8 +427,8 @@ class TestExportCleanup:
         source = inspect.getsource(app_module.export_applications)
         # Must use BytesIO pattern
         assert "BytesIO" in source
-        # Must call unlink for cleanup
-        assert "unlink" in source
+        # Nothing on disk to clean up
+        assert "NamedTemporaryFile" not in source
 
     def test_export_no_leftover_files(self, tmp_path, monkeypatch):
         """After export, no temp CSV files remain.  # AC-QW5.2"""
