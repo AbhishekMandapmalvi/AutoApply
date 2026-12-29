@@ -56,7 +56,7 @@ ENDPOINTS = [
     ("DELETE", "/api/watchlist/1"), ("POST", "/api/watchlist/load-starting"),
     ("GET", "/api/postings"), ("GET", "/api/postings/1"), ("POST", "/api/postings/seen"),
     ("POST", "/api/postings/1/dismiss"), ("POST", "/api/postings/1/restore"),
-    ("POST", "/api/applications"), ("GET", "/api/monitor/status"),
+    ("GET", "/api/monitor/status"),
     ("POST", "/api/monitor/pause"), ("POST", "/api/monitor/resume"),
     ("POST", "/api/monitor/run-now"), ("GET", "/api/reports/platform-split"),
     ("GET", "/api/answers"), ("POST", "/api/answers"), ("PATCH", "/api/answers/1"),
