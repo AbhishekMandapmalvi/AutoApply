@@ -1,4 +1,365 @@
 {
   "version": 1,
-  "fixtures": []
+  "fixtures": [
+    {
+      "platform": "ashby",
+      "name": "application_page_linear",
+      "status": "captured",
+      "file": "ashby/application_page_linear.html",
+      "url": "https://jobs.ashbyhq.com/linear/d3bc1ced-3ce4-4086-a050-555055dbb1ff/application",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://jobs.ashbyhq.com/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Third-party API keys, tokens, site keys and script nonces replaced with REDACTED. Initial server HTML only; no script was run. Email addresses replaced with redacted@example.com."
+    },
+    {
+      "platform": "ashby",
+      "name": "jobs_linear",
+      "status": "captured",
+      "file": "ashby/jobs_linear.json",
+      "url": "https://api.ashbyhq.com/posting-api/job-board/linear",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://api.ashbyhq.com/robots.txt",
+        "http_status": 401,
+        "result": "allowed: rules unavailable (401)"
+      },
+      "notes": "Trimmed from 31 postings to 5 evenly spaced ones; each kept posting and the envelope are unchanged. Email addresses replaced with redacted@example.com."
+    },
+    {
+      "platform": "ashby",
+      "name": "jobs_notion",
+      "status": "captured",
+      "file": "ashby/jobs_notion.json",
+      "url": "https://api.ashbyhq.com/posting-api/job-board/notion",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://api.ashbyhq.com/robots.txt",
+        "http_status": 401,
+        "result": "allowed: rules unavailable (401)"
+      },
+      "notes": "Trimmed from 174 postings to 5 evenly spaced ones; each kept posting and the envelope are unchanged."
+    },
+    {
+      "platform": "ashby",
+      "name": "robots_api",
+      "status": "captured",
+      "file": "ashby/robots_api.txt",
+      "url": "https://api.ashbyhq.com/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 401,
+      "robots": {
+        "url": "https://api.ashbyhq.com/robots.txt",
+        "http_status": 401,
+        "result": "allowed"
+      },
+      "notes": "The host answers 401 'Unauthorized' instead of rules. RFC 9309 treats a 4xx as unavailable (no restrictions); Python's urllib.robotparser treats 401 as disallow all."
+    },
+    {
+      "platform": "ashby",
+      "name": "robots_jobs",
+      "status": "captured",
+      "file": "ashby/robots_jobs.txt",
+      "url": "https://jobs.ashbyhq.com/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://jobs.ashbyhq.com/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": ""
+    },
+    {
+      "platform": "greenhouse",
+      "name": "application_page_figma",
+      "status": "captured",
+      "file": "greenhouse/application_page_figma.html",
+      "url": "https://job-boards.greenhouse.io/figma/jobs/6238015004",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://job-boards.greenhouse.io/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Third-party API keys, tokens, site keys and script nonces replaced with REDACTED. Initial server HTML only; no script was run. Email addresses replaced with redacted@example.com."
+    },
+    {
+      "platform": "greenhouse",
+      "name": "job_questions_anthropic",
+      "status": "captured",
+      "file": "greenhouse/job_questions_anthropic.json",
+      "url": "https://boards-api.greenhouse.io/v1/boards/anthropic/jobs/5505736008?questions=true",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://boards-api.greenhouse.io/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Complete job with question list: two file uploads, long text, compliance, no location questions. Email addresses replaced with redacted@example.com."
+    },
+    {
+      "platform": "greenhouse",
+      "name": "job_questions_databricks",
+      "status": "captured",
+      "file": "greenhouse/job_questions_databricks.json",
+      "url": "https://boards-api.greenhouse.io/v1/boards/databricks/jobs/8584144002?questions=true",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://boards-api.greenhouse.io/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Complete job with question list: multi select, location and hidden fields, compliance."
+    },
+    {
+      "platform": "greenhouse",
+      "name": "job_questions_figma",
+      "status": "captured",
+      "file": "greenhouse/job_questions_figma.json",
+      "url": "https://boards-api.greenhouse.io/v1/boards/figma/jobs/6238015004?questions=true",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://boards-api.greenhouse.io/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Complete job with question list: text, file, textarea, single select, location and hidden fields, compliance. Email addresses replaced with redacted@example.com."
+    },
+    {
+      "platform": "greenhouse",
+      "name": "job_questions_stripe",
+      "status": "captured",
+      "file": "greenhouse/job_questions_stripe.json",
+      "url": "https://boards-api.greenhouse.io/v1/boards/stripe/jobs/8419657?questions=true",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://boards-api.greenhouse.io/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Complete job with question list: many single and multi selects, location and hidden fields, no compliance."
+    },
+    {
+      "platform": "greenhouse",
+      "name": "jobs_anthropic",
+      "status": "captured",
+      "file": "greenhouse/jobs_anthropic.json",
+      "url": "https://boards-api.greenhouse.io/v1/boards/anthropic/jobs",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://boards-api.greenhouse.io/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Trimmed from 737 postings to 8 evenly spaced ones; each kept posting and the envelope are unchanged. meta.total still reports the untrimmed count."
+    },
+    {
+      "platform": "greenhouse",
+      "name": "jobs_figma",
+      "status": "captured",
+      "file": "greenhouse/jobs_figma.json",
+      "url": "https://boards-api.greenhouse.io/v1/boards/figma/jobs",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://boards-api.greenhouse.io/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Trimmed from 152 postings to 8 evenly spaced ones; each kept posting and the envelope are unchanged. meta.total still reports the untrimmed count."
+    },
+    {
+      "platform": "greenhouse",
+      "name": "robots_api",
+      "status": "captured",
+      "file": "greenhouse/robots_api.txt",
+      "url": "https://boards-api.greenhouse.io/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://boards-api.greenhouse.io/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": ""
+    },
+    {
+      "platform": "greenhouse",
+      "name": "robots_boards",
+      "status": "captured",
+      "file": "greenhouse/robots_boards.txt",
+      "url": "https://boards.greenhouse.io/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://boards.greenhouse.io/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": ""
+    },
+    {
+      "platform": "greenhouse",
+      "name": "robots_job_boards",
+      "status": "captured",
+      "file": "greenhouse/robots_job_boards.txt",
+      "url": "https://job-boards.greenhouse.io/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://job-boards.greenhouse.io/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": ""
+    },
+    {
+      "platform": "lever",
+      "name": "jobs_palantir",
+      "status": "captured",
+      "file": "lever/jobs_palantir.json",
+      "url": "https://api.lever.co/v0/postings/palantir?mode=json",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://api.lever.co/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Trimmed from 315 postings to 5 evenly spaced ones; each kept posting and the envelope are unchanged. Email addresses replaced with redacted@example.com."
+    },
+    {
+      "platform": "lever",
+      "name": "jobs_spotify",
+      "status": "captured",
+      "file": "lever/jobs_spotify.json",
+      "url": "https://api.lever.co/v0/postings/spotify?mode=json",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://api.lever.co/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "The server returned an empty list: the 'no board' case."
+    },
+    {
+      "platform": "lever",
+      "name": "robots_api",
+      "status": "captured",
+      "file": "lever/robots_api.txt",
+      "url": "https://api.lever.co/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://api.lever.co/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": ""
+    },
+    {
+      "platform": "lever",
+      "name": "robots_jobs",
+      "status": "captured",
+      "file": "lever/robots_jobs.txt",
+      "url": "https://jobs.lever.co/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://jobs.lever.co/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Permits generic agents everywhere (Content-Signal: search=yes, ai-train=no, use=reference) and disallows named AI and training crawlers, ClaudeBot and anthropic-ai among them. Ends with a second '*' group holding Crawl-delay: 1. No posting page on this host was fetched."
+    },
+    {
+      "platform": "smartrecruiters",
+      "name": "jobs",
+      "status": "not captured: rules",
+      "file": null,
+      "url": "https://api.smartrecruiters.com/v1/companies/{company}/postings",
+      "captured": "2026-12-28",
+      "http_status": null,
+      "robots": {
+        "url": "https://api.smartrecruiters.com/robots.txt",
+        "http_status": 200,
+        "result": "disallowed"
+      },
+      "notes": "No posting request was made."
+    },
+    {
+      "platform": "smartrecruiters",
+      "name": "robots_api",
+      "status": "captured",
+      "file": "smartrecruiters/robots_api.txt",
+      "url": "https://api.smartrecruiters.com/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://api.smartrecruiters.com/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": "Allows only LinkedInBot; every other agent is disallowed."
+    },
+    {
+      "platform": "workday",
+      "name": "robots_adobe",
+      "status": "captured",
+      "file": "workday/robots_adobe.html",
+      "url": "https://adobe.wd5.myworkdayjobs.com/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 429,
+      "robots": {
+        "url": "https://adobe.wd5.myworkdayjobs.com/robots.txt",
+        "http_status": 429,
+        "result": "unreadable: human check"
+      },
+      "notes": "Not a robots.txt: HTTP 429 with a human-verification challenge (Cf-Mitigated: challenge). Not retried or solved, so this tenant's rules are unknown. Client IP, request ids and challenge tokens replaced with REDACTED."
+    },
+    {
+      "platform": "workday",
+      "name": "robots_nvidia",
+      "status": "captured",
+      "file": "workday/robots_nvidia.html",
+      "url": "https://nvidia.wd5.myworkdayjobs.com/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 429,
+      "robots": {
+        "url": "https://nvidia.wd5.myworkdayjobs.com/robots.txt",
+        "http_status": 429,
+        "result": "unreadable: human check"
+      },
+      "notes": "Not a robots.txt: HTTP 429 with a human-verification challenge (Cf-Mitigated: challenge). Not retried or solved, so this tenant's rules are unknown. Client IP, request ids and challenge tokens replaced with REDACTED."
+    },
+    {
+      "platform": "workday",
+      "name": "robots_salesforce",
+      "status": "captured",
+      "file": "workday/robots_salesforce.txt",
+      "url": "https://salesforce.wd12.myworkdayjobs.com/robots.txt",
+      "captured": "2026-12-28",
+      "http_status": 200,
+      "robots": {
+        "url": "https://salesforce.wd12.myworkdayjobs.com/robots.txt",
+        "http_status": 200,
+        "result": "allowed"
+      },
+      "notes": ""
+    }
+  ]
 }
