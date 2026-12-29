@@ -130,7 +130,7 @@ def test_ids_limit_the_list(env):
 
 
 @pytest.mark.parametrize("query", [
-    "country=XX", "country=usa", "level=boss", "level=senior,boss", "sponsorship=maybe",
+    "country=XX", "country=usa", "hide=alien", "hide=citizen,x", "level=boss", "level=senior,boss", "sponsorship=maybe",
     "remote=yes", "region=New York", "region=US/", "region=XX/A", "region=US/A/B", "city=Albany",
     "city=US/New York", "city=US//", "company_id=x", "country=US&country=XX",
     "&".join(["q=a%d" % i for i in range(101)]), "ids=a", "ids=1,,2", "ids=" + ",".join(["1"] * 201), "q=" + "x" * 101,
@@ -221,7 +221,7 @@ def test_many_threads_search_at_once(env):
 # -- the saved filter (#212) ----------------------------------------------------
 
 US = {"q": [], "country": ["US"], "region": [], "city": [], "level": [], "sponsorship": "",
-      "remote": False, "company_id": []}
+      "remote": False, "company_id": [], "hide": []}
 
 
 def actionable(env):
@@ -274,7 +274,7 @@ def test_the_screens_and_the_queue_are_told_only_of_a_change(env):
     {"level": [1]}, {"country": [1]}, {"q": [None]}, {"region": ["New York"]},
     {"company_id": [True]}, {"company_id": ["1"]}, {"remote": "true"}, {"company_id": True}, {"company_id": "1"},
     {"company_id": 0}, {"company_id": 2**63}, {"q": "x" * 101}, {"extra": 1},
-    {"sponsorship": "maybe"},
+    {"sponsorship": "maybe"}, {"hide": "citizen"}, {"hide": ["alien"]}, {"hide": [1]},
 ])
 def test_unusable_saved_filters_are_refused(env, body):
     assert env.client.put("/api/postings/saved-filter", json=body).status_code == 400
@@ -313,7 +313,7 @@ def test_a_filter_saved_by_the_first_version_still_works(env):
                      (json.dumps(old),))
     now = {"q": ["program"], "country": ["US"], "region": ["US/New York"],
            "city": ["US/New York/Albany"], "level": ["unstated"], "sponsorship": "",
-           "remote": False, "company_id": [1]}
+           "remote": False, "company_id": [1], "hide": []}
     assert env.store.saved_filter().as_json() == now
     env.store.refit()
     assert actionable(env) == ["albany"]
@@ -329,3 +329,51 @@ def test_choices_follow_several_countries(env):
     assert counts(found["regions"]) == {"US/New York": 2, "US/California": 1}
     assert counts(found["cities"]) == {
         "US/New York/New York": 1, "US/New York/Albany": 1, "GB//London": 1}
+
+
+LIMITED = {
+    "citizen": "You must be a U.S. citizen.",
+    "resident": "Restricted to US citizens or permanent residents.",
+    "cleared": "Active Secret clearance.",
+    "both": "U.S. citizenship and an active Secret clearance.",
+    "open": "Equal opportunity regardless of citizenship.",
+}
+
+
+@pytest.fixture
+def limited(env):
+    jobs = {pid: ("Engineer", "Austin, TX", None, text) for pid, text in LIMITED.items()}
+    env.store.apply_poll(
+        env.companies["Acme"],
+        FeedResult(postings=tuple(record(p, *v) for p, v in jobs.items())),
+        {p: ScoreResult(90, True) for p in jobs}, AT)
+    return env
+
+
+@pytest.mark.parametrize(("hide", "left"), [
+    ("citizen", {"resident", "cleared", "open"}),
+    ("resident", {"citizen", "cleared", "both", "open"}),
+    ("clearance", {"citizen", "resident", "open"}),
+    ("citizen,clearance", {"resident", "open"}),
+    ("citizen,resident,clearance", {"open"}),
+])
+def test_jobs_limited_to_some_people_can_be_hidden(limited, hide, left):
+    assert set(listed(limited, {"q": "engineer", "country": "US", "hide": hide})) == left
+
+
+def test_limits_are_shown_and_counted(limited):
+    items = limited.client.get("/api/postings?q=engineer&country=US").get_json()["items"]
+    assert {i["posting_id"]: i.get("limited_to") for i in items} == {
+        "citizen": ["citizen"], "resident": ["resident"], "cleared": ["clearance"],
+        "both": ["citizen", "clearance"], "open": None}
+    # A count does not change when its own box is ticked.
+    for hide in ("", "citizen"):
+        found = options(limited, q="engineer", country="US", hide=hide)
+        assert counts(found["limits"]) == {"citizen": 2, "resident": 1, "clearance": 2}
+
+
+def test_hidden_jobs_get_no_questions_and_no_place_in_the_queue(limited):
+    body = {"q": ["engineer"], "country": ["US"], "hide": ["clearance", "citizen"]}
+    saved = limited.client.put("/api/postings/saved-filter", json=body).get_json()["filter"]
+    assert saved["hide"] == ["citizen", "clearance"]
+    assert sorted(actionable(limited)) == ["open", "resident"]

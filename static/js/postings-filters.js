@@ -12,9 +12,10 @@ const RETRY_PAUSE = 5000;
 const FOLLOWERS = ['needs-answer-root', 'ready-queue-root'];     // screens that use the filter
 const LISTS = ['q', 'country', 'region', 'city', 'company_id'];  // level has its own checkboxes
 const LEVELS = ['intern', 'entry', 'senior', 'staff', 'director', 'unstated'];
+const LIMITS = ['citizen', 'resident', 'clearance'];              // whom a job is open to only
 const EMPTY = {
   scope: 'matching', q: [], country: [], region: [], city: [], level: [], sponsorship: '',
-  company_id: [], remote: false,
+  company_id: [], remote: false, hide: [],
 };
 
 let values = { ...EMPTY };
@@ -43,6 +44,7 @@ function load() {
     } else if (typeof saved[name] === typeof empty) result[name] = saved[name];
   }
   result.level = Array.isArray(saved.level) ? LEVELS.filter(v => saved.level.includes(v)) : [];
+  result.hide = Array.isArray(saved.hide) ? LIMITS.filter(v => saved.hide.includes(v)) : [];
   if (result.scope !== 'all') result.scope = 'matching';
   return result;
 }
@@ -71,6 +73,7 @@ export function query() {
   LISTS.forEach(name => values[name].forEach(value => params.append(name, value)));
   if (values.sponsorship) params.set('sponsorship', values.sponsorship);
   if (values.level.length) params.set('level', values.level.join(','));
+  if (values.hide.length) params.set('hide', values.hide.join(','));
   if (values.remote) params.set('remote', 'true');
   const text = params.toString();
   return text ? `&${text}` : '';
@@ -166,6 +169,7 @@ function show() {
     fields[name].setChosen(values[name]);
   });
   fields.level.forEach(box => { box.checked = values.level.includes(box.value); });
+  fields.hide.forEach(box => { box.checked = values.hide.includes(box.value); });
   fields.remote.checked = values.remote;
   ['scope', 'sponsorship'].forEach(name => { fields[name].value = values[name]; });
   const placed = values.country.some(code => code !== 'unstated');
@@ -275,6 +279,15 @@ function check(parent, key, value, onChange) {
   return box;
 }
 
+/** A row of checkboxes; the values stay in the order of `choices`. */
+function checks(name, key, prefix, choices, parent) {
+  const row = el('fieldset', `postings-filter-checks postings-filter-${name}`, parent);
+  text(el('legend', '', row), key);
+  return choices.map(choice => check(row, prefix + choice, choice, on => {
+    set(name, choices.filter(v => (v === choice ? on : values[name].includes(v))));
+  }));
+}
+
 // Says on the other screens that a filter is on, and leads to it.
 function addNotice(rootId) {
   const target = document.getElementById(rootId);
@@ -312,11 +325,8 @@ export function init(parent, onChange) {
   select('sponsorship', 'sponsorship', grid);
   several('company_id', 'company', grid);
 
-  const levels = el('fieldset', 'postings-filter-levels', panel);
-  text(el('legend', '', levels), 'level');
-  fields.level = LEVELS.map(level => check(levels, `level_${level}`, level, on => {
-    set('level', LEVELS.filter(v => (v === level ? on : values.level.includes(v))));
-  }));
+  fields.level = checks('level', 'level', 'level_', LEVELS, panel);
+  fields.hide = checks('hide', 'limits', 'limit_', LIMITS, panel);
   fields.remote = check(panel, 'remote', 'true', on => set('remote', on));
   text(el('p', 'form-hint', panel), 'hint');
   fillOptions({});
@@ -384,6 +394,8 @@ function fillOptions(data) {
       count === undefined ? '' : `(${count})`;
   };
   fields.level.forEach(box => note(box, levels[box.value]));
+  const limits = Object.fromEntries((data.limits || []).map(i => [i.value, i.count]));
+  fields.hide.forEach(box => note(box, limits[box.value]));
   note(fields.remote, data.remote);
 }
 

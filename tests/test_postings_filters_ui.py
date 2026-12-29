@@ -25,6 +25,8 @@ OPTIONS = {
         ("unstated", 4))],
     "sponsorship": [{"value": "offered", "count": 1}, {"value": "refused", "count": 2},
                     {"value": "unstated", "count": 7}],
+    "limits": [{"value": "citizen", "count": 2}, {"value": "resident", "count": 4},
+               {"value": "clearance", "count": 3}],
     "remote": 5, "companies": [{"value": 3, "label": "<b>Acme</b>", "count": 10}],
 }
 
@@ -83,7 +85,7 @@ def test_choices_have_names_and_counts(ui_page):
         "United States (7)", "United Kingdom (2)", "Not stated (1)"]
     assert "Hide jobs that say no (8)" in control(ui_page, "sponsorship").inner_text()
     assert "Senior or lead (2)" in " ".join(
-        ui_page.locator(".postings-filter-levels").inner_text().split())
+        ui_page.locator(".postings-filter-level").inner_text().split())
     assert choices(ui_page, "company_id") == ["<b>Acme</b>(10)"]
     assert ui_page.locator(".postings-filters b").count() == 0
 
@@ -213,6 +215,7 @@ def test_every_key_used_exists(locale):
     used |= {"title", "clear", "role", "country", "region", "city", "sponsorship", "company",
              "scope", "level", "remote", "hint", "notice", "change"}
     used |= {f"level_{v['value']}" for v in OPTIONS["levels"]}
+    used |= {"limits"} | {f"limit_{v['value']}" for v in OPTIONS["limits"]}
     assert used == strings
 
 
@@ -292,7 +295,7 @@ def test_the_button_says_what_is_chosen(ui_page):
 
 SAVED = "/api/postings/saved-filter"
 US = {"q": [], "country": ["US"], "region": [], "city": [], "level": ["senior"],
-      "sponsorship": "", "remote": False, "company_id": []}
+      "sponsorship": "", "remote": False, "company_id": [], "hide": []}
 
 
 def puts(calls):
@@ -361,3 +364,18 @@ def test_other_screens_say_that_a_filter_is_on(ui_page, screen):
     assert "Only jobs that fit your filters" in notice.inner_text()
     notice.get_by_role("button", name="Change filters").click()
     assert control(ui_page, "country").is_visible()
+
+
+def test_jobs_open_only_to_some_can_be_hidden(ui_page):
+    limited = {**posting(1), "limited_to": ["citizen", "clearance"]}
+    _, calls = start(ui_page, postings=[limited, posting(2)])
+    row = ui_page.locator(".postings-filter-hide")
+    assert "US citizens and permanent residents (4)" in " ".join(row.inner_text().split())
+    texts = [t for t in ui_page.locator(".postings-visa").all_inner_texts() if t]
+    assert texts == ["Open only to US citizens. Needs a security clearance, or that you can get one"]
+    row.get_by_label("People who have or can get a security clearance").check()
+    row.locator('input[value="citizen"]').check()
+    assert asked(ui_page, calls) == {"matching": "true", "hide": "citizen,clearance"}
+    assert puts(calls)[-1]["hide"] == ["citizen", "clearance"]
+    ui_page.get_by_role("button", name="Clear filters").click()
+    assert puts(calls)[-1]["hide"] == []

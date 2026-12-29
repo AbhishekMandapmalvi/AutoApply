@@ -1,4 +1,4 @@
-"""Search over the postings by role, place, level and sponsorship (#210).
+"""Search over the postings by role, place, level, sponsorship and limits (#210, #216).
 
 What a posting says is read from its text (core/job_facets.py), so these filters cannot run
 in SQL. What was read is kept in memory and read again only when a posting's text changes.
@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from core.filter import _words
-from core.job_facets import LEVELS, SPONSORSHIP, Facets, Place, read_facets
+from core.job_facets import LEVELS, LIMITS, SPONSORSHIP, Facets, Place, read_facets
 from db.connection import connect
 
 logger = logging.getLogger(__name__)
@@ -41,6 +41,7 @@ class JobFilter:
     sponsorship: str = ""                        # offered | refused | unstated | not_refused
     remote: bool = False
     companies: frozenset[int] = frozenset()
+    hidden: frozenset[str] = frozenset()         # LIMITS whose postings do not fit
 
     @property
     def active(self) -> bool:
@@ -52,6 +53,7 @@ class JobFilter:
             "region": sorted(self.regions), "city": sorted(self.cities),
             "level": [v for v in LEVELS if v in self.levels], "sponsorship": self.sponsorship,
             "remote": self.remote, "company_id": sorted(self.companies),
+            "hide": [v for v in LIMITS if v in self.hidden],
         }
 
     @classmethod
@@ -71,6 +73,7 @@ class JobFilter:
             cities=several(city), levels=frozenset(data["level"]),
             sponsorship=data["sponsorship"], remote=data["remote"],
             companies=several(data["company_id"]),
+            hidden=frozenset(data.get("hide", ())),       # not in filters saved before #216
         )
 
 
@@ -127,6 +130,8 @@ class _Wanted:
             return False
         if wanted.remote and not facets.remote:
             return False
+        if wanted.hidden & facets.limits:
+            return False
         if wanted.levels and facets.level not in wanted.levels:
             return False
         if wanted.sponsorship == "not_refused":
@@ -182,6 +187,7 @@ class PostingsSearch:
                 city_path(p) for p in row.facets.places if p.city and in_region.has_place(p)})
         levels = Counter(r.facets.level for r in fitting(levels=frozenset()))
         sponsorship = Counter(r.facets.sponsorship for r in fitting(sponsorship=""))
+        limits = Counter(v for r in fitting(hidden=none) for v in r.facets.limits)
         by_company = fitting(companies=frozenset())
         names = {r.company_id: r.company_name for r in by_company}
         companies = Counter(r.company_id for r in by_company)
@@ -192,6 +198,7 @@ class PostingsSearch:
             "cities": _listed(cities),
             "levels": [{"value": v, "count": levels[v]} for v in LEVELS],
             "sponsorship": [{"value": v, "count": sponsorship[v]} for v in SPONSORSHIP],
+            "limits": [{"value": v, "count": limits[v]} for v in LIMITS],
             "remote": sum(r.facets.remote for r in fitting(remote=False)),
             "companies": [
                 {"value": i, "label": names[i], "count": companies[i]}
@@ -237,7 +244,7 @@ class PostingsSearch:
                 self._read[row["id"]] = (stale[row["id"]], read_facets(
                     row["title"], row["location"], remote, row["description_text"]))
         if ids:
-            logger.debug("Read place, level and sponsorship of %d postings", len(ids))
+            logger.debug("Read what the texts say of %d postings", len(ids))
 
 
 def _listed(counts: Counter[str]) -> list[dict[str, Any]]:

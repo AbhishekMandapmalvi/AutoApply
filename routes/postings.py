@@ -8,7 +8,14 @@ from typing import Any
 
 from flask import Blueprint, jsonify, request
 
-from core.job_facets import COUNTRY_CODES, LEVELS, SPONSORSHIP, read_sponsorship
+from core.job_facets import (
+    COUNTRY_CODES,
+    LEVELS,
+    LIMITS,
+    SPONSORSHIP,
+    read_limits,
+    read_sponsorship,
+)
 from db.errors import NotFound
 from db.postings_search import UNSTATED, JobFilter
 from db.postings_store import DECISIONS, STATES
@@ -69,6 +76,9 @@ def _with_limits(postings: list[Posting]) -> list[dict[str, Any]]:
         said = read_sponsorship(posting.record.description_text)
         if said != UNSTATED:
             data["sponsorship"] = said
+        only = read_limits(posting.record.title, posting.record.description_text)
+        if only:
+            data["limited_to"] = [v for v in LIMITS if v in only]
         if hold:
             data["limit_until"] = hold.until
         result.append(data)
@@ -97,6 +107,7 @@ def _checked(wanted: JobFilter) -> JobFilter | None:
             or any(path.count("/") != 2 or path.endswith("/") for path in wanted.cities)
             or not {path.split("/")[0] for path in places} <= COUNTRY_CODES
             or not wanted.levels <= set(LEVELS)
+            or not wanted.hidden <= set(LIMITS)
             or wanted.sponsorship not in {"", "not_refused", *SPONSORSHIP}):
         return None
     return replace(wanted, countries=wanted.countries | {p.split("/")[0] for p in places})
@@ -104,6 +115,10 @@ def _checked(wanted: JobFilter) -> JobFilter | None:
 
 def _several(name: str) -> frozenset[str]:
     return frozenset(v.strip() for v in request.args.getlist(name) if v.strip())
+
+
+def _listed(name: str) -> frozenset[str]:
+    return frozenset(v for raw in _several(name) for v in raw.split(",") if v)
 
 
 def _job_filter() -> JobFilter | None:
@@ -115,7 +130,7 @@ def _job_filter() -> JobFilter | None:
     return _checked(JobFilter(
         texts=_several("q"), countries=_several("country"), regions=_several("region"),
         cities=_several("city"), sponsorship=request.args.get("sponsorship", "").strip(),
-        levels=frozenset(v for raw in _several("level") for v in raw.split(",") if v),
+        levels=_listed("level"), hidden=_listed("hide"),
         remote=remote == "true", companies=frozenset(c for c in companies if c is not None),
     ))
 
@@ -138,7 +153,7 @@ def _body_filter(body: dict) -> JobFilter | None:
     if (not all(texts(data[n]) for n in ("q", "country", "region", "city"))
             or not isinstance(data["sponsorship"], str)
             or not isinstance(data["remote"], bool)
-            or not isinstance(data["level"], list) or not texts(data["level"])
+            or not all(isinstance(data[n], list) and texts(data[n]) for n in ("level", "hide"))
             # type(): true is not an id.
             or not all(type(c) is int and 0 < c < 2**63 for c in companies or ())):
         return None
