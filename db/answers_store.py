@@ -120,6 +120,9 @@ class AnswersStore:
     def delete_all(self) -> int:
         with self._db() as conn:
             count = conn.execute("DELETE FROM answers").rowcount
+            conn.commit()
+            # Older copies of the rows are still in the write-ahead log.
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         logger.info("Deleted all stored answers (%d)", count)
         return count
 

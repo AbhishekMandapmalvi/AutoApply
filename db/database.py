@@ -394,7 +394,8 @@ class Database:
             rows = conn.execute(
                 "SELECT domain, has_keyring_password FROM portal_credentials"
             ).fetchall()
-            if not rows:
+            scrubbed = "SELECT 1 FROM app_kv WHERE key = 'portal_purge_scrubbed'"
+            if not rows and conn.execute(scrubbed).fetchone():
                 return
             outcomes = [
                 (row["domain"], _delete_portal_secret(row["domain"]),
@@ -416,7 +417,15 @@ class Database:
                             "password_hash = NULL, notes = NULL WHERE domain = ?",
                             (domain,),
                         )
+            # Older versions changed and deleted rows without overwriting them:
+            # rewriting the file is what removes those copies.
+            conn.execute("VACUUM")
             conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            with conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO app_kv (key, value) "
+                    "VALUES ('portal_purge_scrubbed', '1')"
+                )
             logger.info("Removed %d of %d stored portal credentials", removed, len(rows))
         except sqlite3.Error as e:
             logger.warning("Could not remove stored portal credentials: %s", e)

@@ -28,6 +28,7 @@ from playwright.sync_api import Error as PlaywrightError
 from answers.coverage import LOCATION_QUALIFIER
 from answers.matching import classify_category
 from answers.models import Category, FieldType, MatchStatus, Option, Question, normalise_question
+from applyflow.employer_page import is_employer_page
 from applyflow.models import Page, PrepareOutcome, PrepareRequest, PrepareResult, QueueItem
 from applyflow.preparers._common import BasePreparer, Field, as_text, words
 
@@ -243,6 +244,8 @@ class AshbyPreparer(BasePreparer):
         self._settle(page)
         if not request.is_allowed(page.url):
             return self._failed("disallowed_by_rules", "redirected")
+        if not is_employer_page(page.url, request.item):
+            return self._failed("prepare_failed", "unexpected_page")
 
         frame = page.main_frame
         appeared = self._wait_for_form(page)
