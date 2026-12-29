@@ -114,8 +114,8 @@
     "no": "No",
     "hint_titles": "Add each job title you want. Postings are matched against all of them.",
     "hint_locations": "Add cities or \"Remote\". Postings are matched against all locations.",
-    "hint_include": "Jobs must mention these keywords to pass the filter.",
-    "hint_exclude": "Jobs with these keywords are automatically skipped.",
+    "hint_include": "Postings that mention these keywords score higher. Not counted when a posting has no description, as on Workday.",
+    "hint_exclude": "Postings with any of these keywords in the title or description are never matched.",
     "filename": "Filename",
     "content": "Content"
   },
@@ -268,7 +268,13 @@
     "provider_deepseek": "DeepSeek",
     "section_eeo": "EEO / Voluntary Disclosures (optional)",
     "ai_description": "Configure an LLM API to generate tailored resumes and cover letters. Your API key is stored locally and never shared.",
-    "answers_description": "Pre-fill answers for common application questions (Workday, Ashby, etc.). They are used when an application asks a matching question."
+    "answers_description": "Pre-fill answers for common application questions (Workday, Ashby, etc.). They are used when an application asks a matching question.",
+    "company_blacklist": "Companies to Skip",
+    "hint_company_blacklist": "Postings from companies with these names are never matched. Press Enter to add a name.",
+    "min_score": "Minimum Match Score",
+    "hint_min_score": "From 0 to 100. Only postings that score at least this are listed and queued.",
+    "polls_per_day": "Checks per Day",
+    "hint_polls_per_day": "How often each watched company is checked for postings, from 1 to 24."
   },
 
   "feed": {
@@ -383,7 +389,9 @@
     "template_not_found": "Template not found",
     "pdflatex_not_found": "pdflatex not found — LaTeX compilation unavailable",
     "compilation_failed": "LaTeX compilation failed",
-    "invalid_request": "Invalid request"
+    "invalid_request": "Invalid request",
+    "min_score_range": "The minimum match score must be a whole number from 0 to 100.",
+    "polls_range": "Checks per day must be a whole number from 1 to 24."
   },
 
   "eeo": {

@@ -77,6 +77,7 @@
     "page_closed": "Se cerró la página.",
     "restarted": "La aplicación se reinició antes de conocer el resultado.",
     "posting_closed": "La oferta se ha cerrado.",
+    "posting_unmatched": "La oferta ya no coincide con tu configuración.",
     "posting_dismissed": "Descartaste esta oferta.",
     "applied_by_hand": "Te postulaste a mano.",
     "validation_error": "El formulario indicó un error.",
