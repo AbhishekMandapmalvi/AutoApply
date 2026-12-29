@@ -207,13 +207,13 @@ def test_starting_list_loads_once(store):
     assert len(companies) == 11
     assert all(not c.unattended_submit and c.careers_url for c in companies.values())
     assert (companies["Linear"].status, companies["Linear"].board_id) == ("supported", "linear")
-    assert sum(c.status == "supported" for c in companies.values()) == 9
+    assert all(c.status == "supported" for c in companies.values())
     palantir = companies["Palantir"]
     assert (palantir.status, palantir.platform, palantir.board_id) == (
         "supported", "lever", "palantir")
     nvidia = companies["NVIDIA"]
-    assert (nvidia.status, nvidia.reason_code, nvidia.needs_sign_in) == (
-        "not_yet_supported", "workday_from_m6", True)
+    assert (nvidia.reason_code, nvidia.needs_sign_in) == (None, True)
+    assert not companies["Linear"].needs_sign_in
 
 
 def test_starting_file_holds_only_the_four_fields():
@@ -233,6 +233,22 @@ def test_starting_list_skips_watched_and_resolves_the_rest(store, tmp_path):
     ]}), encoding="utf-8")
     assert store.load_starting_file(path) == (1, 2)
     assert [c.name for c in store.list_resolving()] == ["Unknown"]
+
+
+def test_workday_companies_from_before_the_reader_are_resolved_once(store):
+    waiting = store.add("Acme", "https://acme.wd1.myworkdayjobs.com/Site")
+    no_address = store.add("Beta")
+    for company in (waiting, no_address):
+        store.apply_resolution(company.id, Resolution(
+            Platform.WORKDAY, None, "not_yet_supported", True, "workday_from_m6"))
+
+    [found] = store.list_resolving()
+
+    assert (found.id, found.status, found.reason_code) == (waiting.id, "resolving", None)
+    assert store.get(no_address.id).reason_code == "workday_from_m6"
+    store.apply_resolution(waiting.id, Resolution(
+        Platform.WORKDAY, "acme.wd1.myworkdayjobs.com/Site", "supported", True))
+    assert store.list_resolving() == []
 
 
 @pytest.mark.parametrize("content", [

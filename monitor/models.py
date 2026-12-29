@@ -36,6 +36,7 @@ class FeedResult:
     not_modified: bool = False
     etag: str | None = None
     last_modified: str | None = None
+    partial: bool = False     # the list may be cut off: a missing posting may still be open
 
 
 class FeedError(Exception):

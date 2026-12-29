@@ -411,6 +411,14 @@ class TestScorePostingFormula:
     def test_unknown_location_is_left_out(self):
         assert _score(_make_config(), location="").score == 100
 
+    def test_keywords_are_left_out_without_a_description(self):
+        cfg = _make_config(keywords_include=["Python"])
+        assert _score(cfg, description_text="").score == 100
+        assert _score(cfg, description_text="Java services").score < 100
+        cfg.search_criteria.job_titles = []
+        cfg.search_criteria.locations = []
+        assert _score(cfg, description_text="").score == 0
+
     @pytest.mark.parametrize(("keywords", "text", "score"), [
         (["Python"], "Python services", 100),
         (["Python", "Flask"], "Python services", round(100 * 67.5 / 80)),

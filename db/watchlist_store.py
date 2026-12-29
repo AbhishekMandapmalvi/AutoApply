@@ -192,6 +192,11 @@ class WatchlistStore:
 
     def list_resolving(self) -> list[Company]:
         with connect(self.db_path) as conn:
+            # Workday companies added before there was a reader are resolved once more.
+            conn.execute(
+                "UPDATE watched_companies SET status = 'resolving', reason_code = NULL,"
+                " updated_at = ? WHERE reason_code = 'workday_from_m6'"
+                " AND careers_url IS NOT NULL AND careers_url <> ''", (utcnow(),))
             rows = conn.execute(
                 "SELECT * FROM watched_companies WHERE status = 'resolving' ORDER BY id"
             ).fetchall()
@@ -293,8 +298,7 @@ class WatchlistStore:
         """(added, skipped). Entries with platform and board_id are stored as
         supported without a network call.
 
-        Workday has no feed reader yet, so (FR-032-011) its entries are stored as
-        not yet supported and needing sign-in. Raises ValueError for a bad file.
+        Workday entries also need sign-in. Raises ValueError for a bad file.
         """
         entries = _read_starting_file(path)
         added = skipped = 0
@@ -304,17 +308,14 @@ class WatchlistStore:
                 if _find_duplicate(conn, entry):
                     skipped += 1
                     continue
-                status, reason, needs_sign_in = "resolving", None, 0
-                if entry.platform is Platform.WORKDAY:
-                    status, reason, needs_sign_in = "not_yet_supported", "workday_from_m6", 1
-                elif entry.platform and entry.board_id:
-                    status = "supported"
+                status = "supported" if entry.platform and entry.board_id else "resolving"
+                needs_sign_in = int(entry.platform is Platform.WORKDAY and bool(entry.board_id))
                 conn.execute(
                     "INSERT INTO watched_companies (name, careers_url, platform, board_id,"
-                    " status, reason_code, needs_sign_in, created_at, updated_at)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " status, needs_sign_in, created_at, updated_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (entry.name, entry.careers_url, entry.platform, entry.board_id,
-                     status, reason, needs_sign_in, now, now))
+                     status, needs_sign_in, now, now))
                 added += 1
         logger.info("Starting list loaded: %d added, %d skipped", added, skipped)
         return added, skipped
