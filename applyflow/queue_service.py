@@ -339,6 +339,7 @@ class QueueService:
                     self._honour(item, proofs[-1])
                 return
             result, check = self._fill(item)
+            self._remember_questions(item, result)
             self._settle(item, result, check, auto_advance)
         except _NotAllowed:
             self._fail(item, "disallowed_by_rules")
@@ -350,6 +351,16 @@ class QueueService:
         except Exception as e:
             logger.exception("Could not prepare queue item %s", item_id)
             self._fail(item, "prepare_failed", type(e).__name__)
+
+    def _remember_questions(self, item: QueueItem, result: PrepareResult) -> None:
+        """Save what the preparer read off the form, so the owner can answer it."""
+        if item.posting_id is None or not result.discovered:
+            return
+        try:
+            self.coverage.record_discovered(item.posting_id, result.discovered)
+        except Exception:
+            # The form is filled and open; losing the list must not fail the item.
+            logger.exception("Questions of queue item %s not saved", item.id)
 
     def _fill(self, item: QueueItem) -> tuple[PrepareResult, str | None]:
         preparer = self.preparers[item.platform]
