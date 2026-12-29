@@ -1,1 +1,23 @@
-{}
+{
+  "intro": "Ofertas abiertas que coinciden con tus preferencias, las más recientes primero.",
+  "list_label": "Ofertas coincidentes",
+  "summary": "Mostrando {shown} de {total} ofertas, {new} nuevas.",
+  "empty": "No hay ofertas coincidentes por revisar.",
+  "load_more": "Ver más",
+  "badge_new": "Nueva",
+  "location_unknown": "Ubicación no indicada",
+  "published": "Publicada: {time}",
+  "published_unknown": "Fecha de publicación no indicada",
+  "score": "Coincidencia: {score} de 100",
+  "open": "Abrir página de solicitud",
+  "open_label": "Abrir página de solicitud: {title} en {company} (ventana nueva)",
+  "mark_applied": "Marcar como enviada",
+  "mark_applied_label": "Marcar como enviada: {title} en {company}",
+  "dismiss": "Descartar",
+  "dismiss_label": "Descartar: {title} en {company}",
+  "confirm_applied": "¿Registrar que te has postulado a {title} en {company}?",
+  "marked_applied": "Marcada como enviada: {title} en {company}.",
+  "dismissed": "Descartada: {title} en {company}.",
+  "undo": "Deshacer",
+  "restored": "La oferta vuelve a estar en la lista."
+}
