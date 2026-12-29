@@ -66,4 +66,6 @@ jobs:
         run: |
           # Audit only third-party deps (exclude local autoapply package)
           pip freeze --exclude autoapply > /tmp/audit-reqs.txt
-          pip-audit --strict --desc on --ignore-vuln PYSEC-0 -r /tmp/audit-reqs.txt
+          # CVE-2026-137940 (Pillow ImageMath) has no fixed release; ImageMath is not used here.
+          # Remove the exception when Pillow ships a fix.
+          pip-audit --strict --desc on --ignore-vuln PYSEC-0 --ignore-vuln CVE-2026-137940 -r /tmp/audit-reqs.txt
