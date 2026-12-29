@@ -83,6 +83,15 @@ class LegalApprovals:
             rows = conn.execute(sql + " ORDER BY id", params).fetchall()
         return [_record(row) for row in rows]
 
+    def list_needed(self, status: str | None = None) -> list[LegalApproval]:
+        """list_all without the pending texts that only filtered-out postings ask for."""
+        with connect(self.db_path) as conn:
+            hidden = {row[0] for row in conn.execute(
+                "SELECT asked.value FROM posting_coverage c"
+                " JOIN postings p ON p.id = c.posting_id, json_each(c.legal_pending_json) asked"
+                " GROUP BY asked.value HAVING MAX(p.fits) = 0")}
+        return [a for a in self.list_all(status) if a.status != "pending" or a.id not in hidden]
+
     def get(self, approval_id: int) -> LegalApproval:                  # NotFound
         row = None
         if 0 < approval_id <= _MAX_ID:

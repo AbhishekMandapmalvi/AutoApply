@@ -7,8 +7,10 @@ in SQL. What was read is kept in memory and read again only when a posting's tex
 from __future__ import annotations
 
 import logging
+import sqlite3
 import threading
 from collections import Counter
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -39,6 +41,21 @@ class JobFilter:
     @property
     def active(self) -> bool:
         return self != JobFilter()
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "q": self.text, "country": self.country, "region": self.region, "city": self.city,
+            "level": [v for v in LEVELS if v in self.levels], "sponsorship": self.sponsorship,
+            "remote": self.remote, "company_id": self.company_id,
+        }
+
+    @classmethod
+    def from_json(cls, data: dict[str, Any]) -> JobFilter:
+        return cls(
+            text=data["q"], country=data["country"], region=data["region"], city=data["city"],
+            levels=frozenset(data["level"]), sponsorship=data["sponsorship"],
+            remote=data["remote"], company_id=data["company_id"],
+        )
 
 
 @dataclass(frozen=True)
@@ -90,10 +107,13 @@ class PostingsSearch:
         self._lock = threading.Lock()
         self._read: dict[int, tuple[tuple[Any, ...], Facets]] = {}
 
-    def ids(self, clause: str, params: list[Any], order: str, wanted: JobFilter) -> list[int]:
-        """Row ids of the postings that fit, in `order`. `clause` is SQL over `p`."""
+    def ids(self, clause: str, params: list[Any], order: str, wanted: JobFilter,
+            conn: sqlite3.Connection | None = None) -> list[int]:
+        """Row ids of the postings that fit, in `order`. `clause` is SQL over `p`. With
+        `conn`, as its open transaction sees them."""
         text = _words(wanted.text)
-        return [row.id for row in self._rows(clause, params, order) if _fits(row, wanted, text)]
+        return [row.id for row in self._rows(clause, params, order, conn)
+                if _fits(row, wanted, text)]
 
     def options(self, clause: str, params: list[Any], wanted: JobFilter) -> dict[str, Any]:
         """What each filter can be set to, with counts. The count of a choice is what the
@@ -141,9 +161,11 @@ class PostingsSearch:
             ],
         }
 
-    def _rows(self, clause: str, params: list[Any], order: str) -> list[_Row]:
-        with connect(self.db_path) as conn:
-            conn.execute("BEGIN")           # one snapshot for the list and the texts
+    def _rows(self, clause: str, params: list[Any], order: str,
+              inside: sqlite3.Connection | None = None) -> list[_Row]:
+        with nullcontext(inside) if inside is not None else connect(self.db_path) as conn:
+            if inside is None:
+                conn.execute("BEGIN")       # one snapshot for the list and the texts
             found = conn.execute(
                 "SELECT p.id, p.company_id, c.name AS company_name, p.title, p.location, p.remote,"
                 " length(p.description_text) AS size, p.updated_at FROM postings p"

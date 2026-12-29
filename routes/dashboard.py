@@ -27,9 +27,10 @@ def _next_step(svc, waiting: int) -> str | None:
 @dashboard_bp.route("/api/dashboard", methods=["GET"])
 def dashboard():
     svc = services()
-    _, new = svc.postings.list_page(state="new", decision="none", matching=True, limit=0)
+    _, new = svc.postings.list_page(state="new", decision="none", matching=True, fits=True,
+                                   limit=0)
     questions = len(svc.coverage_store.open_gaps())
-    legal = len(svc.legal.list_all("pending"))
+    legal = len(svc.legal.list_needed("pending"))
     queue = svc.queue_store.counts()
     # Applications held by a company's limit have their own section on the queue screen.
     limits = svc.queue.limits

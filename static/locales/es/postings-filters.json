@@ -24,5 +24,7 @@
   "level_director": "Dirección o superior",
   "level_unstated": "No indicado",
   "remote": "Solo en remoto",
-  "hint": "Según lo que dice cada oferta. La mayoría no menciona el patrocinio de visado y muchos títulos no indican el nivel."
+  "hint": "La aplicación solo hace preguntas y prepara solicitudes para las ofertas coincidentes que cumplen estos filtros. Los valores salen de lo que dice cada oferta: la mayoría no menciona el patrocinio de visado y muchos títulos no indican el nivel.",
+  "notice": "Aquí solo se usan las ofertas que cumplen tus filtros de la página Ofertas.",
+  "change": "Cambiar filtros"
 }

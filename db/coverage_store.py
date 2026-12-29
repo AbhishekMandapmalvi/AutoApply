@@ -22,7 +22,7 @@ from db.connection import connect, utcnow
 logger = logging.getLogger(__name__)
 
 # The same postings as PostingsStore.list_actionable().
-_ACTIONABLE = "p.matches = 1 AND p.state <> 'closed' AND p.decision = 'none'"
+_ACTIONABLE = "p.matches = 1 AND p.fits = 1 AND p.state <> 'closed' AND p.decision = 'none'"
 
 
 def _options(items: list[dict]) -> tuple[Option, ...]:

@@ -181,7 +181,7 @@ class FakePostings:
             updated_at=None)
         self.rows[row_id] = SimpleNamespace(
             id=row_id, company_id=7, company_name="Acme", record=record,
-            closed_at=closed_at, decision=decision, matches=True, first_seen_at="t")
+            closed_at=closed_at, decision=decision, matches=True, fits=True, first_seen_at="t")
 
     def get(self, posting_id):
         if posting_id not in self.rows:
@@ -354,6 +354,7 @@ def test_refresh_is_idempotent_and_skips_what_cannot_be_prepared(tmp_path):
 @pytest.mark.parametrize("change, expected", [
     (lambda s: setattr(s.postings.rows[1], "closed_at", "t"), "posting_closed"),
     (lambda s: setattr(s.postings.rows[1], "matches", False), "posting_unmatched"),
+    (lambda s: setattr(s.postings.rows[1], "fits", False), "posting_filtered"),
     (lambda s: setattr(s.postings.rows[1], "decision", "dismissed"), "posting_dismissed"),
     (lambda s: setattr(s.postings.rows[1], "decision", "applied"), "applied_by_hand"),
     (lambda s: s.applications.statuses.update(job1="applied"), "applied_by_hand"),

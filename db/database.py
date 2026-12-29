@@ -193,6 +193,7 @@ CREATE TABLE IF NOT EXISTS postings (
     score INTEGER NOT NULL DEFAULT 0,
     matches INTEGER NOT NULL DEFAULT 0,
     skip_reason TEXT,
+    fits INTEGER NOT NULL DEFAULT 1,
     UNIQUE (platform, board_id, posting_id)
 );
 CREATE INDEX IF NOT EXISTS idx_postings_company ON postings(company_id);
@@ -511,6 +512,13 @@ class Database:
                 "ALTER TABLE application_queue"
                 " ADD COLUMN limit_override INTEGER NOT NULL DEFAULT 0"
             )
+
+        # TASK-032: whether a posting fits the owner's saved filter (#212).
+        posting_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(postings)").fetchall()
+        }
+        if "fits" not in posting_columns:
+            conn.execute("ALTER TABLE postings ADD COLUMN fits INTEGER NOT NULL DEFAULT 1")
 
         # TASK-032: how an application was recorded, and a duplicate check that
         # ignores failed attempts so the same posting can be tried again.

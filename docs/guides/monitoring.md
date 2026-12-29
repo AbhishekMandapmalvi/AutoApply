@@ -61,8 +61,13 @@ if it appeared after the company's first check; **New only** shows just those.
 Narrow the list by role name, country, state or region, city, level, visa sponsorship, company and
 remote. The number beside a choice is how many jobs you would see. **Show** switches between jobs that
 match your preferences and all jobs at the companies you watch. Filters are kept until you press
-**Clear filters**. They only change what this screen shows: which jobs match and reach the apply queue
-is still decided by your settings.
+**Clear filters**.
+
+**The filters count everywhere.** The app only asks questions, shows legal texts and prepares
+applications for matching jobs that fit them, and the Dashboard counts only those. This includes the
+role name and the company, so clear a quick search when you are done. Prepared applications that no
+longer fit leave the apply queue and return when you change the filter back; one you have open in
+the app's browser stays.
 
 The app reads these from what each posting says and does not guess:
 

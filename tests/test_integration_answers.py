@@ -239,3 +239,26 @@ def test_a_check_running_while_the_owner_answers_does_not_undo_the_answer(world)
 
     gaps = world.coverage()[ids["databricks"]].gaps
     assert item["question_key"] not in {g.question_key for g in gaps}
+
+
+def test_the_owner_s_filter_decides_questions_and_queue(world):
+    """#212: with the real stores, workers and queue."""
+    ids = _start(world)
+    kept = {ids[key] for key in ("figma_sf", "anthropic", "databricks")}    # the others: Europe
+
+    def asked_for():
+        return {p["id"] for item in _items(world) for p in item["postings"]}
+
+    everything = asked_for()
+    assert everything - kept
+    world.put("/api/postings/saved-filter", {"country": "US"})
+    assert asked_for() == everything & kept
+    assert world.get("/api/dashboard")["questions"] == len(_items(world))
+
+    def queued():
+        return {i["posting_id"] for i in world.get("/api/queue")["items"]
+                if i["state"] == "prepared"}
+
+    world.until(lambda: queued() <= kept, "the queue to follow the filter")
+    world.put("/api/postings/saved-filter", {})
+    assert asked_for() == everything

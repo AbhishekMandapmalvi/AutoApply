@@ -1,11 +1,15 @@
 /* POSTINGS FILTERS - the filter panel of the Postings screen (TASK-032, #210).
-   Filters narrow what the screen shows; matching and the apply queue do not use them.
+   The app keeps the filter: only matching jobs that fit it get questions and a place in
+   the apply queue (#212). The browser's own copy only avoids a flicker at the start.
    The server lists the choices with counts, so only values that occur are offered. */
 import { t, getLocale } from './i18n.js';
 import { apiJson } from './live.js';
+import { switchScreen } from './navigation.js';
 
 const STORE_KEY = 'autoapply_postings_filters';
 const TYPING_PAUSE = 350;
+const RETRY_PAUSE = 5000;
+const FOLLOWERS = ['needs-answer-root', 'ready-queue-root'];     // screens that use the filter
 const LEVELS = ['intern', 'entry', 'senior', 'staff', 'director', 'unstated'];
 const EMPTY = {
   scope: 'matching', q: '', country: '', region: '', city: '', level: [], sponsorship: '',
@@ -18,6 +22,10 @@ let fields = {};
 let clearBtn = null;
 let optionsKey = null;               // query and total the shown choices belong to
 let request = 0;
+let touched = false;                 // the owner changed something since the page opened
+let sending = false;
+let unsent = false;
+let notices = [];
 
 function load() {
   let saved = null;
@@ -66,22 +74,76 @@ export function query() {
   return text ? `&${text}` : '';
 }
 
+function forServer() {
+  const { scope, company_id: company, ...rest } = values;
+  return { ...rest, company_id: company ? Number(company) : null };
+}
+
+/** Give the app the current filter; the last one always arrives. */
+async function send() {
+  unsent = true;
+  if (sending) return;
+  sending = true;
+  while (unsent) {
+    unsent = false;
+    try {
+      await apiJson('/api/postings/saved-filter', { method: 'PUT', body: forServer() });
+    } catch (e) {
+      console.warn('[postings] Could not save the filter:', e);
+      if (e.code !== 'invalid_filter') setTimeout(send, RETRY_PAUSE);
+      break;
+    }
+  }
+  sending = false;
+}
+
+/** Take over the filter the app has, or give it the one this browser kept before. */
+async function restore() {
+  let saved = null;
+  try {
+    saved = (await apiJson('/api/postings/saved-filter')).filter;
+  } catch (e) {
+    console.warn('[postings] Could not read the saved filter:', e);
+    return;
+  }
+  if (touched) return;
+  if (!saved) {
+    if (isActive()) send();
+    return;
+  }
+  const before = query();
+  values = { ...values, ...saved, company_id: saved.company_id ? String(saved.company_id) : '' };
+  save();
+  show();
+  if (query() !== before) changed();
+}
+
+function commit() {
+  touched = true;
+  save();
+  show();
+  send();
+  changed();
+}
+
 function set(name, value) {
   values.q = fields.q.value;         // typed just before, and not read yet
   values[name] = value;
   if (name === 'country') values.region = '';
   if (name === 'country' || name === 'region') values.city = '';
-  save();
-  show();
-  changed();
+  if (name === 'scope') {            // only what this screen shows
+    save();
+    show();
+    changed();
+    return;
+  }
+  commit();
 }
 
 export function clear() {
   values = { ...EMPTY, level: [], scope: values.scope };
-  save();
-  show();
+  commit();
   fields.q.focus();
-  changed();
 }
 
 /** Put the current values into the controls. */
@@ -98,6 +160,7 @@ function show() {
   fields.region.disabled = !placed;
   fields.city.disabled = !placed;
   clearBtn.classList.toggle('hidden', !isActive());
+  notices.forEach(notice => notice.classList.toggle('hidden', !isActive()));
 }
 
 function el(tag, className, parent) {
@@ -147,11 +210,25 @@ function check(parent, key, value, onChange) {
   return box;
 }
 
+// Says on the other screens that a filter is on, and leads to it.
+function addNotice(rootId) {
+  const target = document.getElementById(rootId);
+  if (!target) return null;
+  const notice = el('div', 'postings-filter-notice hidden');
+  text(el('span', '', notice), 'notice');
+  const change = text(el('button', 'btn btn-ghost btn-sm', notice), 'change');
+  change.type = 'button';
+  change.addEventListener('click', () => switchScreen('postings'));
+  target.before(notice);
+  return notice;
+}
+
 export function init(parent, onChange) {
   values = load();
   changed = onChange;
   fields = {};
   optionsKey = null;
+  notices = FOLLOWERS.map(addNotice).filter(Boolean);
   const panel = el('section', 'card postings-filters', parent);
   panel.setAttribute('aria-labelledby', 'postings-filters-title');
   const head = el('div', 'postings-filters-head', panel);
@@ -187,6 +264,7 @@ export function init(parent, onChange) {
   text(el('p', 'form-hint', panel), 'hint');
   fillOptions({});
   show();
+  restore();
 }
 
 function counted(label, count) {

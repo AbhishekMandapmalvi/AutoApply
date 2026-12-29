@@ -11,6 +11,7 @@ from flask import Flask
 from core.events import EventBus
 from db.connection import connect
 from db.database import Database
+from db.postings_search import JobFilter
 from db.postings_store import PostingsStore
 from monitor.models import FeedResult, Platform, PostingRecord, ScoreResult
 from routes.postings import postings_bp
@@ -197,3 +198,89 @@ def test_many_threads_search_at_once(env):
     for thread in threads:
         thread.join()
     assert errors == []
+
+
+# -- the saved filter (#212) ----------------------------------------------------
+
+US = {"q": "", "country": "US", "region": "", "city": "", "level": [], "sponsorship": "",
+      "remote": False, "company_id": None}
+
+
+def actionable(env):
+    return [p.record.posting_id for p in env.store.list_actionable()]
+
+
+def test_only_what_fits_the_saved_filter_is_actionable(env):
+    assert env.client.get("/api/postings/saved-filter").get_json() == {"filter": None}
+    assert actionable(env) == ["hybrid", "us", "albany", "ny"]
+    response = env.client.put("/api/postings/saved-filter", json={"country": "US"})
+    assert response.get_json() == {"filter": US}
+    assert env.client.get("/api/postings/saved-filter").get_json() == {"filter": US}
+    assert actionable(env) == ["us", "albany", "ny"]
+    env.client.put("/api/postings/saved-filter", json={**US, "level": ["senior"]})
+    assert actionable(env) == ["ny"]
+    env.client.put("/api/postings/saved-filter", json={"company_id": env.companies["Beta"]})
+    assert actionable(env) == []
+    env.client.put("/api/postings/saved-filter", json={})
+    assert actionable(env) == ["hybrid", "us", "albany", "ny"]
+
+
+def test_the_list_itself_is_not_narrowed_twice(env):
+    env.store.save_filter(JobFilter(country="GB"))
+    assert len(listed(env, {})) == 6
+    assert env.store.list_page(fits=True)[1] == 1
+
+
+def test_a_check_filters_in_the_same_step(env):
+    env.store.save_filter(JobFilter(country="US"))
+    jobs = {**JOBS, "ny": ("Program Manager", "Berlin, Germany", None, ""),
+            "hybrid": ("Program Manager", "Austin, TX", None, ""),
+            "new-in": ("Program Manager", "Seattle, WA", None, ""),
+            "new-out": ("Program Manager", "Bengaluru, India", None, "")}
+    env.store.apply_poll(
+        env.companies["Acme"], FeedResult(postings=tuple(record(p, *v) for p, v in jobs.items())),
+        {p: ScoreResult(90, True) for p in jobs}, "2026-01-02T00:00:00Z")
+    assert set(actionable(env)) == {"us", "albany", "hybrid", "new-in"}
+
+
+def test_the_screens_and_the_queue_are_told_only_of_a_change(env):
+    bus = env.client.application.extensions["autoapply"].bus
+    env.client.put("/api/postings/saved-filter", json=US)
+    assert [name for name, _ in bus.drain()] == ["postings_updated", "coverage_updated"]
+    env.client.put("/api/postings/saved-filter", json=US)
+    assert bus.drain() == []
+
+
+@pytest.mark.parametrize("body", [
+    [], {"country": "XX"}, {"country": 5}, {"level": "senior"}, {"level": ["boss"]},
+    {"level": [1]}, {"remote": "true"}, {"company_id": True}, {"company_id": "1"},
+    {"company_id": 0}, {"company_id": 2**63}, {"q": "x" * 101}, {"extra": 1},
+    {"sponsorship": "maybe"},
+])
+def test_unusable_saved_filters_are_refused(env, body):
+    assert env.client.put("/api/postings/saved-filter", json=body).status_code == 400
+    assert env.store.saved_filter() is None
+
+
+def test_an_older_database_gets_the_column(env, tmp_path):
+    with connect(env.store.db_path) as conn:
+        conn.execute("ALTER TABLE postings DROP COLUMN fits")
+    Database(env.store.db_path)
+    assert actionable(env) == ["hybrid", "us", "albany", "ny"]
+
+
+def test_legal_texts_only_filtered_postings_ask_for_are_not_listed(env):
+    from answers.legal import LegalApprovals
+    from answers.models import Coverage
+    from db.coverage_store import CoverageStore
+
+    legal, coverage = LegalApprovals(env.store.db_path, EventBus()), CoverageStore(env.store.db_path)
+    both, abroad, unasked = (legal.require("Acme", text).id for text in ("a", "b", "c"))
+    coverage.save(Coverage(env.ids["ny"], "gaps", legal_pending=(both,)))
+    coverage.save(Coverage(env.ids["hybrid"], "gaps", legal_pending=(both, abroad)))
+    assert [a.id for a in legal.list_needed("pending")] == [both, abroad, unasked]
+    env.store.save_filter(JobFilter(country="US"))
+    assert [a.id for a in legal.list_needed("pending")] == [both, unasked]
+    legal.approve(abroad, legal.get(abroad).text_hash)
+    assert abroad in [a.id for a in legal.list_needed()]
+    assert coverage.summary()["postings"] == 3

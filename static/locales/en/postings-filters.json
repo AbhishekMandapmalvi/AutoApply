@@ -24,5 +24,7 @@
   "level_director": "Director or above",
   "level_unstated": "Not stated",
   "remote": "Remote only",
-  "hint": "Read from what each posting says. Most postings do not mention visa sponsorship, and many titles name no level."
+  "hint": "The app only asks questions and prepares applications for matching jobs that fit these filters. Values are read from what each posting says: most do not mention visa sponsorship, and many titles name no level.",
+  "notice": "Only jobs that fit your filters on the Postings page are used here.",
+  "change": "Change filters"
 }
