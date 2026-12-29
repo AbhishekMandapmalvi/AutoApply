@@ -118,6 +118,7 @@ class Posting:
     score: int
     matches: bool
     skip_reason: str | None
+    fits: bool = True            # fits the owner's saved filter
 
 
 @dataclass(frozen=True)

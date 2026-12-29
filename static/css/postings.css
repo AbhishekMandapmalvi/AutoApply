@@ -39,3 +39,9 @@ a.postings-apply { text-decoration: none; }
 .postings-filter-check { display: inline-flex; align-items: center; gap: 8px; }
 .postings-filter-count { color: var(--text-dim); font-size: .85rem; }
 .postings-visa { color: var(--text); font-weight: 600; }
+.postings-filter-notice {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 10px 14px; margin-bottom: 12px;
+  background: var(--panel-alt); border: 1px solid var(--info); border-radius: var(--radius-sm);
+}
+.postings-filter-notice.hidden { display: none; }

@@ -18,7 +18,7 @@ def list_legal():
     status = request.args.get("status") or None
     if status is not None and status not in STATUSES:
         return api_error("invalid_filter", 400)
-    return jsonify([asdict(a) for a in services().legal.list_all(status)])
+    return jsonify([asdict(a) for a in services().legal.list_needed(status)])
 
 
 @legal_bp.route("/api/legal/<int:approval_id>/approve", methods=["POST"])

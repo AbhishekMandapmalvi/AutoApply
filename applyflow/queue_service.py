@@ -60,7 +60,8 @@ _DETAIL_LIMIT = 2000
 _WATCHED = (ItemState.READY, ItemState.SUBMITTED, ItemState.FAILED)
 _RETRYABLE = (ItemState.FAILED, ItemState.UNKNOWN, ItemState.NEEDS_SIGNIN, ItemState.DISMISSED)
 _OUTCOME_FROM = (ItemState.READY, ItemState.SUBMITTED, ItemState.UNKNOWN, ItemState.FAILED)
-_AUTO_DISMISSED = ("posting_closed", "posting_dismissed", "posting_unmatched")
+_AUTO_DISMISSED = ("posting_closed", "posting_dismissed", "posting_unmatched",
+                   "posting_filtered")
 
 
 class QueueError(Exception):
@@ -775,6 +776,8 @@ class QueueService:
                     return "applied_by_hand"
                 if not posting.matches:          # the matching settings changed
                     return "posting_unmatched"
+                if not posting.fits:             # the owner's filter (#212)
+                    return "posting_filtered"
         if self.applications.is_applied(item.platform, item.external_id):
             return "applied_by_hand"
         return None

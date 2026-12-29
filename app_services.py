@@ -107,6 +107,10 @@ class Services:
                 part.start()
             except NotImplementedError:
                 logger.warning("Not built yet: %s", type(part).__name__)
+        try:
+            self.postings.refit()   # an update may read places or levels differently
+        except Exception:
+            logger.exception("The saved filter was not applied again")
         self.import_profile()
         self.resolve_worker.poke()
         self.rescorer.request()     # config.json may have been edited while closed

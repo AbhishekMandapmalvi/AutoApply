@@ -180,7 +180,7 @@ def test_every_key_used_exists(locale):
     source = (ROOT / "static/js/postings-filters.js").read_text(encoding="utf-8")
     used = set(re.findall(r"'postings-filters\.([a-z_]+)'", source))
     used |= {"title", "clear", "role", "country", "region", "city", "sponsorship", "company",
-             "scope", "level", "remote", "hint"}
+             "scope", "level", "remote", "hint", "notice", "change"}
     used |= {f"level_{v['value']}" for v in OPTIONS["levels"]}
     assert used == strings
 
@@ -191,3 +191,76 @@ def test_text_typed_just_before_another_choice_is_kept(ui_page):
     control(ui_page, "country").select_option("US")     # before the typing pause ends
     assert control(ui_page, "q").input_value() == "program"
     assert asked(ui_page, calls) == {"matching": "true", "q": "program", "country": "US"}
+
+
+SAVED = "/api/postings/saved-filter"
+US = {"q": "", "country": "US", "region": "", "city": "", "level": ["senior"],
+      "sponsorship": "", "remote": False, "company_id": None}
+
+
+def puts(calls):
+    return [c[2] for c in calls if c[:2] == ("PUT", SAVED)]
+
+
+def test_every_change_is_given_to_the_app(ui_page):
+    _, calls = start(ui_page)
+    control(ui_page, "country").select_option("US")
+    ui_page.get_by_label("Senior or lead").check()
+    control(ui_page, "company_id").select_option("3")
+    asked(ui_page, calls)
+    assert puts(calls)[-1] == {**US, "company_id": 3}
+    ui_page.get_by_role("button", name="Clear filters").click()
+    asked(ui_page, calls)
+    assert puts(calls)[-1] == {**US, "country": "", "level": []}
+
+
+def test_showing_all_jobs_does_not_change_the_filter(ui_page):
+    _, calls = start(ui_page)
+    control(ui_page, "scope").select_option("all")
+    asked(ui_page, calls)
+    assert puts(calls) == []
+
+
+def test_the_app_s_filter_wins_over_the_browser_s_copy(ui_page):
+    ui_page.add_init_script("localStorage.setItem('autoapply_postings_filters',"
+                            " JSON.stringify({country: 'GB', q: 'old'}));")
+    api = {"GET /api/postings": {"items": [], "total": 0},
+           "GET /api/postings/filters": OPTIONS, f"GET {SAVED}": {"filter": US}}
+    calls = open_ui(ui_page, api)
+    show_screen(ui_page, "postings")
+    assert asked(ui_page, calls) == {"matching": "true", "country": "US", "level": "senior"}
+    assert puts(calls) == []
+
+
+def test_a_filter_only_this_browser_knows_is_given_to_the_app(ui_page):
+    ui_page.add_init_script("localStorage.setItem('autoapply_postings_filters',"
+                            " JSON.stringify({country: 'US', level: ['senior']}));")
+    calls = open_ui(ui_page, {f"GET {SAVED}": {"filter": None}})     # no screen opened yet
+    ui_page.wait_for_timeout(500)
+    assert puts(calls) == [US]
+
+
+def test_a_failed_save_is_tried_again(ui_page):
+    ui_page.clock.install()
+    api, calls = start(ui_page)
+    api[f"PUT {SAVED}"] = (429, {"error": "Too many requests", "code": "too_many_requests"})
+    control(ui_page, "country").select_option("US")
+    ui_page.clock.run_for(1_000)
+    api[f"PUT {SAVED}"] = {}
+    ui_page.clock.run_for(6_000)
+    ui_page.clock.run_for(20_000)
+    assert [p["country"] for p in puts(calls)] == ["US", "US"]
+
+
+@pytest.mark.parametrize("screen", ["needs-answer", "queue"])
+def test_other_screens_say_that_a_filter_is_on(ui_page, screen):
+    start(ui_page)
+    notice = ui_page.locator(f"#screen-{screen} .postings-filter-notice")
+    show_screen(ui_page, screen)
+    assert notice.is_hidden()
+    show_screen(ui_page, "postings")
+    control(ui_page, "country").select_option("US")
+    show_screen(ui_page, screen)
+    assert "Only jobs that fit your filters" in notice.inner_text()
+    notice.get_by_role("button", name="Change filters").click()
+    assert control(ui_page, "country").is_visible()

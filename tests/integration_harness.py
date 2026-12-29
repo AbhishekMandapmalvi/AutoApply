@@ -216,6 +216,11 @@ class World:
         assert response.status_code == status, (path, response.status_code, response.get_json())
         return response.get_json()
 
+    def put(self, path: str, body, status: int = 200):
+        response = self.api.put(path, json=body)
+        assert response.status_code == status, (path, response.status_code, response.get_json())
+        return response.get_json()
+
     def add_company(self, name: str, url: str | None = None, **extra) -> int:
         body = {"name": name, "careers_url": url, **extra}
         return self.post("/api/watchlist", body, 201)["id"]

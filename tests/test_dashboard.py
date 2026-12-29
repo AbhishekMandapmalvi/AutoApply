@@ -94,7 +94,7 @@ def test_dashboard_numbers_and_next_step(env, app_db, monkeypatch):
         postings=env.store, queue_store=queue,
         queue=SimpleNamespace(limits=SimpleNamespace(holds=lambda: held)),
         coverage_store=SimpleNamespace(open_gaps=lambda: [{}, {}]),
-        legal=SimpleNamespace(list_all=lambda status: [1] if status == "pending" else []),
+        legal=SimpleNamespace(list_needed=lambda status: [1] if status == "pending" else []),
         watchlist=SimpleNamespace(list_all=lambda: companies),
         resume=SimpleNamespace(available=lambda: resume[0]))
     app = Flask(__name__)

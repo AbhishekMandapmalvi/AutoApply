@@ -85,21 +85,46 @@ def _number(raw: str) -> int | None:
     return int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 18 else None
 
 
+def _checked(wanted: JobFilter) -> JobFilter | None:
+    """None if a value is not one the filters know."""
+    texts = (wanted.text, wanted.country, wanted.region, wanted.city)
+    if (any(len(text) > MAX_FILTER_TEXT for text in texts)
+            or wanted.country not in {"", UNSTATED, *COUNTRY_CODES}
+            or not wanted.levels <= set(LEVELS)
+            or wanted.sponsorship not in {"", "not_refused", *SPONSORSHIP}):
+        return None
+    return wanted
+
+
 def _job_filter() -> JobFilter | None:
     """The content filters of the request; None if one is unusable."""
     args = {name: request.args.get(name, "").strip()
             for name in ("q", "country", "region", "city", "level", "sponsorship", "remote")}
-    levels = frozenset(v for v in args["level"].split(",") if v)
-    if (any(len(value) > MAX_FILTER_TEXT for value in args.values())
-            or args["country"] not in {"", UNSTATED, *COUNTRY_CODES}
-            or not levels <= set(LEVELS)
-            or args["sponsorship"] not in {"", "not_refused", *SPONSORSHIP}
-            or args["remote"] not in {"", "true"}):
+    if args["remote"] not in {"", "true"}:
         return None
-    return JobFilter(
+    return _checked(JobFilter(
         text=args["q"], country=args["country"], region=args["region"], city=args["city"],
-        levels=levels, sponsorship=args["sponsorship"], remote=args["remote"] == "true",
-    )
+        levels=frozenset(v for v in args["level"].split(",") if v),
+        sponsorship=args["sponsorship"], remote=args["remote"] == "true",
+    ))
+
+
+def _body_filter(body: dict) -> JobFilter | None:
+    """The filter of a JSON body; a missing field does not filter."""
+    empty = JobFilter().as_json()
+    if not set(body) <= set(empty):
+        return None
+    data = {**empty, **body}
+    company_id = data["company_id"]
+    if (not all(isinstance(data[n], str)
+                for n in ("q", "country", "region", "city", "sponsorship"))
+            or not isinstance(data["remote"], bool)
+            or not isinstance(data["level"], list)
+            or not all(isinstance(v, str) for v in data["level"])
+            # type(): true is not an id.
+            or not (company_id is None or type(company_id) is int and 0 < company_id < 2**63)):
+        return None
+    return _checked(JobFilter.from_json({**data, "q": data["q"].strip()}))
 
 
 def _filters() -> dict[str, Any] | None:
@@ -150,6 +175,30 @@ def filter_options():
     company_id = filters.pop("company_id", None)
     filters["wanted"] = replace(filters["wanted"], company_id=company_id)
     return jsonify(services().postings.filter_options(**filters))
+
+
+@postings_bp.route("/api/postings/saved-filter", methods=["GET"])
+def get_saved_filter():
+    saved = services().postings.saved_filter()
+    return jsonify({"filter": saved.as_json() if saved else None})
+
+
+@postings_bp.route("/api/postings/saved-filter", methods=["PUT"])
+def save_filter():
+    """Decides which matching postings get questions and a place in the queue (#212)."""
+    body = json_body()
+    if body is None:
+        return api_error("request_body_json", 400)
+    wanted = _body_filter(body)
+    if wanted is None:
+        return api_error("invalid_filter", 400)
+    changed = services().postings.save_filter(wanted)
+    if changed:
+        logger.info("Filter saved: %d postings went in or out", changed)
+        _publish(None, changed)
+        # The queue follows at once; reading new questions may take a while.
+        services().bus.publish("coverage_updated", {"postings": 0})
+    return jsonify({"filter": wanted.as_json()})
 
 
 @postings_bp.route("/api/postings/<int:posting_id>", methods=["GET"])
