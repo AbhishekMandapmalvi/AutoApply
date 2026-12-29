@@ -144,8 +144,11 @@ class QueueService:
                 elif (item.state == ItemState.DISMISSED
                       and item.reason_code in _AUTO_DISMISSED):
                     # The posting came back after the app dismissed the item itself.
-                    self.store.transition(item.id, ItemState.PREPARED, unfilled=())
-                    changed = True
+                    try:
+                        self.store.transition(item.id, ItemState.PREPARED, unfilled=())
+                        changed = True
+                    except InvalidTransition as e:
+                        logger.info("Queue item %s stays dismissed: %s", item.id, e)
             for item in self.store.list_items([ItemState.PREPARED]):
                 reason = self._dismissal_reason(item)
                 if reason is None:
@@ -188,8 +191,11 @@ class QueueService:
         return self._move(item_id, ItemState.PREPARED, (ItemState.READY,), unfilled=())
 
     def mark_submitted(self, item_id: int) -> QueueItem:
-        return self._move(item_id, ItemState.SUBMITTED, (ItemState.READY,),
-                          submitted_by="owner")
+        with self._lock:
+            item = self.store.get(item_id)
+            if item.state != ItemState.READY:
+                raise InvalidTransition(f"{item.state} -> submitted")
+            return self._submitted(item)
 
     def record_outcome(self, item_id: int, outcome: str, note: str | None = None) -> QueueItem:
         """applied|failed|unknown, from ready, submitted, unknown or failed (via
@@ -203,6 +209,10 @@ class QueueService:
                     or (item.state, target) == (ItemState.FAILED, ItemState.UNKNOWN)):
                 raise InvalidTransition(f"{item.state} -> {target}")
             item = self._submitted(item)
+            # The owner has said how it ended, so the page no longer needs watching
+            # and another application may take the browser.
+            if self._watch is not None and self._watch.item_id == item_id:
+                self._watch = None
             if target == ItemState.APPLIED:
                 proof = self.evidence.add_owner_statement(queue_id=item_id, note=note)
                 return self._apply(item, proof)
@@ -259,13 +269,29 @@ class QueueService:
         self._thread.start()
 
     def recover(self) -> None:
-        """Restart recovery, and an application row for each outcome now unknown."""
+        """Restart recovery. An item with saved proof is applied (the crash hit
+        between saving it and marking the item); other interrupted submissions get
+        an 'unknown' application row."""
         interrupted = self.store.list_items([ItemState.READY, ItemState.SUBMITTED])
         if self.store.recover():
             logger.info("Recovered interrupted queue items")
             self._publish(None)
+        for item in self.store.list_items([ItemState.PREPARED, ItemState.UNKNOWN,
+                                           ItemState.FAILED, ItemState.DISMISSED]):
+            if item.reason_code == "applied_by_hand":
+                continue
+            try:
+                proofs = self.evidence.for_queue(item.id)
+                if proofs:
+                    with self._lock:
+                        self._honour(item, proofs[-1])
+            except Exception:
+                # One bad row must not stop the server from starting.
+                logger.exception("Could not recover queue item %s", item.id)
         for item in interrupted:
-            self._record_application(self.store.get(item.id), "unknown")
+            current = self.store.get(item.id)
+            if current.state == ItemState.UNKNOWN:
+                self._record_application(current, "unknown")
 
     def stop(self, timeout: float = 10.0) -> None:
         self._stop.set()
@@ -307,6 +333,11 @@ class QueueService:
             return
         self._watch = None
         try:
+            proofs = self.evidence.for_queue(item_id)
+            if proofs:      # confirmed while this item was being reopened
+                with self._lock:
+                    self._honour(item, proofs[-1])
+                return
             result, check = self._fill(item)
             self._settle(item, result, check, auto_advance)
         except _NotAllowed:
@@ -441,15 +472,27 @@ class QueueService:
     def _confirmed(self, watch: _Watch, proof: Evidence) -> None:
         with self._lock:
             item = self.store.get(watch.item_id)
-            if item.state not in _WATCHED:
-                logger.warning("Confirmation for queue item %s ignored: it is %s",
-                               item.id, item.state)
-                self._watch = None
-                return
-            self._apply(self._submitted(item), proof)
+            if item.state != ItemState.APPLIED:
+                self._honour(item, proof)
         self._watch = None
         if watch.auto_advance and not self._approved:
             self._advance()
+
+    def _honour(self, item: QueueItem, proof: Evidence) -> None:
+        """Saved proof always counts, whatever happened to the item meanwhile."""
+        if item.state in _OUTCOME_FROM:
+            self._apply(self._submitted(item), proof)
+            return
+        # Released, dismissed or reopened: the store cannot mark it applied, so
+        # record the application and take the item out of the queue.
+        logger.warning("Queue item %s was confirmed while %s", item.id, item.state)
+        self._record_applied(item, proof)
+        if item.state == ItemState.PREPARING:
+            item = self.store.transition(item.id, ItemState.PREPARED, unfilled=())
+        if item.state != ItemState.DISMISSED:
+            item = self.store.transition(item.id, ItemState.DISMISSED,
+                                         reason_code="applied_by_hand")
+        self._publish(item)
 
     def _advance(self) -> None:
         try:
@@ -461,7 +504,10 @@ class QueueService:
         """Open the next approved item once nothing is active. It is filled and left
         at Submit like any other: unattended submit is not part of this service."""
         with self._lock:
-            if self.store.active() is not None:
+            try:
+                self._check_free(None)
+            except QueueError as e:
+                logger.debug("Approved items wait: %s", e.code)
                 return
             item_id = self._approved.popleft()
         try:
@@ -472,11 +518,23 @@ class QueueService:
     # -- helpers --------------------------------------------------------------
 
     def _check_free(self, item_id: int | None) -> None:
+        """Refuse to take the browser from another item."""
         active = self.store.active()
-        if active is None or active.id == item_id:
+        if active is not None and active.id != item_id:
+            waiting = active.state in (ItemState.READY, ItemState.SUBMITTED)
+            raise QueueError("item_awaiting_owner" if waiting else "queue_busy")
+        # A failed item is not 'active', but while its page is watched the owner
+        # may still fix and resubmit it: dismiss, retry or close it first.
+        watch = self._watch
+        if watch is None or watch.item_id == item_id:
             return
-        waiting = active.state in (ItemState.READY, ItemState.SUBMITTED)
-        raise QueueError("item_awaiting_owner" if waiting else "queue_busy")
+        try:
+            state = self.store.get(watch.item_id).state
+        except NotFound:
+            logger.debug("Watched queue item %s no longer exists", watch.item_id)
+            return
+        if state == ItemState.FAILED:
+            raise QueueError("item_awaiting_owner")
 
     def _move(self, item_id: int, new: ItemState,
               allowed: tuple[ItemState, ...] | None, **fields) -> QueueItem:
@@ -492,7 +550,8 @@ class QueueService:
         """A ready item passes through 'submitted' (by the owner); others are unchanged."""
         if item.state != ItemState.READY:
             return item
-        item = self.store.transition(item.id, ItemState.SUBMITTED, submitted_by="owner")
+        item = self.store.transition(item.id, ItemState.SUBMITTED, submitted_by="owner",
+                                     human_check=item.human_check)
         self._publish(item)
         return item
 
@@ -500,7 +559,7 @@ class QueueService:
              detail: str | None = None) -> QueueItem:
         """Move to failed or unknown and record the application."""
         item = self.store.transition(
-            item.id, state, reason_code=reason,
+            item.id, state, reason_code=reason, human_check=item.human_check,
             reason_detail=detail[:_DETAIL_LIMIT] if detail else None)
         self._record_application(item, str(state))
         self._publish(item)
@@ -513,18 +572,23 @@ class QueueService:
         self._end(item, ItemState.FAILED, reason=reason, detail=detail)
 
     def _apply(self, item: QueueItem, proof: Evidence) -> QueueItem:
+        application_id = self._record_applied(item, proof)
+        item = self.store.mark_applied(item.id, proof.id, application_id)
+        self._publish(item)
+        logger.info("Queue item %s is applied", item.id)
+        return item
+
+    def _record_applied(self, item: QueueItem, proof: Evidence) -> int | None:
+        """The application row, its proof and the posting's decision. Repeatable."""
         application_id = self._record_application(item, "applied")
         if application_id is not None:
             self.evidence.link_application(proof.id, application_id)
-        item = self.store.mark_applied(item.id, proof.id, application_id)
         if item.posting_id is not None:
             try:
                 self.postings.set_decision(item.posting_id, "applied")
             except NotFound:
                 logger.info("Posting of queue item %s no longer exists", item.id)
-        self._publish(item)
-        logger.info("Queue item %s is applied", item.id)
-        return item
+        return application_id
 
     def _record_application(self, item: QueueItem, status: str) -> int | None:
         try:
