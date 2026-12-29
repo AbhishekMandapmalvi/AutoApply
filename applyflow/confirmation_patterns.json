@@ -63,5 +63,20 @@
       "form input[type='email']",
       "form input[name='email']"
     ]
+  },
+  "workday": {
+    "_note": "UNVERIFIED and synthetic: no signed-in Workday page, confirmation or error has ever been saved. Selectors and texts are assumptions, tested only on synthetic pages. No error selectors: a step's validation message while the owner is still working must not mark the application failed.",
+    "verified": false,
+    "confirm_url": [],
+    "confirm_text": [
+      "^\\s*thank you for applying\\b",
+      "^\\s*your application has been submitted\\b"
+    ],
+    "error_selectors": [],
+    "form_selectors": [
+      "[data-automation-id=\"bottom-navigation-next-button\"]",
+      "[data-automation-id=\"applyFlowPage\"]",
+      "input[type=\"password\"]"
+    ]
   }
 }
