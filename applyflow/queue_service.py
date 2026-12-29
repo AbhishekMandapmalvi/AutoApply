@@ -128,11 +128,13 @@ class QueueService:
 
     def refresh(self) -> int:
         """Enqueue actionable postings of a trusted board with no earlier application:
-        those with 'complete' coverage and a preparer; also 'unknown' coverage where
-        the questions cannot be read ahead (#203): applied to in the owner's own
-        browser (no preparer needed), or in the app window on a platform without a
-        question reader. Dismiss prepared items whose posting closed
-        ('posting_closed'), was dismissed or applied by hand. Returns added."""
+        those with 'complete' coverage (not asked of a preparer with needs_coverage
+        False) and a preparer; also 'unknown' coverage where the questions cannot be
+        read ahead (#203): applied to in the owner's own browser (no preparer
+        needed), or in the app window on a platform without a question reader.
+        Dismiss prepared and needs_signin items whose posting closed
+        ('posting_closed'), was dismissed or applied by hand, and stop items waiting
+        for a sign-in once the owner applies in their own browser. Returns added."""
         added = 0
         changed = False
         methods: dict[str, str] = {}      # the setting is read from disk once each
@@ -146,13 +148,15 @@ class QueueService:
                        or not self.app_can_fill(platform, record.apply_url))
                 if not own and platform not in self.preparers:
                     continue
-                coverage = self.coverage_store.get(posting.id)
-                # 'unknown' is all there can be before the first look at a form whose
-                # platform has no question reader: preparing it is what reads them.
-                unread = own or not self.has_question_reader(platform)
-                ready = ("complete", "unknown") if unread else ("complete",)
-                if coverage is None or coverage.status not in ready:
-                    continue
+                # A portal's questions are only visible after sign-in (SAD 032-12).
+                if own or getattr(self.preparers[platform], "needs_coverage", True):
+                    coverage = self.coverage_store.get(posting.id)
+                    # 'unknown' is all there can be before the first look at a form
+                    # whose platform has no question reader: preparing it reads them.
+                    unread = own or not self.has_question_reader(platform)
+                    ready = ("complete", "unknown") if unread else ("complete",)
+                    if coverage is None or coverage.status not in ready:
+                        continue
                 if self.applications.is_applied(platform, record.posting_id):
                     continue
                 if not self._board_trusted(posting):
@@ -173,12 +177,17 @@ class QueueService:
                         changed = True
                     except InvalidTransition as e:
                         logger.info("Queue item %s stays dismissed: %s", item.id, e)
-            for item in self.store.list_items([ItemState.PREPARED]):
+            for item in self.store.list_items(
+                    [ItemState.PREPARED, ItemState.NEEDS_SIGNIN]):
                 reason = self._dismissal_reason(item)
-                if reason is None:
+                # Sign-in only matters while the owner applies in the app window.
+                waits_in_vain = (item.state == ItemState.NEEDS_SIGNIN
+                                 and not self._uses_app_browser(item))
+                if reason is None and not waits_in_vain:
                     continue
                 try:
-                    self.store.transition(item.id, ItemState.DISMISSED, reason_code=reason)
+                    target = ItemState.DISMISSED if reason else ItemState.PREPARED
+                    self.store.transition(item.id, target, reason_code=reason)
                     changed = True
                 except InvalidTransition:
                     logger.info("Queue item %s changed while refreshing", item.id)
@@ -449,6 +458,11 @@ class QueueService:
             item = self.store.transition(item.id, ItemState.NEEDS_SIGNIN,
                                          reason_code="sign_in_required")
             self._publish(item)
+            if self.needs_signin is not None and self._uses_account(item):
+                self.needs_signin.signin_required(item)
+            # The rest of the queue does not wait for the sign-in.
+            if auto_advance and not self._approved:
+                self._advance()
             return
         reason = None
         if outcome == PrepareOutcome.INCOMPLETE:
@@ -464,6 +478,10 @@ class QueueService:
         self._publish(item)
         logger.info("Queue item %s is ready: %s fields filled, %s left",
                     item.id, len(result.filled), len(unfilled))
+        # These two outcomes are only reached inside the signed-in form (SAD 13.6).
+        if (outcome != PrepareOutcome.HUMAN_CHECK and self.needs_signin is not None
+                and self._uses_account(item)):
+            self.needs_signin.signed_in(item)
 
     def _look(self, watch: _Watch) -> None:
         """One read-only look at the open page, to learn what the owner's Submit did."""
@@ -672,6 +690,9 @@ class QueueService:
         except AlreadyApplied:
             logger.info("Queue item %s already has an application", item.id)
             return None
+
+    def _uses_account(self, item: QueueItem) -> bool:
+        return getattr(self.preparers.get(item.platform), "uses_account", False)
 
     def _is_allowed(self, url: str) -> bool:
         try:
