@@ -92,7 +92,9 @@
     "demographic_veteran_status": "Condición de veterano",
     "demographic_disability_status": "Condición de discapacidad",
     "demographic_sexual_orientation": "Orientación sexual",
-    "demographic_pronouns": "Pronombres"
+    "demographic_pronouns": "Pronombres",
+    "demographic_transgender": "Transgénero",
+    "demographic_lgbtq": "LGBTQ+"
   },
   "standard": {
     "work_authorization": "Permiso para trabajar en {country}",
@@ -104,7 +106,22 @@
     "education_level": "Nivel de estudios más alto",
     "current_company": "Empresa actual o más reciente",
     "current_title": "Puesto actual o más reciente",
-    "school": "Centro de estudios más reciente"
+    "school": "Centro de estudios más reciente",
+    "notice_period": "Plazo de preaviso",
+    "work_location": "Desde dónde piensa trabajar",
+    "years_software": "Años de ingeniería de software profesional, sin prácticas",
+    "years_leading": "Años dirigiendo a ingenieros de software",
+    "relatives": "Familiares, pareja o amigos cercanos en una empresa a la que se postula aquí, o en sus proveedores o socios",
+    "outside_work": "Otro trabajo, negocio propio, cargo en un consejo o participación en un proveedor o competidor",
+    "us_person": "Ciudadano/a, nacional, residente permanente, refugiado/a o asilado/a en EE. UU.",
+    "sanctioned_country": "Ciudadano/a o residente de Bielorrusia, Cuba, Irán, Corea del Norte, Rusia, Siria o una región de Ucrania ocupada por Rusia, o ubicado/a allí",
+    "over_18": "Tiene al menos 18 años",
+    "us_government_work": "Ha trabajado para un organismo público de EE. UU., como empleado/a o contratista",
+    "relocation_help": "Necesita ayuda del empleador para mudarse",
+    "salary_range": "Acepta el rango salarial indicado en la oferta",
+    "contact_employer": "Se puede contactar con su empresa actual",
+    "serving_notice": "Actualmente en período de preaviso",
+    "managed_engineers": "Ha dirigido directamente un equipo de ingenieros de software"
   },
   "options": {
     "yes": "Sí",
@@ -144,5 +161,8 @@
     "female": "Mujer",
     "non_binary": "No binario/a"
   },
-  "save_named": "Guardar {name}"
+  "save_named": "Guardar {name}",
+  "save_all": "Guardar todo",
+  "unsaved": "Introducidas sin guardar: {count}",
+  "saved_count": "Guardadas: {count}"
 }

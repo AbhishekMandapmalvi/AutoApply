@@ -92,7 +92,9 @@
     "demographic_veteran_status": "Veteran status",
     "demographic_disability_status": "Disability status",
     "demographic_sexual_orientation": "Sexual orientation",
-    "demographic_pronouns": "Pronouns"
+    "demographic_pronouns": "Pronouns",
+    "demographic_transgender": "Transgender",
+    "demographic_lgbtq": "LGBTQ+"
   },
   "standard": {
     "work_authorization": "Allowed to work in {country}",
@@ -104,7 +106,22 @@
     "education_level": "Highest education",
     "current_company": "Current or most recent company",
     "current_title": "Current or most recent job title",
-    "school": "Most recent school"
+    "school": "Most recent school",
+    "notice_period": "Notice period",
+    "work_location": "Where you plan to work from",
+    "years_software": "Years of professional software engineering, without internships",
+    "years_leading": "Years leading software engineers",
+    "relatives": "Relatives, a partner or close friends at a company you apply to here, or at its suppliers or partners",
+    "outside_work": "Another job, side business, board role, or a stake in a supplier or competitor",
+    "us_person": "U.S. citizen, national, permanent resident, refugee or asylee",
+    "sanctioned_country": "Citizen or resident of, or located in, Belarus, Cuba, Iran, North Korea, Russia, Syria or a Russian-occupied region of Ukraine",
+    "over_18": "At least 18 years old",
+    "us_government_work": "Ever worked for a U.S. government body, as employee or contractor",
+    "relocation_help": "Need relocation help from the employer",
+    "salary_range": "Accept the salary range listed in the job posting",
+    "contact_employer": "Employers may contact your current employer",
+    "serving_notice": "Currently serving a notice period",
+    "managed_engineers": "Directly managed a team of software engineers"
   },
   "options": {
     "yes": "Yes",
@@ -144,5 +161,8 @@
     "female": "Female",
     "non_binary": "Non-binary"
   },
-  "save_named": "Save {name}"
+  "save_named": "Save {name}",
+  "save_all": "Save all",
+  "unsaved": "Entered but not saved: {count}",
+  "saved_count": "Saved: {count}"
 }

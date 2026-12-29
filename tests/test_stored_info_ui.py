@@ -340,7 +340,7 @@ def test_the_right_to_work_is_offered_once_per_country(ui_page):
                 known())
     section = ui_page.locator('[data-category="eligibility"]')
     names = section.locator(".stored-info-name").all_text_contents()
-    assert sorted(names) == [
+    assert sorted(n for n in names if "work in" in n) == [
         "Allowed to work in India", "Allowed to work in United States",
         "Needs visa sponsorship to work in India, now or later",
         "Needs visa sponsorship to work in United States, now or later"]
@@ -356,3 +356,32 @@ def test_answers_show_even_if_the_standard_questions_fail(ui_page):
     open_screen(ui_page, extra={"GET /api/answers/standard": (
         500, {"error": "Broken.", "code": "internal_error"})})
     assert "Robin" in row(ui_page, "a1").inner_text()
+
+
+def test_save_all_stores_every_entered_row_and_keeps_a_failed_one(ui_page):
+    stored = []
+
+    def store(body):
+        if body["key"] == "shared.over_18":
+            return 400, {"error": "Not now.", "code": "invalid_value"}
+        stored.append(answer(20 + len(stored), body["question"], body["value"], key=body["key"],
+                             value_type=body["value_type"]))
+        api["GET /api/answers"] = list(stored)
+        return 201, stored[-1]
+
+    calls, api = open_screen(ui_page, [], {**known(), "POST /api/answers": store})
+    save_all = ui_page.locator("#stored-info-save-all")
+    assert not save_all.is_visible()
+    row(ui_page, "kshared.relocation_help").locator("select").select_option("No")
+    row(ui_page, "kshared.years_software").locator("input").fill("4.5")
+    row(ui_page, "kshared.over_18").locator("select").select_option("Yes")
+    ui_page.get_by_text("Entered but not saved: 3").wait_for()
+    emit(ui_page, "answers_changed", {})                       # a refresh keeps what was entered
+    save_all.click()
+    ui_page.get_by_text("Entered but not saved: 1").wait_for()
+    assert [(b["key"], b["value"]) for _, b in sent(calls, "POST")] == [
+        ("shared.relocation_help", "No"), ("shared.years_software", 4.5),
+        ("shared.over_18", "Yes")]
+    failed = row(ui_page, "kshared.over_18")
+    failed.locator(".stored-info-error", has_text="Not now.").wait_for()
+    assert failed.locator("select").input_value() == "Yes"
