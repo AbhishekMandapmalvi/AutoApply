@@ -33,6 +33,7 @@ export function init() {
 
   const error = document.createElement('p');
   error.id = 'platform-split-error';
+  error.setAttribute('role', 'status'); // the screen's own region belongs to the watchlist
   error.hidden = true;
   const empty = translated('p', 'reports.empty', 'text-muted');
   empty.id = 'platform-split-empty';
@@ -106,12 +107,8 @@ function render(data) {
   els.unsorted.textContent = t('reports.unsorted', { count: unsorted });
 }
 
-// Announce a failure once, not on every poll; the last counts stay on screen.
+// The last counts stay on screen after a failure.
 function showError(failed) {
-  if (failed && els.error.hidden) {
-    const status = document.getElementById('screen-watchlist-status');
-    if (status) status.textContent = t('reports.load_failed');
-  }
   els.error.textContent = failed ? t('reports.load_failed') : '';
   els.error.hidden = !failed;
 }
