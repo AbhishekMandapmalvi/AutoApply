@@ -140,8 +140,8 @@ def test_add_canonical_field_with_keyboard(ui_page):
         return (201, {"id": 9})
 
     api["POST /api/answers"] = created
-    row(ui_page, "kprofile.email").locator('[data-action="add"]').focus()
-    ui_page.keyboard.press("Enter")
+    row(ui_page, "kprofile.email").locator('[data-action="add"]').press("Enter")
+    ui_page.wait_for_function("document.activeElement.id === 'stored-info-value'")
     ui_page.keyboard.type("robin@example.com")
     ui_page.keyboard.press("Enter")
     url, body = wait_for_call(ui_page, calls, "POST")[0]

@@ -29,7 +29,7 @@ jobs:
 
   test:
     runs-on: ubuntu-24.04    # the newest image Playwright 1.58 supports
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       AUTOAPPLY_DEV: "1"
 
@@ -49,8 +49,21 @@ jobs:
       - name: Install browser
         run: python -m playwright install --with-deps chromium
 
+      # Three groups of files at once; every file is in exactly one group.
       - name: Test
-        run: pytest tests/ -q
+        run: |
+          for g in 0 1 2; do
+            files=$(ls -S tests/test_*.py | awk -v g=$g 'NR % 3 == g')
+            pytest -q $files > group$g.log 2>&1 &
+            pids[$g]=$!
+          done
+          failed=0
+          for g in 0 1 2; do
+            wait ${pids[$g]} || failed=1
+            echo "::group::Group $g"; cat group$g.log; echo "::endgroup::"
+            tail -n 1 group$g.log
+          done
+          exit $failed
 
   security:
     runs-on: ubuntu-latest
