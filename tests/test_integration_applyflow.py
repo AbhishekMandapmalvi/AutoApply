@@ -152,7 +152,7 @@ def test_posting_to_evidence(world, ui_page):
     seen = world.open_dashboard(ui_page)
     show_screen(ui_page, "needs-answer")
     rows = ui_page.locator("li.needs-answer-item")
-    authorized = rows.filter(has_text="Are you authorized to work in the country")
+    authorized = rows.filter(has_text="Are you legally authorized to work in the United States?")
     authorized.locator("select").first.select_option(label="Yes")
     authorized.locator('button[type="submit"]').click()
     authorized.wait_for(state="detached")
