@@ -156,7 +156,10 @@ export function createMultiSelect({ id, labelId, onChange }) {
       next.forEach(i => labels.set(i.value, i.label));
       draw();
     },
-    setLabel(value, label) { labels.set(value, label); },
+    /** Name every known value again, and these ones; shown by the next setChosen. */
+    rename(name, values) {
+      [...labels.keys(), ...values].forEach(value => labels.set(value, name(value)));
+    },
     setChosen(next) {
       chosen = [...next];
       draw();

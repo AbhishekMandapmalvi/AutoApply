@@ -161,7 +161,8 @@ export function clear() {
 function show() {
   drawRoles();
   ['country', 'region', 'city', 'company_id'].forEach(name => {
-    values[name].forEach(value => { if (name !== 'company_id') fields[name].setLabel(value, placeName(value)); });
+    // A place's name depends on how many countries are chosen.
+    if (name !== 'company_id') fields[name].rename(placeName, values[name]);
     fields[name].setChosen(values[name]);
   });
   fields.level.forEach(box => { box.checked = values.level.includes(box.value); });

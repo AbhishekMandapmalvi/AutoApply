@@ -281,7 +281,8 @@ def test_a_long_list_can_be_searched(ui_page):
 
 
 def test_the_button_says_what_is_chosen(ui_page):
-    start(ui_page)
+    api, _ = start(ui_page)
+    api["GET /api/postings/filters"] = (500, {"error": "x"})     # names do not wait for it
     pick(ui_page, "country", "US", "GB")
     assert control(ui_page, "country").inner_text() == "United States · United Kingdom"
     assert choices(ui_page, "region")[0] == "New York, United States(4)"
