@@ -195,6 +195,20 @@ class AnswersImporter:
         logger.info("Answer import: %d imported, %d skipped", len(imported), len(skipped))
         return ImportReport(imported=tuple(imported), skipped=tuple(skipped))
 
+    def update_profile(self, profile: Any) -> bool:
+        """Give the saved profile, which only resume writing still reads, the owner's
+        own answers. True if anything changed."""
+        changed = False
+        for answer in self.store.list_all():
+            name = (answer.key or "").removeprefix("profile.")
+            if (answer.company is None and answer.source != "import"
+                    and answer.key == f"profile.{name}" and name in _PROFILE_FIELDS
+                    and name in type(profile).model_fields
+                    and getattr(profile, name) != str(answer.value)):
+                setattr(profile, name, str(answer.value))
+                changed = True
+        return changed
+
     def _follow(self, answer: Answer, key: str | None, value: Any) -> bool:
         """Give an untouched imported answer the profile's new value."""
         if answer.source != "import" or answer.key != key or _is_empty(value):

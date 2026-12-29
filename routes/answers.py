@@ -43,8 +43,10 @@ def _answer_json(answer: Answer) -> dict:
     return data
 
 
-def _changed() -> None:
+def _changed(answer: Answer | None = None) -> None:
     services().bus.publish("answers_changed", {})
+    if answer is not None and (answer.key or "").startswith("profile."):
+        services().import_profile()
 
 
 @answers_bp.errorhandler(Exception)
@@ -135,7 +137,7 @@ def add_answer():
         key=body.get("key"),
         company=body.get("company"),
     ))
-    _changed()
+    _changed(answer)
     return jsonify(_answer_json(answer)), 201
 
 
@@ -168,7 +170,7 @@ def update_answer(answer_id: int):
     ):
         return api_error("invalid_value", 400)
     answer = services().answers.update(answer_id, **changes)
-    _changed()
+    _changed(answer)
     return jsonify(_answer_json(answer))
 
 

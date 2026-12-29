@@ -234,15 +234,6 @@
             <div class="form-hint" data-i18n="form.hint_exclude">Jobs with these keywords are automatically skipped.</div>
           </div>
         </div>
-        <div class="form-group">
-          <label data-i18n="form.experience_level">Experience Level</label>
-          <div class="checkboxes-group">
-            <label><input type="checkbox" value="entry" class="wiz-exp-level"><span data-i18n="experience_levels.entry_short">Entry</span></label>
-            <label><input type="checkbox" value="mid" class="wiz-exp-level"><span data-i18n="experience_levels.mid_short">Mid</span></label>
-            <label><input type="checkbox" value="senior" class="wiz-exp-level"><span data-i18n="experience_levels.senior">Senior</span></label>
-            <label><input type="checkbox" value="lead" class="wiz-exp-level"><span data-i18n="experience_levels.lead_short">Lead</span></label>
-          </div>
-        </div>
       </div>
       <div class="wizard-nav">
         <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
@@ -372,6 +363,98 @@
   <div class="screen hidden" id="screen-postings" role="tabpanel" aria-labelledby="screen-postings-title">
     <h2 id="screen-postings-title" data-i18n="common.nav.postings">Postings</h2>
     <p class="sr-only" id="screen-postings-status" role="status" aria-live="polite"></p>
+    <details class="card job-preferences" id="job-preferences">
+      <summary data-i18n="postings.prefs.title">Which jobs match</summary>
+      <p class="form-hint" data-i18n="postings.prefs.intro">Every job is scored against these. The filters below then narrow the matching jobs.</p>
+      <div class="flex-col gap-lg">
+        <div class="form-group">
+          <label data-i18n="form.job_titles">Job Titles</label>
+          <div class="tag-input-container">
+            <div class="tag-input-row">
+              <div class="tag-input-wrap" id="set-titles-tags" data-field="titles" data-placeholder="e.g. Software Engineer"></div>
+              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-titles-tags')" data-i18n="button.add_tag">Add</button>
+            </div>
+            <div class="tag-suggestions" data-for="set-titles-tags">
+              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','Software Engineer')">Software Engineer</button>
+              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','Product Manager')">Product Manager</button>
+              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','Data Scientist')">Data Scientist</button>
+              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','Program Manager')">Program Manager</button>
+              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','UX Designer')">UX Designer</button>
+              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','DevOps Engineer')">DevOps Engineer</button>
+            </div>
+            <div class="form-hint" data-i18n="form.hint_titles">Add each job title you want. Postings are matched against all of them.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label data-i18n="form.locations">Preferred Locations</label>
+          <div class="tag-input-container">
+            <div class="tag-input-row">
+              <div class="tag-input-wrap" id="set-locations-tags" data-field="locations" data-keep-commas data-placeholder="e.g. New York, NY"></div>
+              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-locations-tags')" data-i18n="button.add_tag">Add</button>
+            </div>
+            <div class="tag-suggestions" data-for="set-locations-tags">
+              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','Remote')">Remote</button>
+              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','United States')">United States</button>
+              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','New York, NY')">New York, NY</button>
+              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','San Francisco, CA')">San Francisco, CA</button>
+              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','Austin, TX')">Austin, TX</button>
+              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','Seattle, WA')">Seattle, WA</button>
+            </div>
+            <div class="form-hint" data-i18n="form.hint_locations">Add cities or "Remote". Postings are matched against all locations.</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-md">
+          <span id="set-remote-label" style="font-weight:600; font-size:.9rem; color:var(--text-dim);" data-i18n="form.remote_only">Remote Only</span>
+          <label class="toggle-switch" for="set-remote">
+            <input type="checkbox" id="set-remote" role="switch" aria-labelledby="set-remote-label">
+            <span class="slider" aria-hidden="true"></span>
+          </label>
+        </div>
+        <div class="form-group">
+          <label data-i18n="form.salary_min">Minimum Salary</label>
+          <input type="number" class="form-control" id="set-salary" style="max-width:220px">
+        </div>
+        <div class="form-group">
+          <label id="set-include-label" data-i18n="form.keywords_include">Keywords to Include</label>
+          <div class="tag-input-container">
+            <div class="tag-input-row">
+              <div class="tag-input-wrap" id="set-include-tags" data-field="include_keywords" data-placeholder="e.g. Python, AWS"></div>
+              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-include-tags')" data-i18n="button.add_tag">Add</button>
+            </div>
+            <div class="form-hint" id="set-include-hint" data-i18n="form.hint_include">Jobs must mention these keywords to pass the filter.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label id="set-exclude-label" data-i18n="form.keywords_exclude">Keywords to Exclude</label>
+          <div class="tag-input-container">
+            <div class="tag-input-row">
+              <div class="tag-input-wrap" id="set-exclude-tags" data-field="exclude_keywords" data-placeholder="e.g. Intern, Unpaid"></div>
+              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-exclude-tags')" data-i18n="button.add_tag">Add</button>
+            </div>
+            <div class="form-hint" id="set-exclude-hint" data-i18n="form.hint_exclude">Jobs with these keywords are automatically skipped.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label id="set-blacklist-label" data-i18n="settings.company_blacklist">Companies to Skip</label>
+          <div class="tag-input-container">
+            <div class="tag-input-row">
+              <div class="tag-input-wrap" id="set-blacklist-tags" data-keep-commas data-placeholder="e.g. Example Corp"></div>
+              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-blacklist-tags')" data-i18n="button.add_tag">Add</button>
+            </div>
+            <div class="form-hint" id="set-blacklist-hint" data-i18n="settings.hint_company_blacklist">Postings from companies with these names are never matched. Press Enter to add a name.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="set-min-score" data-i18n="settings.min_score">Minimum Match Score</label>
+          <input type="number" class="form-control" id="set-min-score" min="0" max="100" step="1" aria-describedby="set-min-score-hint" style="max-width:220px">
+          <div class="form-hint" id="set-min-score-hint" data-i18n="settings.hint_min_score">From 0 to 100. Only postings that score at least this are listed and queued.</div>
+        </div>
+        <div>
+          <button type="button" class="btn btn-success" id="job-preferences-save" data-i18n="postings.prefs.save">Save</button>
+          <span id="job-preferences-message" role="status" class="job-preferences-message"></span>
+        </div>
+      </div>
+    </details>
     <div id="postings-root"></div>
   </div>
 
@@ -862,6 +945,7 @@
   <!-- SETTINGS -->
   <div class="screen hidden" id="screen-settings">
     <h2 data-i18n="settings.screen_title">Settings</h2>
+    <p class="form-hint" style="margin:0 0 12px;" data-i18n="settings.moved">Your details and answers are on Stored info. Which jobs match is set on Postings.</p>
     <div class="card">
       <div class="flex-col gap-lg">
         <h3 data-i18n="settings.section_language">Language</h3>
@@ -872,70 +956,6 @@
                     aria-label="Select language"></select>
           </div>
         </div>
-        <hr>
-        <h3 data-i18n="settings.section_profile">Profile</h3>
-        <div class="settings-grid">
-          <div class="form-group">
-            <label data-i18n="form.first_name">First Name</label>
-            <input type="text" class="form-control" id="set-first-name">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.last_name">Last Name</label>
-            <input type="text" class="form-control" id="set-last-name">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.email">Email</label>
-            <input type="email" class="form-control" id="set-email">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.phone">Phone</label>
-            <div style="display:flex; gap:8px;">
-              <input type="text" class="form-control" id="set-phone-code" style="width:70px; flex-shrink:0;">
-              <input type="tel" class="form-control" id="set-phone" style="flex:1;">
-            </div>
-          </div>
-        </div>
-        <div class="settings-grid">
-          <div class="form-group">
-            <label data-i18n="form.address_line1">Address Line 1</label>
-            <input type="text" class="form-control" id="set-address1">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.address_line2">Address Line 2</label>
-            <input type="text" class="form-control" id="set-address2">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.city">City</label>
-            <input type="text" class="form-control" id="set-city">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.state">State</label>
-            <input type="text" class="form-control" id="set-state">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.zip_code">ZIP Code</label>
-            <input type="text" class="form-control" id="set-zip">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.country">Country</label>
-            <input type="text" class="form-control" id="set-country">
-          </div>
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.bio">Bio</label>
-          <textarea class="form-control" id="set-bio" rows="3"></textarea>
-        </div>
-        <div class="settings-grid">
-          <div class="form-group">
-            <label data-i18n="form.linkedin_url">LinkedIn URL</label>
-            <input type="url" class="form-control" id="set-linkedin">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.portfolio_url">Portfolio URL</label>
-            <input type="url" class="form-control" id="set-portfolio">
-          </div>
-        </div>
-
         <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
         <h3 data-i18n="settings.section_ai_provider">AI Provider</h3>
         <p style="font-size:.85rem;color:var(--text-dim);margin-bottom:12px;" data-i18n="settings.ai_description">Configure an LLM API to generate tailored resumes and cover letters. Your API key is stored locally and never shared.</p>
@@ -964,196 +984,18 @@
           <span id="llm-key-status" style="font-size:.8rem;margin-top:4px;display:block;"></span>
         </div>
 
+        <div class="form-group">
+          <label for="set-bio" data-i18n="form.bio">Bio</label>
+          <textarea class="form-control" id="set-bio" rows="3" aria-describedby="set-bio-hint"></textarea>
+          <div class="form-hint" id="set-bio-hint" data-i18n="settings.hint_bio">Used only when AI writes a resume.</div>
+        </div>
         <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
-        <h3 data-i18n="settings.section_job_preferences">Job Preferences</h3>
-        <div class="form-group">
-          <label data-i18n="form.job_titles">Job Titles</label>
-          <div class="tag-input-container">
-            <div class="tag-input-row">
-              <div class="tag-input-wrap" id="set-titles-tags" data-field="titles" data-placeholder="e.g. Software Engineer"></div>
-              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-titles-tags')" data-i18n="button.add_tag">Add</button>
-            </div>
-            <div class="tag-suggestions" data-for="set-titles-tags">
-              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','Software Engineer')">Software Engineer</button>
-              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','Product Manager')">Product Manager</button>
-              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','Data Scientist')">Data Scientist</button>
-              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','Program Manager')">Program Manager</button>
-              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','UX Designer')">UX Designer</button>
-              <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','DevOps Engineer')">DevOps Engineer</button>
-            </div>
-            <div class="form-hint" data-i18n="form.hint_titles">Add each job title you want. Postings are matched against all of them.</div>
-          </div>
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.locations">Preferred Locations</label>
-          <div class="tag-input-container">
-            <div class="tag-input-row">
-              <div class="tag-input-wrap" id="set-locations-tags" data-field="locations" data-keep-commas data-placeholder="e.g. New York, NY"></div>
-              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-locations-tags')" data-i18n="button.add_tag">Add</button>
-            </div>
-            <div class="tag-suggestions" data-for="set-locations-tags">
-              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','Remote')">Remote</button>
-              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','United States')">United States</button>
-              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','New York, NY')">New York, NY</button>
-              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','San Francisco, CA')">San Francisco, CA</button>
-              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','Austin, TX')">Austin, TX</button>
-              <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','Seattle, WA')">Seattle, WA</button>
-            </div>
-            <div class="form-hint" data-i18n="form.hint_locations">Add cities or "Remote". Postings are matched against all locations.</div>
-          </div>
-        </div>
-        <div class="flex items-center gap-md">
-          <span id="set-remote-label" style="font-weight:600; font-size:.9rem; color:var(--text-dim);" data-i18n="form.remote_only">Remote Only</span>
-          <label class="toggle-switch" for="set-remote">
-            <input type="checkbox" id="set-remote" role="switch" aria-labelledby="set-remote-label">
-            <span class="slider" aria-hidden="true"></span>
-          </label>
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.salary_min">Minimum Salary</label>
-          <input type="number" class="form-control" id="set-salary" style="max-width:220px">
-        </div>
-        <div class="form-group">
-          <label id="set-include-label" data-i18n="form.keywords_include">Keywords to Include</label>
-          <div class="tag-input-container">
-            <div class="tag-input-row">
-              <div class="tag-input-wrap" id="set-include-tags" data-field="include_keywords" data-placeholder="e.g. Python, AWS"></div>
-              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-include-tags')" data-i18n="button.add_tag">Add</button>
-            </div>
-            <div class="form-hint" id="set-include-hint" data-i18n="form.hint_include">Jobs must mention these keywords to pass the filter.</div>
-          </div>
-        </div>
-        <div class="form-group">
-          <label id="set-exclude-label" data-i18n="form.keywords_exclude">Keywords to Exclude</label>
-          <div class="tag-input-container">
-            <div class="tag-input-row">
-              <div class="tag-input-wrap" id="set-exclude-tags" data-field="exclude_keywords" data-placeholder="e.g. Intern, Unpaid"></div>
-              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-exclude-tags')" data-i18n="button.add_tag">Add</button>
-            </div>
-            <div class="form-hint" id="set-exclude-hint" data-i18n="form.hint_exclude">Jobs with these keywords are automatically skipped.</div>
-          </div>
-        </div>
-        <div class="form-group">
-          <label id="set-blacklist-label" data-i18n="settings.company_blacklist">Companies to Skip</label>
-          <div class="tag-input-container">
-            <div class="tag-input-row">
-              <div class="tag-input-wrap" id="set-blacklist-tags" data-keep-commas data-placeholder="e.g. Example Corp"></div>
-              <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-blacklist-tags')" data-i18n="button.add_tag">Add</button>
-            </div>
-            <div class="form-hint" id="set-blacklist-hint" data-i18n="settings.hint_company_blacklist">Postings from companies with these names are never matched. Press Enter to add a name.</div>
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="set-min-score" data-i18n="settings.min_score">Minimum Match Score</label>
-          <input type="number" class="form-control" id="set-min-score" min="0" max="100" step="1" aria-describedby="set-min-score-hint" style="max-width:220px">
-          <div class="form-hint" id="set-min-score-hint" data-i18n="settings.hint_min_score">From 0 to 100. Only postings that score at least this are listed and queued.</div>
-        </div>
+        <h3 data-i18n="settings.section_monitoring">Checking for jobs</h3>
         <div class="form-group">
           <label for="set-polls-per-day" data-i18n="settings.polls_per_day">Checks per Day</label>
           <input type="number" class="form-control" id="set-polls-per-day" min="1" max="24" step="1" aria-describedby="set-polls-hint" style="max-width:220px">
           <div class="form-hint" id="set-polls-hint" data-i18n="settings.hint_polls_per_day">How often each watched company is checked for postings, from 1 to 24.</div>
         </div>
-        <div class="form-group">
-          <label data-i18n="form.experience_levels">Experience Levels</label>
-          <div class="checkboxes-group">
-            <label><input type="checkbox" value="entry" class="set-exp-level"><span data-i18n="experience_levels.entry_short">Entry</span></label>
-            <label><input type="checkbox" value="mid" class="set-exp-level"><span data-i18n="experience_levels.mid_short">Mid</span></label>
-            <label><input type="checkbox" value="senior" class="set-exp-level"><span data-i18n="experience_levels.senior">Senior</span></label>
-            <label><input type="checkbox" value="lead" class="set-exp-level"><span data-i18n="experience_levels.lead_short">Lead</span></label>
-          </div>
-        </div>
-
-        <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
-        <h3 data-i18n="settings.section_app_answers">Application Answers</h3>
-        <p style="color:var(--text-dim); font-size:.85rem; margin-bottom:12px;" data-i18n="settings.answers_description">
-          Pre-fill answers for common application questions (Workday, Ashby, etc.). They are used when an application asks a matching question.
-        </p>
-        <div class="settings-grid">
-          <div class="form-group">
-            <label data-i18n="form.work_authorization">Work Authorization</label>
-            <select class="form-control" id="set-work-authorization">
-              <option value="">— Select —</option>
-              <option value="Yes">Yes — authorized to work</option>
-              <option value="No">No — not authorized</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.visa_sponsorship">Visa Sponsorship Needed?</label>
-            <select class="form-control" id="set-visa-sponsorship">
-              <option value="">— Select —</option>
-              <option value="Yes">Yes — need sponsorship</option>
-              <option value="No">No — don't need sponsorship</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.years_experience">Years of Experience</label>
-            <input type="text" class="form-control" id="set-years-experience" placeholder="e.g. 5" data-i18n-placeholder="placeholder.years_exp">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.desired_salary">Desired Salary</label>
-            <input type="text" class="form-control" id="set-desired-salary" placeholder="e.g. 150000" data-i18n-placeholder="placeholder.salary">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.willing_relocate">Willing to Relocate?</label>
-            <select class="form-control" id="set-willing-relocate">
-              <option value="">— Select —</option>
-              <option value="Yes">Yes</option>
-              <option value="No">No</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.start_date">Earliest Start Date</label>
-            <input type="text" class="form-control" id="set-start-date" placeholder="e.g. Immediately, 2 weeks" data-i18n-placeholder="placeholder.start_date">
-          </div>
-        </div>
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer; font-weight:600; font-size:.9rem; color:var(--text-dim);" data-i18n="settings.section_eeo">EEO / Voluntary Disclosures (optional)</summary>
-          <div class="settings-grid" style="margin-top:8px;">
-            <div class="form-group">
-              <label data-i18n="form.gender">Gender</label>
-              <select class="form-control" id="set-eeo-gender">
-                <option value="">— Prefer not to say —</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Non-Binary">Non-Binary</option>
-                <option value="Decline to Self Identify">Decline to Self Identify</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.ethnicity">Ethnicity</label>
-              <select class="form-control" id="set-eeo-ethnicity">
-                <option value="">— Prefer not to say —</option>
-                <option value="Hispanic or Latino">Hispanic or Latino</option>
-                <option value="White">White (Not Hispanic or Latino)</option>
-                <option value="Black or African American">Black or African American</option>
-                <option value="Asian">Asian</option>
-                <option value="Native Hawaiian or Other Pacific Islander">Native Hawaiian or Pacific Islander</option>
-                <option value="American Indian or Alaska Native">American Indian or Alaska Native</option>
-                <option value="Two or More Races">Two or More Races</option>
-                <option value="Decline to Self Identify">Decline to Self Identify</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.veteran_status">Veteran Status</label>
-              <select class="form-control" id="set-eeo-veteran">
-                <option value="">— Prefer not to say —</option>
-                <option value="I am a veteran">I am a veteran</option>
-                <option value="I am not a veteran">I am not a veteran</option>
-                <option value="Decline to Self Identify">Decline to Self Identify</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.disability_status">Disability Status</label>
-              <select class="form-control" id="set-eeo-disability">
-                <option value="">— Prefer not to say —</option>
-                <option value="Yes, I have a disability">Yes, I have a disability</option>
-                <option value="No, I don't have a disability">No, I don't have a disability</option>
-                <option value="I don't wish to answer">I don't wish to answer</option>
-              </select>
-            </div>
-          </div>
-        </details>
-
         <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
         <h3 data-i18n="retired.title">LinkedIn and Indeed retired</h3>
         <p role="note" style="color:var(--text-dim); font-size:.85rem; margin-bottom:12px;" data-i18n="retired.notice">AutoApply no longer searches or applies on LinkedIn or Indeed. Company career sites will replace them.</p>

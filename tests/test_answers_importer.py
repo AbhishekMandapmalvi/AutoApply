@@ -10,7 +10,8 @@ import pytest
 from answers import matching
 from answers.importer import AnswersImporter
 from answers.models import Answer, Category, NewAnswer, normalise_question
-from config.settings import AppConfig
+from app_services import build_services
+from config.settings import AppConfig, load_config, save_config
 from db.answers_store import AnswersStore
 from db.database import Database
 from db.errors import Duplicate
@@ -295,3 +296,41 @@ def test_the_record_holds_no_question_text_and_other_wordings_are_known(real):
 def test_a_dialling_code_is_not_imported_without_a_phone(real):
     auto(real, phone="")
     assert real.find_by_key("profile.phone_country_code") is None
+
+
+def test_the_profile_takes_the_owner_s_own_answers():
+    config = AppConfig(
+        profile={"first_name": "Jane", "last_name": "Doe", "email": "old@example.com",
+                 "phone": "555-0100", "city": "Springfield", "state": "IL", "bio": "x"},
+        search_criteria={"job_titles": [], "locations": []})
+    store = FakeStore()
+    importer = AnswersImporter(store, lambda: config)
+    importer.run()
+    assert importer.update_profile(config.profile) is False       # only copies so far
+    email = next(a for a in store.answers if a.key == "profile.email")
+    store.update(email.id, value="new@example.com")
+    store.add(NewAnswer("profile", "City at Acme", "Elsewhere", "text", Category.GENERAL,
+                        key="profile.city", company="Acme"))
+    assert importer.update_profile(config.profile) is True
+    assert config.profile.email == "new@example.com"
+    assert config.profile.city == "Springfield"                   # not the one for a company
+    assert importer.update_profile(config.profile) is False
+
+
+def test_an_edited_answer_reaches_the_saved_profile(mock_data_dir):
+    config = AppConfig(
+        profile={"first_name": "Jane", "last_name": "Doe", "email": "jane@example.com",
+                 "phone": "555-0100", "city": "Springfield", "state": "IL", "bio": "x"},
+        search_criteria={"job_titles": ["Role"], "locations": []})
+    save_config(config)
+    Database(mock_data_dir / "autoapply.db")
+    services = build_services()
+    services.import_profile()
+    stored = {a.key: a for a in services.answers.list_all()}
+    services.answers.update(stored["profile.city"].id, value="Shelbyville")
+    services.import_profile()
+    saved = load_config()
+    assert saved.profile.city == "Shelbyville" and saved.profile.bio == "x"
+    assert saved.search_criteria.job_titles == ["Role"]
+    location = next(a for a in services.answers.list_all() if a.key == "profile.location")
+    assert location.value == "Shelbyville, IL"                    # follows at once

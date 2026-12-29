@@ -12,6 +12,7 @@ import * as monitorControl from './monitor-control.js';
 import * as watchlist from './watchlist.js';
 import * as platformSplit from './platform-split.js';
 import * as postings from './postings.js';
+import * as jobPreferences from './job-preferences.js';
 import * as needsAnswer from './needs-answer.js';
 import * as legalApprovals from './legal-approvals.js';
 import * as storedInfo from './stored-info.js';
@@ -24,7 +25,7 @@ import * as dashboard from './dashboard.js';
 const SCREEN_MODULES = {
   dashboard: [dashboard, monitorControl],
   watchlist: [watchlist, platformSplit],
-  postings: [postings],
+  postings: [postings, jobPreferences],
   'needs-answer': [needsAnswer, legalApprovals],
   'stored-info': [storedInfo],
   queue: [readyQueue, needsSignin],

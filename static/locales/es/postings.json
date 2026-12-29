@@ -28,5 +28,11 @@
   "visa_offered": "Dice que patrocina visados",
   "only_citizen": "Solo para ciudadanos de EE. UU.",
   "only_resident": "Solo para ciudadanos y residentes permanentes de EE. UU.",
-  "only_clearance": "Exige una autorización de seguridad o poder obtenerla"
+  "only_clearance": "Exige una autorización de seguridad o poder obtenerla",
+  "prefs": {
+    "title": "Qué empleos coinciden",
+    "intro": "Cada empleo se puntúa según esto. Los filtros de abajo reducen después los empleos que coinciden.",
+    "save": "Guardar",
+    "saved": "Guardado. Los empleos se están puntuando de nuevo."
+  }
 }

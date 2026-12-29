@@ -76,15 +76,13 @@ class TestFR017Settings:
         """Settings screen container is present."""
         assert 'id="screen-settings"' in html
 
-    def test_profile_fields(self, html):
-        """Settings has all profile input fields."""
-        profile_fields = [
-            "set-first-name", "set-last-name", "set-email",
-            "set-phone", "set-city", "set-state", "set-zip",
-            "set-country", "set-bio", "set-linkedin", "set-portfolio",
-        ]
-        for field_id in profile_fields:
-            assert f'id="{field_id}"' in html, f"Missing profile field: {field_id}"
+    def test_personal_answers_are_only_on_stored_info(self, html):
+        """Settings asks for nothing that Stored info asks for (#231)."""
+        for field_id in ("set-first-name", "set-email", "set-work-authorization",
+                         "set-eeo-gender", "set-years-experience"):
+            assert f'id="{field_id}"' not in html
+        settings = html[html.index('id="screen-settings"'):]
+        assert "set-min-score" in html and "set-min-score" not in settings
 
     def test_save_settings_button(self, html):
         """Settings has save button."""
