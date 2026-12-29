@@ -1,1 +1,30 @@
-{}
+{
+  "note": "Usted inicia sesión por su cuenta, en la página del propio empleador, en una ventana del navegador que abre AutoApply. AutoApply nunca ve ni guarda su contraseña. Si aún no tiene una cuenta allí, créela usted en esa página.",
+  "loading": "Cargando los inicios de sesión...",
+  "load_failed": "No se pudieron cargar los inicios de sesión: {error}",
+  "retry": "Reintentar",
+  "empty": "Ninguna de las empresas que sigue requiere una cuenta todavía.",
+  "go_to_companies": "Ir a Empresas",
+  "status": {
+    "no_session": "Sesión no iniciada",
+    "signed_in": "Sesión iniciada",
+    "expired": "Sesión caducada",
+    "unknown": "Estado desconocido"
+  },
+  "last_checked": "Última comprobación",
+  "never": "Nunca",
+  "sign_in": "Iniciar sesión",
+  "careers_link": "Abrir la página de empleo",
+  "unavailable": "AutoApply no puede abrir este sitio.",
+  "opening": "Se está abriendo una ventana del navegador. Inicie sesión allí; el estado se actualiza solo aquí.",
+  "opened": "Abriendo la página de inicio de sesión de {name}.",
+  "failed": "{name}: {error}",
+  "status_changed": "{name}: {status}.",
+  "waiting": {
+    "title": "Esperando inicio de sesión",
+    "sign_in": "Iniciar sesión",
+    "resume": "Ya inicié sesión",
+    "dismiss": "Descartar",
+    "announce": "{count} solicitudes esperan inicio de sesión."
+  }
+}
