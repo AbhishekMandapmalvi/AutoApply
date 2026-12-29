@@ -56,6 +56,16 @@ def test_shows_and_saves_by_keyboard(ui_page):
         ui_page.screenshot(path=os.environ["SHOT"])
 
 
+def test_a_location_with_a_comma_stays_one_entry(ui_page):
+    calls = open_settings(ui_page)
+    ui_page.locator("#set-locations-tags input").focus()
+    ui_page.keyboard.type("New York, NY")
+    ui_page.keyboard.press("Enter")
+    ui_page.click("[data-i18n='button.save_settings']")
+    ui_page.wait_for_selector("#settings-saved-msg:not(.hidden)")
+    assert puts(calls)[0]["search_criteria"]["locations"] == ["New York, NY"]
+
+
 @pytest.mark.parametrize("field,value,message", [
     ("#set-min-score", "101", "from 0 to 100"),
     ("#set-min-score", "", "from 0 to 100"),
