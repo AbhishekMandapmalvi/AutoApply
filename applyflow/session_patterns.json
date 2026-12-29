@@ -1,0 +1,15 @@
+{
+  "workday": {
+    "verified": false,
+    "signed_out_selectors": [
+      "input[type=\"password\"]",
+      "[data-automation-id=\"signInSubmitButton\"]",
+      "[data-automation-id=\"createAccountSubmitButton\"]",
+      "[data-automation-id=\"signInLink\"]"
+    ],
+    "signed_in_selectors": [
+      "[data-automation-id=\"utilityButtonSignOut\"]",
+      "[data-automation-id=\"navigationItem-Candidate Home\"]"
+    ]
+  }
+}
