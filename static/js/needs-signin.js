@@ -146,6 +146,8 @@ function render(items) {
   });
 
   els.root.classList.toggle('hidden', !items.length);
+  // The queue is not empty while something waits here (see ready-queue.css).
+  document.getElementById('screen-queue')?.classList.toggle('needs-signin-waiting', !!items.length);
   if (!items.length) showError('');
   if (items.length && items.length !== shown) {
     announce(t('signin.waiting.announce', { count: items.length }));

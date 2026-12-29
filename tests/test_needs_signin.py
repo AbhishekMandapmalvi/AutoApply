@@ -1,18 +1,30 @@
 # ruff: noqa: F811  (imported fixtures are used as parameters)
 """Needs sign-in (#183): the list, the queue around it, the API and the screen.
 
-The session service (#182) is a fake of its contract (SAD 13.4): ``record``
-publishes ``signin_updated`` as the real one does. Queue store and service are real.
+The session service (#182) is the real one, without a window except in the last
+tests, which drive a headless browser over its invented pages. Those prove the
+logic, not that real portal pages are recognised.
 """
 
 from __future__ import annotations
 
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from flask import Flask
 
-from applyflow.browser_session import BrowserError
+from applyflow import session_status
+from applyflow.browser_session import (
+    BrowserBusy,
+    BrowserClosed,
+    BrowserError,
+    BrowserSession,
+)
 from applyflow.models import (
     ItemState,
     NewQueueItem,
@@ -23,41 +35,65 @@ from applyflow.models import (
 )
 from applyflow.needs_signin import NeedsSignin
 from applyflow.queue_service import QueueError
+from applyflow.session_status import CALL_TIMEOUT, WATCH_SECONDS, SessionStatusService
 from applyflow.states import InvalidTransition
+from core.clock import FakeClock
 from core.events import EventBus
-from core.request_guard import DisallowedByRules
 from db.connection import connect
 from db.database import Database
 from db.errors import NotFound
 from db.queue_store import QueueStore
 from routes.signin import signin_bp
 from tests.test_queue_service import FakePreparer, build
-from tests.ui_harness import emit, open_ui, show_screen, ui_browser, ui_page  # noqa: F401
+from tests.ui_harness import ROOT, emit, open_ui, show_screen, ui_browser, ui_page  # noqa: F401
 
 S = ItemState
+PAGES = Path(__file__).parent / "fixtures" / "synthetic" / "workday_session"
 
 
-class FakeSessions:
-    def __init__(self, bus):
-        self.bus = bus
-        self.recorded: list[tuple[int, SessionState]] = []
-        self.fail: Exception | None = None
-        self.opened: list[int] = []
-        self.statuses: list[SessionStatus] = []
+class TabBrowser:
+    """The browser side of the real session service: no window. The sign-in tab
+    counts as closed at the first look."""
 
-    def record(self, company_id, state):
-        if self.fail:
-            raise self.fail
-        self.recorded.append((company_id, state))
-        self.bus.publish("signin_updated", {"company_id": company_id, "status": str(state)})
+    closed = False
+
+    def run_tab(self, name, fn, *, timeout=120.0, reopen=True):
+        raise BrowserClosed("closed")
+
+
+class Watchlist:
+    def __init__(self, *companies):
+        self.companies = {c.id: c for c in companies}
+
+    def get(self, company_id):
+        if company_id not in self.companies:
+            raise NotFound(str(company_id))
+        return self.companies[company_id]
 
     def list_all(self):
-        return self.statuses
+        return list(self.companies.values())
 
-    def open_sign_in(self, company_id):
-        if self.fail:
-            raise self.fail
-        self.opened.append(company_id)
+
+def company(company_id, **over):
+    return SimpleNamespace(**{
+        "id": company_id, "name": f"Company {company_id}", "platform": "workday",
+        "status": "supported", "reason_code": None, "needs_sign_in": True,
+        "board_id": None, "careers_url": "https://example.test/careers", **over})
+
+
+def session_db(path):
+    Database(path)
+    with connect(path) as conn:
+        conn.executemany(
+            "INSERT OR IGNORE INTO watched_companies (id, name, created_at, updated_at) "
+            "VALUES (?, ?, 't', 't')", [(7, "a"), (8, "b"), (9, "c")])
+    return path
+
+
+def session_service(path, bus, watchlist, browser=None):
+    guard = SimpleNamespace(require=lambda url: None, wait_turn=lambda url: None)
+    return SessionStatusService(
+        path, browser or TabBrowser(), watchlist, guard, bus, clock=FakeClock())
 
 
 def new_item(external_id, company_id=7, platform="workday"):
@@ -69,15 +105,13 @@ def new_item(external_id, company_id=7, platform="workday"):
 
 @pytest.fixture
 def parts(tmp_path):
-    Database(tmp_path / "t.db")
-    with connect(tmp_path / "t.db") as conn:
-        conn.executemany(
-            "INSERT INTO watched_companies (id, name, created_at, updated_at) "
-            "VALUES (?, ?, 't', 't')", [(7, "Acme"), (8, "Other")])
-    store = QueueStore(tmp_path / "t.db")
+    path = session_db(tmp_path / "t.db")
+    store = QueueStore(path)
     bus = EventBus()
-    sessions = FakeSessions(bus)
-    return SimpleNamespace(store=store, bus=bus, sessions=sessions,
+    watchlist = Watchlist(
+        company(7), company(8, status="not_monitored_rules", reason_code="challenge_page"))
+    sessions = session_service(path, bus, watchlist)
+    return SimpleNamespace(store=store, bus=bus, sessions=sessions, watchlist=watchlist,
                            needs=NeedsSignin(store, sessions, bus))
 
 
@@ -129,20 +163,24 @@ def test_signin_required_makes_the_company_wait(parts):
     add(parts, "b")
     add(parts, "c", company_id=8)
     assert parts.needs.signin_required(current) == 1
-    assert parts.sessions.recorded == [(7, SessionState.NO_SESSION)]
+    seen = parts.sessions.get(7)
+    assert (seen.state, bool(seen.checked_at)) == (SessionState.NO_SESSION, True)
     assert states(parts) == [S.NEEDS_SIGNIN, S.NEEDS_SIGNIN, S.PREPARED]
     assert parts.store.list_items()[1].reason_code == "sign_in_required"
 
 
-def test_items_without_company_and_session_errors(parts):
+def test_items_without_company_and_session_errors(parts, monkeypatch):
     loose = add(parts, "a", company_id=None)
     assert parts.needs.signin_required(loose) == 0
     parts.needs.signed_in(loose)
-    assert parts.sessions.recorded == []
+    assert parts.sessions.get(7).checked_at is None
 
     current = add(parts, "b", S.NEEDS_SIGNIN)
     add(parts, "c")
-    parts.sessions.fail = RuntimeError("database is locked")
+    def broken(company_id, state):
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(parts.sessions, "record", broken)
     assert parts.needs.signin_required(current) == 1        # logged, not raised
     parts.needs.signed_in(current)
 
@@ -160,9 +198,11 @@ def svc(tmp_path):
     """Two postings of one portal company (ids 1, 2) and one of another board."""
     bus = EventBus()
     service = build(tmp_path, bus=bus)
-    sessions = FakeSessions(bus)
+    sessions = session_service(session_db(tmp_path / "s.db"), bus,
+                               Watchlist(company(7), company(9)))
     service.needs_signin = NeedsSignin(service.store, sessions, bus)
     service.sessions = sessions
+    service.signing_in = sessions.signing_in
     service.preparers["workday"] = PortalPreparer()
     postings = service.postings
     for row_id in (1, 2):
@@ -193,7 +233,7 @@ def test_other_applications_keep_moving(svc):
     svc.open(1)
     svc.run_once()
     assert queue_states(svc) == [S.NEEDS_SIGNIN, S.NEEDS_SIGNIN, S.PREPARING]
-    assert svc.sessions.recorded == [(9, SessionState.NO_SESSION)]
+    assert svc.sessions.get(9).checked_at
     svc.run_once()
     assert queue_states(svc)[2] == S.READY
 
@@ -229,7 +269,7 @@ def test_a_platform_without_accounts_records_no_session(svc):
     svc.open(3, auto_advance=False)
     svc.run_once()
     assert queue_states(svc) == [S.PREPARED, S.PREPARED, S.NEEDS_SIGNIN]
-    assert svc.sessions.recorded == []
+    assert svc.sessions.get(7).checked_at is None
 
 
 @pytest.mark.parametrize("value", [PrepareOutcome.READY, PrepareOutcome.INCOMPLETE])
@@ -239,14 +279,14 @@ def test_a_filled_portal_form_resumes_the_waiting_ones(svc, value):
     svc.open(1)
     svc.run_once()
     assert queue_states(svc)[:2] == [S.READY, S.PREPARED]
-    assert svc.sessions.recorded == [(9, SessionState.SIGNED_IN)]
+    assert svc.sessions.get(9).state == SessionState.SIGNED_IN
 
 
 def test_a_human_check_says_nothing_about_the_session(svc):
     outcome(svc, PrepareOutcome.HUMAN_CHECK)
     svc.open(1)
     svc.run_once()
-    assert svc.sessions.recorded == []
+    assert svc.sessions.get(9).checked_at is None
 
 
 def test_waiting_items_resume_retry_and_dismiss_but_do_not_open(svc):
@@ -274,7 +314,8 @@ def portal_queue(tmp_path, method):
     service = build(tmp_path, bus=bus, preparers={"workday": PortalPreparer()},
                     apply_method=lambda platform: method["value"],
                     has_question_reader=lambda platform: False)
-    service.needs_signin = NeedsSignin(service.store, FakeSessions(bus), bus)
+    sessions = session_service(session_db(tmp_path / "s.db"), bus, Watchlist(company(7)))
+    service.needs_signin = NeedsSignin(service.store, sessions, bus)
     service.preparers["workday"].result = PrepareResult(PrepareOutcome.SIGN_IN_REQUIRED)
     for row_id in (1, 2, 3):
         service.postings.add(row_id, platform="workday")
@@ -313,37 +354,229 @@ def test_app_browser_items_wait_until_the_owner_switches(tmp_path):
         (S.PREPARED, None), (S.PREPARED, None)]
 
 
-# -- the API ------------------------------------------------------------------
+# -- no form takes the keyboard from a sign-in --------------------------------
 
-def company(company_id, **over):
-    return SimpleNamespace(**{
-        "id": company_id, "name": f"Company {company_id}", "platform": "workday",
-        "status": "supported", "reason_code": None,
-        "careers_url": "https://example.test/careers", **over})
+class StaysOpen:
+    """A sign-in tab the owner has open, on a page that says nothing yet."""
+
+    closed = False
+
+    def __init__(self):
+        self.gone: Exception | None = None
+
+    def run_tab(self, name, fn, *, timeout=120.0, reopen=True):
+        if self.gone:
+            raise self.gone
+        return None if reopen else SessionState.UNKNOWN
+
+
+class HeldClock(FakeClock):
+    """Time moves only when a test says so, not while the watch waits."""
+
+    def sleep(self, seconds):
+        time.sleep(0.005)
 
 
 @pytest.fixture
+def signing(svc, tmp_path):
+    """`svc` with a sign-in of company 9 that does not end by itself."""
+    browser = StaysOpen()
+    sessions = svc.sessions
+    sessions.browser, sessions.clock = browser, HeldClock()
+    svc.signing_in = sessions.signing_in
+    yield SimpleNamespace(svc=svc, sessions=sessions, browser=browser)
+    sessions.end_sign_in(9)
+
+
+def finished(sessions):
+    sessions._thread.join(30)
+    return not sessions._thread.is_alive()
+
+
+def test_opening_by_hand_is_refused_with_a_message(signing):
+    svc = signing.svc
+    signing.sessions.open_sign_in(9)
+    for call in (lambda: svc.open(3), svc.open_next):
+        with pytest.raises(QueueError, match="signin_in_progress"):
+            call()
+    assert queue_states(svc) == [S.PREPARED] * 3
+    for locale in ("en", "es"):
+        path = ROOT / "static" / "locales" / locale / "common.json"
+        assert json.loads(path.read_text(encoding="utf-8"))["errors"]["signin_in_progress"]
+
+
+@pytest.mark.parametrize("end", ["tab_closed", "browser_crashed", "time_limit",
+                                 "owner_says_done", "signed_in"])
+def test_every_end_of_a_sign_in_releases_the_queue(signing, end):
+    svc, sessions = signing.svc, signing.sessions
+    sessions.open_sign_in(9)
+    assert sessions.signing_in()
+    if end == "tab_closed":
+        signing.browser.gone = BrowserClosed("closed")
+        assert finished(sessions)
+    elif end == "browser_crashed":
+        signing.browser.gone = BrowserError("crashed")
+        assert finished(sessions)
+    elif end == "time_limit":
+        sessions.clock.advance(WATCH_SECONDS + CALL_TIMEOUT)
+    elif end == "owner_says_done":
+        sessions.end_sign_in(7)                         # another company: no effect
+        assert sessions.signing_in()
+        sessions.end_sign_in(9)
+    else:
+        signing.browser.run_tab = lambda *a, **k: SessionState.SIGNED_IN
+        assert finished(sessions)
+    assert not sessions.signing_in()
+    assert svc.open(3).state == S.PREPARING
+
+
+def test_a_restart_holds_nothing(signing, tmp_path):
+    signing.sessions.open_sign_in(9)
+    again = session_service(signing.sessions.db_path, EventBus(), Watchlist(company(9)))
+    assert not again.signing_in()
+
+
+def test_an_item_being_prepared_waits_and_then_continues(signing):
+    svc = signing.svc
+    svc.open(3)
+    signing.sessions.open_sign_in(9)
+    for _ in range(3):
+        svc.run_once()
+    assert queue_states(svc)[2] == S.PREPARING and svc.browser.reopen == []
+    signing.sessions.end_sign_in(9)
+    svc.run_once()
+    assert queue_states(svc)[2] == S.READY
+
+
+def test_a_refused_form_page_waits_instead_of_failing(signing):
+    """The sign-in starts between the check and the browser thread taking the job."""
+    svc = signing.svc
+    svc.open(3)
+    svc.browser.fail = BrowserBusy("busy")
+    svc.run_once()
+    assert queue_states(svc)[2] == S.PREPARING
+    svc.browser.fail = None
+    svc.run_once()
+    assert queue_states(svc)[2] == S.READY
+
+
+def test_auto_advance_and_approved_items_wait_for_the_sign_in(signing):
+    svc = signing.svc
+    outcome(svc, PrepareOutcome.SIGN_IN_REQUIRED)
+    fill = svc.preparers["workday"].prepare
+
+    def owner_presses_sign_in_meanwhile(page, request):
+        signing.sessions.open_sign_in(9)
+        return fill(page, request)
+
+    svc.preparers["workday"].prepare = owner_presses_sign_in_meanwhile
+    svc.open(1)
+    svc.run_once()
+    svc.run_once()
+    assert queue_states(svc) == [S.NEEDS_SIGNIN, S.NEEDS_SIGNIN, S.PREPARED]
+    signing.sessions.end_sign_in(9)
+    svc.run_once()
+    assert queue_states(svc)[2] == S.PREPARING
+
+    svc.run_once()
+    svc.release(3)
+    signing.sessions.open_sign_in(9)
+    svc._approved.append(3)
+    svc.run_once()
+    assert list(svc._approved) == [3] and queue_states(svc)[2] == S.PREPARED
+    signing.sessions.end_sign_in(9)
+    svc.run_once()
+    assert queue_states(svc)[2] == S.PREPARING
+
+
+# -- real browser and real session service, synthetic pages -------------------
+
+class _Pages(BaseHTTPRequestHandler):
+    def do_GET(self):
+        name = self.path.strip("/") or "sign_in"
+        body = (b"<input id='name'>" if name == "application"
+                else (PAGES / f"{name}.html").read_bytes())
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def site():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Pages)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/"
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def real_browser(tmp_path):
+    browser = BrowserSession(tmp_path / "profile", headless=True)
+    try:
+        browser.run_tab("probe", lambda page: page.close())
+    except BrowserError as e:
+        browser.close()
+        pytest.skip(f"No browser available: {e.__cause__}")
+    yield browser
+    browser.close()
+
+
+def test_sign_in_on_synthetic_pages_holds_the_form_then_resumes(
+        parts, real_browser, site, monkeypatch):
+    monkeypatch.setattr(session_status, "POLL_SECONDS", 0.05)
+    bus = parts.bus
+    sessions = SessionStatusService(
+        parts.sessions.db_path, real_browser, Watchlist(company(7, careers_url=site)),
+        parts.sessions.guard, bus)
+    needs = NeedsSignin(parts.store, sessions, bus)
+    item = add(parts, "a", S.NEEDS_SIGNIN)
+    real_browser.run(lambda page: page.goto(site + "application"))
+
+    sessions.open_sign_in(7)
+    with pytest.raises(BrowserBusy):
+        real_browser.run(lambda page: page.url)
+    # Watching the open form goes on and leaves the sign-in tab in front.
+    assert real_browser.run(lambda page: page.url, reopen=False) == site + "application"
+    real_browser.run_tab("signin", lambda page: page.fill("#password", "x"), reopen=False)
+    assert needs.waiting() == [parts.store.get(item.id)]
+
+    real_browser.run_tab(
+        "signin", lambda page: page.goto(site + "signed_in"), reopen=False)
+    assert finished(sessions)
+    assert parts.store.get(item.id).state == S.PREPARED
+    assert sessions.get(7).state == SessionState.SIGNED_IN
+    assert real_browser.run(lambda page: page.url) == site + "application"
+
+
+@pytest.mark.parametrize("close", ["tab", "browser"])
+def test_closing_the_real_tab_or_browser_releases_the_hold(
+        parts, real_browser, site, monkeypatch, close):
+    monkeypatch.setattr(session_status, "POLL_SECONDS", 0.05)
+    sessions = SessionStatusService(
+        parts.sessions.db_path, real_browser, Watchlist(company(7, careers_url=site)),
+        parts.sessions.guard, parts.bus)
+    sessions.open_sign_in(7)
+    what = (lambda p: p.close()) if close == "tab" else (lambda p: p.context.close())
+    real_browser.run_tab("signin", what, reopen=False)
+    assert finished(sessions)
+    assert not sessions.signing_in()
+    assert real_browser.run(lambda page: page.url) == "about:blank"
+
+
+# -- the API ------------------------------------------------------------------
+
+@pytest.fixture
 def api(parts):
-    companies = {
-        7: company(7),
-        8: company(8, status="not_monitored_rules", reason_code="challenge_page"),
-    }
-
-    def get(company_id):
-        if company_id not in companies:
-            raise NotFound(str(company_id))
-        return companies[company_id]
-
-    parts.sessions.statuses = [
-        SessionStatus(7, SessionState.SIGNED_IN, "f", None, "c"),
-        SessionStatus(8, SessionState.NO_SESSION),
-        SessionStatus(99, SessionState.UNKNOWN),            # removed meanwhile
-    ]
+    parts.sessions.record(7, SessionState.SIGNED_IN)
     app = Flask(__name__)
     app.register_blueprint(signin_bp)
     app.extensions["autoapply"] = SimpleNamespace(
-        watchlist=SimpleNamespace(get=get), sessions=parts.sessions,
-        needs_signin=parts.needs,
+        watchlist=parts.watchlist, sessions=parts.sessions, needs_signin=parts.needs,
         session_report=SimpleNamespace(report=lambda: [{"company_id": 7}]))
     parts.client = app.test_client()
     return parts
@@ -351,31 +584,36 @@ def api(parts):
 
 def test_api_lists_sessions(api):
     body = api.client.get("/api/signin").get_json()
-    assert body["total"] == 3
+    assert body["total"] == 2
     first, second = body["items"]
-    assert first == {
+    assert first["first_seen_at"] and first["checked_at"]
+    assert {k: v for k, v in first.items() if not k.endswith("_at")} == {
         "company_id": 7, "name": "Company 7", "platform": "workday", "status": "signed_in",
-        "first_seen_at": "f", "expired_at": None, "checked_at": "c", "available": True,
-        "careers_url": "https://example.test/careers", "reason": None}
+        "available": True, "careers_url": "https://example.test/careers", "reason": None}
     assert second["available"] is False and second["reason"]
     page = api.client.get("/api/signin?limit=1&offset=1").get_json()
     assert [i["company_id"] for i in page["items"]] == [8]
 
 
+def test_api_skips_a_company_removed_while_listing(api, monkeypatch):
+    monkeypatch.setattr(api.sessions, "list_all",
+                        lambda: [SessionStatus(99, SessionState.UNKNOWN)])
+    assert api.client.get("/api/signin").get_json() == {"items": [], "total": 1}
+
+
 def test_api_open(api):
     response = api.client.post("/api/signin/7/open")
     assert (response.status_code, response.get_json()) == (202, {"success": True})
-    assert api.sessions.opened == [7]
 
 
-@pytest.mark.parametrize("error, status, code", [
-    (NotFound("7"), 404, "not_found"),
-    (DisallowedByRules("no"), 409, "disallowed_by_rules"),
-    (BrowserError("shut down"), 409, "browser_unavailable"),
+@pytest.mark.parametrize("company_id, shut_down, status, code", [
+    (99, False, 404, "not_found"),
+    (8, False, 409, "disallowed_by_rules"),
+    (7, True, 409, "browser_unavailable"),
 ])
-def test_api_open_errors(api, error, status, code):
-    api.sessions.fail = error
-    response = api.client.post("/api/signin/7/open")
+def test_api_open_errors(api, company_id, shut_down, status, code):
+    api.sessions.browser.closed = shut_down
+    response = api.client.post(f"/api/signin/{company_id}/open")
     assert (response.status_code, response.get_json()["code"]) == (status, code)
 
 
@@ -416,7 +654,7 @@ def root(page):
 
 def test_screen_is_hidden_when_nothing_waits(ui_page):
     open_queue(ui_page, [])
-    ui_page.wait_for_load_state("networkidle")
+    ui_page.locator(".ready-queue-empty").wait_for()
     assert root(ui_page).is_hidden()
 
 
@@ -436,6 +674,7 @@ def test_screen_groups_by_company_and_acts(ui_page):
         "POST /api/signin/7/resume": resume,
         "POST /api/queue/2/dismiss": dismiss})
     root(ui_page).locator("section").nth(1).wait_for()
+    assert ui_page.locator(".ready-queue-empty").is_hidden()
     first = root(ui_page).locator("section").nth(0)
     assert first.locator("h4").inner_text() == "Example"
     assert first.locator("li").count() == 2

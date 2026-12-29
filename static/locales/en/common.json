@@ -51,6 +51,7 @@
     "queue_empty": "Nothing is waiting in the queue.",
     "queue_busy": "Another application is being prepared.",
     "item_awaiting_owner": "An application is waiting for you to finish it.",
+    "signin_in_progress": "A sign-in is in progress. Finish signing in, or close the sign-in tab, then try again.",
     "unsupported_platform": "This application platform is not supported yet.",
     "invalid_transition": "This action is not possible in the current state.",
     "evidence_required": "Proof of submission is required.",

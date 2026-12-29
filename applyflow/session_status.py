@@ -55,7 +55,26 @@ class SessionStatusService:
         self._lock = threading.Lock()
         self._stop: threading.Event | None = None       # of the newest sign-in
         self._thread: threading.Thread | None = None
+        self._company: int | None = None                # of the newest sign-in
+        self._deadline = 0.0
         self._patterns: dict | None = None
+        if browser is not None:             # the report only reads
+            browser.hold = self.signing_in
+
+    def signing_in(self) -> bool:
+        """The owner may be typing in the sign-in tab. Ends when the sign-in is seen,
+        the tab or browser closes, the watch fails or is ended, and in any case at a
+        time limit. Kept in memory only, so a restart clears it."""
+        with self._lock:
+            return (self._thread is not None and self._thread.is_alive()
+                    and self._stop is not None and not self._stop.is_set()
+                    and self.clock.monotonic() < self._deadline)
+
+    def end_sign_in(self, company_id: int) -> None:
+        """The owner says they have finished: stop watching that company's sign-in."""
+        with self._lock:
+            if self._company == company_id and self._stop is not None:
+                self._stop.set()
 
     def classify(self, page: Page, platform: str) -> SessionState:   # read only
         patterns = self._load_patterns().get(platform)
@@ -131,6 +150,9 @@ class SessionStatusService:
             if self._stop is not None:
                 self._stop.set()
             stop = self._stop = threading.Event()
+            self._company = company_id
+            # The watch limit, plus the time the tab may wait for the browser.
+            self._deadline = self.clock.monotonic() + WATCH_SECONDS + CALL_TIMEOUT
             self._thread = threading.Thread(
                 target=self._sign_in, args=(company_id, str(company.platform), url, stop),
                 name="signin", daemon=True)

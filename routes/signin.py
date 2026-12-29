@@ -73,6 +73,7 @@ def open_sign_in(company_id: int):
 @signin_bp.route("/api/signin/<int:company_id>/resume", methods=["POST"])
 def resume(company_id: int):
     services().watchlist.get(company_id)                # NotFound -> 404
+    services().sessions.end_sign_in(company_id)         # lets the queue go on
     return jsonify({"resumed": services().needs_signin.resume(company_id)})
 
 
