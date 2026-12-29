@@ -259,3 +259,101 @@ def test_close_shuts_down_and_sign_ins_survive(session, profile, site):
         assert [c["name"] for c in cookies] == ["signed_in"]
     finally:
         restarted.close()
+
+
+# -- a second tab (#182) -------------------------------------------------------
+
+@pytest.fixture
+def tabbed(tmp_path):
+    browser = BrowserSession(tmp_path / "profile", headless=True)
+    try:
+        browser.run_tab("probe", lambda page: None)
+    except BrowserError as e:
+        browser.close()
+        pytest.skip(f"No browser available: {e.__cause__}")
+    yield browser
+    browser.close()
+
+
+def test_tab_is_a_second_page_and_leaves_the_first_alone(tabbed, site):
+    # A tab that started the browser must not look like a form run() had open.
+    assert not tabbed.is_open()
+    with pytest.raises(BrowserClosed):
+        tabbed.run(lambda page: None, reopen=False)
+
+    assert tabbed.run(lambda page: _fill(page, site)) == "Ada"
+    main = tabbed.run(lambda page: page)
+    tab = tabbed.run_tab("signin", lambda page: (page.goto(site), page)[1])
+    assert tab is not main
+    assert tabbed.run_tab("signin", lambda page: page, reopen=False) is tab
+    assert tabbed.run(lambda page: (page is main, page.input_value("#name"))) == (True, "Ada")
+
+    tabbed.run_tab("signin", lambda page: page.close())
+    with pytest.raises(BrowserClosed):
+        tabbed.run_tab("signin", lambda page: None, reopen=False)
+    assert tabbed.run(lambda page: page.input_value("#name"), reopen=False) == "Ada"
+    assert tabbed.run_tab("signin", lambda page: page is not tab)
+
+
+def test_closing_the_first_page_leaves_the_tab(tabbed, site):
+    tabbed.run(lambda page: page.goto(site))
+    tab = tabbed.run_tab("signin", lambda page: page)
+    tabbed.run(lambda page: page.close())
+    with pytest.raises(BrowserClosed):
+        tabbed.run(lambda page: None, reopen=False)
+    assert tabbed.run_tab("signin", lambda page: page, reopen=False) is tab
+    assert tabbed.run(lambda page: _fill(page, site)) == "Ada"
+
+
+def test_tab_errors(tabbed, site):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    with pytest.raises(BrowserClosed):
+        tabbed.run_tab("never", lambda page: None, reopen=False)
+
+    def missing(page):
+        page.goto(site)
+        page.click("#nothing", timeout=200)
+
+    with pytest.raises(PlaywrightTimeout):      # not taken for a closed page
+        tabbed.run_tab("signin", missing)
+
+    def closed_under_us(page):
+        page.close()
+        page.fill("#name", "x")
+
+    with pytest.raises(BrowserClosed):
+        tabbed.run_tab("signin", closed_under_us)
+
+
+def test_run_brings_its_page_forward_only_when_opening_one(tmp_path, monkeypatch):
+    seen = []
+
+    class Page:
+        def bring_to_front(self):
+            seen.append("front")
+
+        def is_closed(self):
+            return False
+
+    browser = BrowserSession(tmp_path / "profile", headless=True)
+    monkeypatch.setattr(browser, "_check_alive", lambda: None)
+    browser._page = Page()
+    browser.run(lambda page: None)
+    assert seen == []                       # no tab has ever been opened
+    browser._had_tab = True
+    browser.run(lambda page: None, reopen=False)
+    assert seen == []                       # polling never takes the focus
+    browser.run(lambda page: None)
+    assert seen == ["front"]
+    browser._page = None
+    browser.close()
+
+
+def test_closed_property(tmp_path):
+    browser = BrowserSession(tmp_path / "profile", headless=True)
+    assert not browser.closed
+    browser.close()
+    assert browser.closed
+    with pytest.raises(BrowserError):
+        browser.run_tab("signin", lambda page: None)
