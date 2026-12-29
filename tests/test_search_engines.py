@@ -689,7 +689,7 @@ class TestLinkedInApplier:
         page.query_selector.side_effect = qs
         applier = LinkedInApplier(page)
         applier._fill_form_fields(_make_profile(phone_full="+1-555-1234"))
-        assert phone_input.type.call_count == len("+1-555-1234")
+        phone_input.fill.assert_called_once_with("+1-555-1234")
 
     @patch("bot.apply.base.time.sleep")
     def test_upload_resume(self, _sleep):
@@ -830,8 +830,8 @@ class TestIndeedApplier:
         page.query_selector.side_effect = qs
         applier = IndeedApplier(page)
         applier._fill_form_fields(_make_profile(full_name="John", email="j@test.com"))
-        assert name_input.type.call_count == len("John")
-        assert email_input.type.call_count == len("j@test.com")
+        name_input.fill.assert_called_once_with("John")
+        email_input.fill.assert_called_once_with("j@test.com")
 
 
 class TestIndeedApplierRegistration:

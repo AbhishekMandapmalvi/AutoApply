@@ -185,11 +185,11 @@ class TestWorkdayFormFields:
         applier = WorkdayApplier(page)
         profile = _make_profile(first_name="Alice", email="alice@test.com")
         applier._fill_my_information(profile)
-        assert first_input.type.call_count == len("Alice")
-        assert email_input.type.call_count == len("alice@test.com")
+        first_input.fill.assert_called_once_with("Alice")
+        email_input.fill.assert_called_once_with("alice@test.com")
 
     @patch("bot.apply.base.time.sleep")
-    def test_fill_my_information_skips_prefilled(self, _sleep):
+    def test_fill_my_information_overwrites_prefilled(self, _sleep):
         page = _make_page()
         first_input = MagicMock()
         first_input.is_visible.return_value = True
@@ -203,7 +203,7 @@ class TestWorkdayFormFields:
         page.query_selector.side_effect = qs
         applier = WorkdayApplier(page)
         applier._fill_my_information(_make_profile())
-        first_input.type.assert_not_called()
+        first_input.fill.assert_called_once_with(_make_profile().first_name)
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_my_experience_uploads_resume(self, _sleep):
@@ -275,7 +275,7 @@ class TestWorkdayScreeningAnswers:
         profile = _make_profile(screening_answers={"work_authorization": "Yes"})
         applier = WorkdayApplier(page)
         applier._answer_screening_questions(profile)
-        assert inp.type.call_count == len("Yes")
+        inp.fill.assert_called_once_with("Yes")
 
     @patch("bot.apply.base.time.sleep")
     def test_answer_screening_no_answers(self, _sleep):
@@ -447,7 +447,7 @@ class TestWorkdayAuth:
         applier = WorkdayApplier(page)
         applier._handle_auth_page(profile)
 
-        assert email_input.type.call_count == len("test@corp.com")
+        email_input.fill.assert_called_once_with("test@corp.com")
         signin_btn.click.assert_called_once()
 
     @patch("bot.apply.base.time.sleep")
@@ -680,7 +680,7 @@ class TestWorkdayCoverageGaps:
         )
         applier = WorkdayApplier(page)
         applier._handle_auth_page(profile)
-        assert pw_input.type.call_count == len("s3cret")
+        pw_input.fill.assert_called_once_with("s3cret")
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_my_information_skips_empty_value(self, _sleep):
@@ -899,8 +899,8 @@ class TestAshbyFormFields:
         applier = AshbyApplier(page)
         profile = _make_profile(full_name="Alice Smith", email="alice@test.com")
         applier._fill_form_fields(profile)
-        assert name_input.type.call_count == len("Alice Smith")
-        assert email_input.type.call_count == len("alice@test.com")
+        name_input.fill.assert_called_once_with("Alice Smith")
+        email_input.fill.assert_called_once_with("alice@test.com")
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_linkedin_url(self, _sleep):
@@ -918,10 +918,10 @@ class TestAshbyFormFields:
         applier = AshbyApplier(page)
         profile = _make_profile(linkedin_url="https://linkedin.com/in/alice")
         applier._fill_form_fields(profile)
-        assert li_input.type.call_count == len("https://linkedin.com/in/alice")
+        li_input.fill.assert_called_once_with("https://linkedin.com/in/alice")
 
     @patch("bot.apply.base.time.sleep")
-    def test_skips_prefilled_fields(self, _sleep):
+    def test_overwrites_prefilled_fields(self, _sleep):
         page = _make_page()
         inp = MagicMock()
         inp.is_visible.return_value = True
@@ -929,7 +929,7 @@ class TestAshbyFormFields:
         page.query_selector.return_value = inp
         applier = AshbyApplier(page)
         applier._fill_form_fields(_make_profile())
-        inp.type.assert_not_called()
+        inp.fill.assert_any_call(_make_profile().full_name)
 
 
 class TestAshbyResumeUpload:
@@ -1037,7 +1037,7 @@ class TestAshbyCustomQuestions:
         profile = _make_profile(screening_answers={"years of experience": "5"})
         applier = AshbyApplier(page)
         applier._answer_custom_questions(profile)
-        assert inp.type.call_count == len("5")
+        inp.fill.assert_called_once_with("5")
 
     @patch("bot.apply.base.time.sleep")
     def test_answer_select(self, _sleep):
@@ -1165,7 +1165,7 @@ class TestAshbyCoverageGaps:
         profile = _make_profile(portfolio_url="https://janedoe.dev")
         applier = AshbyApplier(page)
         applier._fill_form_fields(profile)
-        assert portfolio_input.type.call_count == len("https://janedoe.dev")
+        portfolio_input.fill.assert_called_once_with("https://janedoe.dev")
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_location_field(self, _sleep):
@@ -1184,7 +1184,7 @@ class TestAshbyCoverageGaps:
         profile = _make_profile(location="New York, NY")
         applier = AshbyApplier(page)
         applier._fill_form_fields(profile)
-        assert loc_input.type.call_count == len("New York, NY")
+        loc_input.fill.assert_called_once_with("New York, NY")
 
     @patch("bot.apply.base.time.sleep")
     def test_custom_questions_label_exception(self, _sleep):

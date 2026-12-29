@@ -22,7 +22,11 @@ class IndeedApplier(BaseApplier):
 
         logger.info("Indeed: applying to %s at %s", job.raw.title, job.raw.company)
         self._safe_goto(job.raw.apply_url)
-        self._random_pause(1, 3)
+        self._wait_for(
+            "button#indeedApplyButton, button[id*='indeedApply'], "
+            ".jobsearch-IndeedApplyButton-newDesign, button[aria-label*='Apply now']",
+            timeout=8000,
+        )
 
         if self._detect_captcha():
             return ApplyResult(
@@ -50,8 +54,7 @@ class IndeedApplier(BaseApplier):
                 error_message="Apply button not found",
             )
 
-        apply_btn.click()
-        self._random_pause(2, 3)
+        self._click_and_wait_for_change(apply_btn)
 
         if "indeed.com" not in page.url:
             return ApplyResult(
@@ -77,23 +80,23 @@ class IndeedApplier(BaseApplier):
                 ])
 
             # Check for final submit
-            if self._safe_click(
+            submit_selector = (
                 "button[aria-label*='Submit'], "
                 "button.ia-continueButton[type='submit'], "
-                "button[id*='submit']",
-                timeout=2000,
-            ):
-                self._random_pause(2, 4)
+                "button[id*='submit']"
+            )
+            if self._safe_click(submit_selector, timeout=2000):
+                # Do not leave the page while the submission is still in flight
+                self._wait_for(submit_selector, timeout=self.SUBMIT_TIMEOUT, state="hidden")
                 return ApplyResult(success=True)
 
-            if self._safe_click(
+            if not self._safe_click(
                 "button.ia-continueButton, "
                 "button[aria-label*='Continue'], "
                 "button[id*='continue']",
                 timeout=2000,
+                wait_for_change=True,
             ):
-                self._random_pause(1, 2)
-            else:
                 break
 
         return ApplyResult(

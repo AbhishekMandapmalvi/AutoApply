@@ -26,7 +26,10 @@ class GreenhouseApplier(BaseApplier):
     ) -> ApplyResult:
         logger.info("Greenhouse: applying to %s at %s", job.raw.title, job.raw.company)
         self._safe_goto(job.raw.apply_url)
-        self._random_pause(1, 3)
+        self._wait_for(
+            "a#apply_button, a[href*='#app'], button[id*='apply'], "
+            "#first_name, input[name*='first_name']"
+        )
 
         if self._detect_captcha():
             return ApplyResult(
@@ -42,7 +45,7 @@ class GreenhouseApplier(BaseApplier):
             "a.btn[href*='apply']",
             timeout=3000,
         )
-        self._random_pause(1, 2)
+        self._wait_for("#first_name, input[name*='first_name']")
 
         # Fill personal info
         self._fill_form_fields(profile)
@@ -58,8 +61,6 @@ class GreenhouseApplier(BaseApplier):
 
         # Fill cover letter
         self._fill_cover_letter(cover_letter_text)
-
-        self._random_pause(0.5, 1)
 
         # Submit the form
         submit_btn = self._wait_and_query(
@@ -77,12 +78,11 @@ class GreenhouseApplier(BaseApplier):
             )
 
         submit_btn.click()
-        self._random_pause(2, 4)
 
         # Check for errors after submission
         error_el = self._wait_and_query(
             ".field_with_errors, .error, #application_errors",
-            timeout=3000,
+            timeout=self.SUBMIT_TIMEOUT,
         )
         if error_el and error_el.is_visible():
             error_text = error_el.inner_text()[:200]
@@ -124,4 +124,3 @@ class GreenhouseApplier(BaseApplier):
         )
         if textarea and textarea.is_visible() and not textarea.input_value():
             textarea.fill(text)
-            self._random_pause(0.5, 1)

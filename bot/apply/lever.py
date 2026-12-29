@@ -30,7 +30,11 @@ class LeverApplier(BaseApplier):
 
         logger.info("Lever: applying to %s at %s", job.raw.title, job.raw.company)
         self._safe_goto(apply_url)
-        self._random_pause(1, 3)
+        self._wait_for(
+            "form.application-form, form[action*='apply'], "
+            ".application-form, form.postings-form",
+            timeout=8000,
+        )
 
         if self._detect_captcha():
             return ApplyResult(
@@ -62,7 +66,6 @@ class LeverApplier(BaseApplier):
             ])
 
         self._fill_cover_letter(cover_letter_text)
-        self._random_pause(0.5, 1)
 
         # Submit the form
         submit_btn = self._wait_and_query(
@@ -80,12 +83,11 @@ class LeverApplier(BaseApplier):
             )
 
         submit_btn.click()
-        self._random_pause(2, 4)
 
         # Check for errors
         error_el = self._wait_and_query(
             ".application-error, .error-message, .form-error",
-            timeout=3000,
+            timeout=self.SUBMIT_TIMEOUT,
         )
         if error_el and error_el.is_visible():
             error_text = error_el.inner_text()[:200]
@@ -133,4 +135,3 @@ class LeverApplier(BaseApplier):
         )
         if textarea and textarea.is_visible() and not textarea.input_value():
             textarea.fill(text)
-            self._random_pause(0.5, 1)

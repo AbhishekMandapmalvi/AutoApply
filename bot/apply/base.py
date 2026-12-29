@@ -6,7 +6,6 @@ Implements: FR-046 (applier abstraction), FR-086 (portal auth integration).
 from __future__ import annotations
 
 import logging
-import random
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -45,6 +44,10 @@ class BaseApplier(ABC):
     ELEMENT_TIMEOUT: int = 5000
     # Default timeout (ms) for page navigation
     NAV_TIMEOUT: int = 30000
+    # Timeout (ms) for the outcome of a submit click to show up
+    SUBMIT_TIMEOUT: int = 7000
+    # Timeout (ms) for an uploaded file name to appear on the page
+    UPLOAD_TIMEOUT: int = 3000
 
     def __init__(self, page) -> None:
         self.page = page
@@ -118,16 +121,6 @@ class BaseApplier(ABC):
             success=False, error_message="All retry attempts exhausted",
         )
 
-    def _human_type(self, locator, text: str) -> None:
-        """Type text character by character with human-like delays."""
-        for char in text:
-            locator.type(char)
-            time.sleep(random.uniform(0.03, 0.08))
-
-    def _random_pause(self, min_s: float = 0.5, max_s: float = 2.0) -> None:
-        """Sleep for a random duration to mimic human behavior."""
-        time.sleep(random.uniform(min_s, max_s))
-
     def _detect_captcha(self) -> bool:
         """Check if a CAPTCHA challenge is present on the page."""
         captcha_indicators = [
@@ -157,6 +150,37 @@ class BaseApplier(ABC):
         except Exception:
             return None
 
+    def _wait_for(
+        self, selector: str, timeout: int | None = None, state: str = "visible",
+    ) -> bool:
+        """Wait for an element to reach ``state``. Returns False on timeout."""
+        try:
+            self.page.wait_for_selector(
+                selector, timeout=timeout or self.ELEMENT_TIMEOUT, state=state,
+            )
+            return True
+        except Exception as e:
+            logger.debug("Element did not become %s (%s): %s", state, selector, e)
+            return False
+
+    def _click_and_wait_for_change(self, element: Any) -> None:
+        """Click, then wait until the page text differs from before the click.
+
+        Used for buttons that advance a form or open a new view, where no
+        single element marks the next state.
+        """
+        before = self.page.evaluate("() => document.body.innerText")
+        element.click()
+        try:
+            self.page.wait_for_function(
+                "before => !!document.body && document.body.innerText !== before",
+                arg=before,
+                timeout=self.ELEMENT_TIMEOUT,
+            )
+            self.page.wait_for_load_state("domcontentloaded")
+        except Exception as e:
+            logger.debug("Page did not change after click: %s", e)
+
     def _safe_fill(self, selector: str, value: str, clear_first: bool = True) -> bool:
         """Find an element, optionally clear it, then fill. Returns True if filled."""
         if not value:
@@ -164,17 +188,11 @@ class BaseApplier(ABC):
         el = self.page.query_selector(selector)
         if not el or not el.is_visible():
             return False
-        if clear_first:
-            current = el.input_value()
-            if current and current == value:
-                return False  # already has correct value
-            if current:
-                el.fill("")  # clear before filling
-        if not el.input_value():
-            self._human_type(el, value)
-            self._random_pause(0.2, 0.5)
-            return True
-        return False
+        current = el.input_value()
+        if current and (current == value or not clear_first):
+            return False  # already correct, or must not be overwritten
+        el.fill(value)  # replaces any existing value
+        return True
 
     def _safe_upload(self, resume_path: Path, selectors: str | list[str]) -> bool:
         """Upload a file via file input. Returns True if uploaded successfully."""
@@ -185,17 +203,34 @@ class BaseApplier(ABC):
             if file_input:
                 try:
                     file_input.set_input_files(str(resume_path))
-                    self._random_pause(1, 2)
+                    self._wait_for_upload(resume_path.name)
                     logger.debug("Resume uploaded via %s", selector)
                     return True
                 except Exception as e:
                     logger.warning("Resume upload failed via %s: %s", selector, e)
         return False
 
-    def _safe_click(self, selector: str, timeout: int | None = None) -> bool:
+    def _wait_for_upload(self, filename: str) -> None:
+        """Wait for the page to show the uploaded file's name."""
+        try:
+            self.page.wait_for_function(
+                "name => document.body.innerText.includes(name)",
+                arg=filename,
+                timeout=self.UPLOAD_TIMEOUT,
+            )
+        except Exception as e:
+            # Some forms never echo the name; the file is already attached.
+            logger.debug("Uploaded file name not shown on the page: %s", e)
+
+    def _safe_click(
+        self, selector: str, timeout: int | None = None, wait_for_change: bool = False,
+    ) -> bool:
         """Wait for a button/element and click it. Returns True if clicked."""
         el = self._wait_and_query(selector, timeout=timeout or 3000)
         if el and el.is_visible():
-            el.click()
+            if wait_for_change:
+                self._click_and_wait_for_change(el)
+            else:
+                el.click()
             return True
         return False
