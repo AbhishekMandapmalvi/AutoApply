@@ -689,5 +689,5 @@ submitted. Exit checks (#133, #185, #190, #193, #196-#198) are open.
 | Ashby, Lever preparers (#177, #179) | US-015 | SPIKE ashby, lever | `applyflow/preparers/` | `test_preparer_ashby.py`, `test_preparer_lever.py` | `platforms.md` | review pending (#186) | ⚠️ unverified on real forms |
 | FR-032-100, 101 | US-023 | SAD §13 | `monitor/feeds/workday.py` | `test_feed_workday.py` | `platforms.md` | review pending (#189) | ✅ |
 | FR-032-102..112 | US-021, 022 | SAD §13 | `applyflow/session_status.py`, `applyflow/needs_signin.py`, `routes/signin.py` | `test_session_status.py`, `test_needs_signin.py`, `test_signin_panel_ui.py`, `test_session_report.py` | `signing-in.md` | review pending (#189) | ⚠️ detection unverified |
-| FR-032-113, 114 | US-021 | SAD §13 | Workday preparer (#184) | with #184 | `platforms.md` | review pending (#189) | ❌ not in this tree at time of writing |
+| FR-032-113, 114 | US-021 | SAD §13 | `applyflow/preparers/workday.py` | `test_preparer_workday.py` | `platforms.md` | review pending (#189) | ⚠️ synthetic pages only |
 | NFR-032-01..09 | — | SAD | all of the above | suite | — | SEC m0-m3 | ✅ |

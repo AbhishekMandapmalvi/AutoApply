@@ -10,7 +10,8 @@ check your email for the employer's confirmation.
 A matching, open job you have not dismissed or applied to, from a board you have confirmed, when:
 
 - you apply to that platform in the **app's browser** and the questions are all answered (for
-  Ashby and Lever, whose questions are not known in advance, they are queued anyway); or
+  Ashby, Lever and Workday, whose questions are not known in advance, they are queued anyway);
+  or
 - you apply in **your own browser** and the questions are all answered or not known in advance.
 
 A job with unanswered questions waits on **Needs answers**. **Check for new** looks again at once.
@@ -44,7 +45,8 @@ The app cannot see your browser. It records only what you say.
 1. Choose **Open**, or **Open next**. A browser window opens and the form is filled.
 2. Check **every** field. Fields listed under **Still to fill in** are yours to complete, and any
    human check is yours to solve.
-3. Press the site's Submit button. The app never presses it.
+3. Press the site's Submit button. The app never presses it. (On Workday the app does press the
+   buttons that move between steps; see [Platforms](platforms.md#workday).)
 4. The app watches the page. If it recognises a confirmation, it saves its text and a screenshot
    and marks the entry **Applied**.
 

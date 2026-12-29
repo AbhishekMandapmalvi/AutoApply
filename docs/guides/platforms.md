@@ -50,9 +50,13 @@ Submit. An application sent from your own browser is an ordinary one.
 - **Monitoring:** only from a sitemap the employer's own `robots.txt` names; titles and places
   come from page addresses. Tested on one saved real sitemap. An employer that shows a human
   check or refuses access is marked **Not monitored**.
-- **Applying:** you need an account with that employer, and you apply in your own browser. If you
-  choose the app's browser where the setting offers it, expect to check and complete the form
-  yourself. See [Signing in](signing-in.md), whose status detection is also unverified.
+- **Applying:** you need an account with that employer, and by default you apply in your own
+  browser.
+- If you choose the app's browser, the app presses **Apply** (or **Apply Manually**), fills the
+  steps it recognises and moves on with **Next**, **Continue** or **Save and Continue**, which
+  may save a draft in your Workday account. It stops before Submit, and at any step it does not
+  recognise. This has been run only on pages written for its tests, never on a signed-in Workday
+  page: watch it and check every step. You [sign in](signing-in.md) yourself first.
 
 ## Human checks
 
