@@ -6,8 +6,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Career-site monitoring replaces the LinkedIn and Indeed bot (TASK-032). No real application has
+been submitted with this version yet. Form filling on Ashby, Lever and Workday and all
+confirmation recognition are unverified.
+
+### Added
+- Watch companies on Greenhouse, Ashby, Lever and Workday, with scoring, postings screen and
+  platform report.
+- Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
+- Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
+  the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or
+  your own statement.
+- Sign-in status for employer accounts; you sign in yourself.
+- A request guard: site rules, pacing and no working around human checks.
+- Guides: first day, monitoring, stored information, ready queue, platforms, signing in,
+  outbound requests; a new API reference.
+
+### Removed
+- LinkedIn and Indeed search and apply, the old bot loop, scheduling, apply modes and
+  unattended submission.
+
+### Changed
+- The resume builder and desktop packaging are frozen.
+- Experience files are no longer read by anything in the app.
+
 ### Security
-- **Stored portal passwords removed (TASK-032)**: AutoApply no longer stores or types job-portal passwords and no longer creates portal accounts. On first start, saved portal credentials are deleted from the database and the OS keyring, and `workday_password` is dropped from screening answers. If the keyring cannot be reached, removal is retried on the next start. When a portal needs a sign-in, the bot says so and waits for you to sign in yourself. (#122)
+- **Stored portal passwords removed (TASK-032)**: AutoApply no longer stores or types job-portal passwords and no longer creates portal accounts. On first start, saved portal credentials are deleted from the database and the OS keyring, and `workday_password` is dropped from screening answers. If the keyring cannot be reached, removal is retried on the next start. When a portal needs a sign-in, you sign in yourself. (#122)
 - The portal credential API and the password fields in the dashboard are gone. Passwords may still exist in your own backups of the data folder; change any password you reused.
 
 ## [2.4.1] - 2026-03-13

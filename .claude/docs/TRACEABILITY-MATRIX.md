@@ -665,3 +665,29 @@ FR-027 and FR-029 marked N/A (deprecated). See rows above.
 | FR-FIX-09 | Issue #96 | — | `.github/workflows/release.yml` | CI release workflow | — | CHANGELOG §2.4.1 | — | ✅ |
 | FR-FIX-10 | Issue #97 | FR-090 | `run.py` | `test_run.py::TestFrozenGUIDefault` (3 tests) | — | CHANGELOG §2.4.1 | — | ✅ |
 | FR-FIX-11 | Issue #98 | FR-047 | `bot/apply/linkedin.py` | `test_appliers_coverage.py::TestLinkedInUploadResumeException::test_external_application_detected` | — | CHANGELOG §2.4.1 | — | ✅ |
+
+### TASK-032 — Career-site monitoring (M0-M4, M6)
+
+Requirements are in `SRS-TASK-032-career-site-monitoring.md`, design in the SAD. ✅ means source
+and automated tests exist; it does not mean proven on live sites. No real application has been
+submitted. Exit checks (#133, #185, #190, #193, #196-#198) are open.
+
+| Req ID | User Story | Design Ref | Source Files | Tests (`tests/`) | Docs (`docs/guides/`) | Security | Status |
+|--------|------------|------------|--------------|------------------|-----------------------|----------|--------|
+| FR-032-001..006 | US-002 | SAD §2.1 | `core/request_guard.py` | `test_request_guard.py`, `test_outbound_calls.py` | `outbound-requests.md` | SEC m0 | ✅ |
+| FR-032-007, 008 | US-002, 003 | SAD | `db/database.py`, `applyflow/browser_session.py` | `test_portal_auth.py`, `test_browser_session.py` | `setup.md`, `platforms.md` | SEC m0 | ✅ |
+| FR-032-009 | US-001 | SAD §7-8 | `static/js/live.js` | `test_socket_indicator.py` | — | SEC m0 | ✅ |
+| FR-032-010..013 | US-004 | SAD §5-6 | `db/watchlist_store.py`, `monitor/resolver.py`, `routes/watchlist.py`, `static/js/watchlist.js` | `test_watchlist_*.py`, `test_resolver.py`, `test_board_lookup.py` | `monitoring.md` | SEC m1 | ⚠️ unattended switch stored only |
+| FR-032-014 | US-009 | SAD §6 | `routes/reports.py` | `test_platform_split.py` | `monitoring.md` | SEC m1 | ✅ |
+| FR-032-020..025 | US-005, 008 | SAD §5.3 | `monitor/` | `test_poller.py`, `test_feed_*.py`, `test_monitor_service.py`, `test_postings_store.py` | `monitoring.md` | SEC m1 | ✅ |
+| FR-032-030, 031 | US-006 | SAD | `core/filter.py`, `core/rescoring.py` | `test_filter.py`, `test_rescoring.py` | `scoring.md` | SEC m1 | ✅ |
+| FR-032-040..042 | US-007 | SAD §5.7 | `db/applications_store.py`, `applyflow/evidence.py` | `test_app_manual_entry.py`, `test_evidence.py` | `ready-queue.md` | SEC m3 | ✅ |
+| FR-032-050..057 | US-010..012, 014 | SAD §5.4-5.5 | `answers/`, `routes/answers.py`, `routes/needs_answer.py` | `test_answers_*.py`, `test_matching.py`, `test_coverage.py`, `test_needs_answer.py`, `test_resume_file.py` | `stored-information.md` | SEC m2 | ✅ |
+| FR-032-060 | US-013 | SAD | `answers/legal.py`, `routes/legal.py` | `test_legal_approvals.py` | `stored-information.md` | SEC m2 | ✅ |
+| FR-032-070..076 | US-015..017 | SAD §3, 5.7 | `applyflow/`, `routes/queue.py`, `static/js/ready-queue.js` | `test_queue_*.py`, `test_apply_states.py`, `test_preparer_greenhouse.py`, `test_ready_queue_ui.py` | `ready-queue.md` | SEC m3 | ⚠️ confirmation patterns unverified |
+| Own-browser apply (#203) | US-015 | SAD | `applyflow/answer_sheet.py`, `routes/answer_sheet.py`, `static/js/answer-sheet.js` | `test_answer_sheet*.py` | `ready-queue.md` | — | ✅ |
+| Ashby, Lever preparers (#177, #179) | US-015 | SPIKE ashby, lever | `applyflow/preparers/` | `test_preparer_ashby.py`, `test_preparer_lever.py` | `platforms.md` | review pending (#186) | ⚠️ unverified on real forms |
+| FR-032-100, 101 | US-023 | SAD §13 | `monitor/feeds/workday.py` | `test_feed_workday.py` | `platforms.md` | review pending (#189) | ✅ |
+| FR-032-102..112 | US-021, 022 | SAD §13 | `applyflow/session_status.py`, `applyflow/needs_signin.py`, `routes/signin.py` | `test_session_status.py`, `test_needs_signin.py`, `test_signin_panel_ui.py`, `test_session_report.py` | `signing-in.md` | review pending (#189) | ⚠️ detection unverified |
+| FR-032-113, 114 | US-021 | SAD §13 | Workday preparer (#184) | with #184 | `platforms.md` | review pending (#189) | ❌ not in this tree at time of writing |
+| NFR-032-01..09 | — | SAD | all of the above | suite | — | SEC m0-m3 | ✅ |
