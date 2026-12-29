@@ -19,6 +19,7 @@ FIELDS = {
     "id", "name", "careers_url", "platform", "board_id", "status", "reason_code", "reason",
     "needs_sign_in", "enabled", "unattended_submit", "last_polled_at", "last_poll_ok",
     "last_error_code", "created_at", "updated_at",
+    "found_by", "retry_at", "board_unconfirmed", "board_url",
 }
 
 

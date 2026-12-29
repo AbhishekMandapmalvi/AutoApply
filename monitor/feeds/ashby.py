@@ -96,6 +96,15 @@ def _utc(value: str) -> str | None:
         return None
 
 
+def _locations(job: dict[str, Any]) -> str:
+    """The main location and every secondary one, joined with "; "."""
+    secondary = job.get("secondaryLocations")
+    names = [_text(job, "location")]
+    if isinstance(secondary, list):
+        names += [_text(item, "location") for item in secondary if isinstance(item, dict)]
+    return "; ".join(dict.fromkeys(name for name in names if name))
+
+
 def _record(board_id: str, job: dict[str, Any]) -> PostingRecord:
     posting_id, title, url = _text(job, "id"), _text(job, "title"), _text(job, "jobUrl")
     apply_url = _text(job, "applyUrl") or url
@@ -112,7 +121,7 @@ def _record(board_id: str, job: dict[str, Any]) -> PostingRecord:
         title=title,
         url=url,
         apply_url=apply_url,
-        location=_text(job, "location"),
+        location=_locations(job),
         department=_text(job, "department") or _text(job, "team"),
         published_at=_utc(_text(job, "publishedAt")),
         description_text=description,

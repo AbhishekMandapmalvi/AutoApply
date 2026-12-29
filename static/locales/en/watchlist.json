@@ -40,5 +40,10 @@
   "added": "Added {name}.",
   "saved": "Saved {name}.",
   "removed": "Removed {name}.",
-  "starting_loaded": "Starting list loaded: {added} added, {skipped} already listed."
+  "starting_loaded": "Starting list loaded: {added} added, {skipped} already listed.",
+  "guessed": "Job board guessed from the name, please check. If it is the wrong company, edit it and enter the careers page address. Its jobs are not queued to apply until you confirm.",
+  "confirm_board": "Yes, this is the right board",
+  "open_board": "Open the job board",
+  "board_confirmed": "Confirmed the job board of {name}.",
+  "retry_at": "The lookup will be tried again after {when}."
 }
