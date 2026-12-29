@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from typing import Any
 
 from flask import Blueprint, jsonify, request
 
+from core.job_facets import COUNTRY_CODES, LEVELS, SPONSORSHIP, read_sponsorship
 from db.errors import NotFound
+from db.postings_search import UNSTATED, JobFilter
 from db.postings_store import DECISIONS, STATES
 from monitor.models import Posting
 from routes.common import api_error, json_body, page_args, services
@@ -17,6 +20,7 @@ logger = logging.getLogger(__name__)
 postings_bp = Blueprint("postings", __name__)
 
 MAX_SEEN_IDS = 200
+MAX_FILTER_TEXT = 100
 _FILTERS: dict[str, dict[str, Any]] = {
     "state": {value: value for value in (*STATES, "open")},
     "decision": {value: value for value in DECISIONS},
@@ -60,6 +64,10 @@ def _with_limits(postings: list[Posting]) -> list[dict[str, Any]]:
     for posting in postings:
         hold = reached.get(posting.company_name)
         data = _posting_json(posting)
+        # Added only where the posting says something about it.
+        said = read_sponsorship(posting.record.description_text)
+        if said != UNSTATED:
+            data["sponsorship"] = said
         if hold:
             data["limit_until"] = hold.until
         result.append(data)
@@ -73,21 +81,56 @@ def _publish(company_id: int | None, updated: int) -> None:
     )
 
 
-@postings_bp.route("/api/postings", methods=["GET"])
-def list_postings():
+def _number(raw: str) -> int | None:
+    return int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 18 else None
+
+
+def _job_filter() -> JobFilter | None:
+    """The content filters of the request; None if one is unusable."""
+    args = {name: request.args.get(name, "").strip()
+            for name in ("q", "country", "region", "city", "level", "sponsorship", "remote")}
+    levels = frozenset(v for v in args["level"].split(",") if v)
+    if (any(len(value) > MAX_FILTER_TEXT for value in args.values())
+            or args["country"] not in {"", UNSTATED, *COUNTRY_CODES}
+            or not levels <= set(LEVELS)
+            or args["sponsorship"] not in {"", "not_refused", *SPONSORSHIP}
+            or args["remote"] not in {"", "true"}):
+        return None
+    return JobFilter(
+        text=args["q"], country=args["country"], region=args["region"], city=args["city"],
+        levels=levels, sponsorship=args["sponsorship"], remote=args["remote"] == "true",
+    )
+
+
+def _filters() -> dict[str, Any] | None:
+    """The arguments of PostingsStore.list_page; None if one is unusable."""
     filters: dict[str, Any] = {}
     for name, allowed in _FILTERS.items():
         raw = request.args.get(name)
         if raw:
             if raw not in allowed:
-                return api_error("invalid_filter", 400)
+                return None
             filters[name] = allowed[raw]
     raw = request.args.get("company_id")
     if raw:
-        if not (raw.isascii() and raw.isdigit() and len(raw) <= 18):
-            return api_error("invalid_filter", 400)
-        filters["company_id"] = int(raw)
+        filters["company_id"] = _number(raw)
+        if filters["company_id"] is None:
+            return None
+    raw = request.args.get("ids")
+    if raw:
+        ids = [_number(part) for part in raw.split(",")]
+        if None in ids or len(ids) > MAX_SEEN_IDS:
+            return None
+        filters["ids"] = ids
+    filters["wanted"] = _job_filter()
+    return None if filters["wanted"] is None else filters
 
+
+@postings_bp.route("/api/postings", methods=["GET"])
+def list_postings():
+    filters = _filters()
+    if filters is None:
+        return api_error("invalid_filter", 400)
     limit, offset = page_args()
     store = services().postings
     items, total = store.list_page(**filters, limit=limit, offset=offset)
@@ -96,6 +139,17 @@ def list_postings():
         "total": total,
         "new_count": store.new_count(),
     })
+
+
+@postings_bp.route("/api/postings/filters", methods=["GET"])
+def filter_options():
+    """Same query as the list. The company is counted like the other filters."""
+    filters = _filters()
+    if filters is None:
+        return api_error("invalid_filter", 400)
+    company_id = filters.pop("company_id", None)
+    filters["wanted"] = replace(filters["wanted"], company_id=company_id)
+    return jsonify(services().postings.filter_options(**filters))
 
 
 @postings_bp.route("/api/postings/<int:posting_id>", methods=["GET"])

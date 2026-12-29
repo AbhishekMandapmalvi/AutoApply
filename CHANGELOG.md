@@ -14,6 +14,8 @@ unverified.
 ### Added
 - Watch companies on Greenhouse, Ashby, Lever and Workday, with scoring, postings screen and
   platform report.
+- Filters on the postings screen: role, country, state, city, level, visa sponsorship, company and
+  remote, over matching jobs or all jobs at watched companies. (#210)
 - Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
 - Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or

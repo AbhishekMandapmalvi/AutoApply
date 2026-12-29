@@ -3,6 +3,7 @@
    by posting id and updated in place, so refreshes keep keyboard focus. */
 import { t, getLocale } from './i18n.js';
 import { apiJson, subscribe } from './live.js';
+import * as filters from './postings-filters.js';
 
 const PAGE = 50;
 const MAX_LIMIT = 200;               // SAD section 6: list limit and /seen batch
@@ -60,6 +61,7 @@ export function init() {
   root = document.getElementById('postings-root');
   if (!root) return;
   label(el('p', 'postings-intro', root), 'postings.intro');
+  filters.init(root, () => { wanted = PAGE; load(); });
   summary = el('p', 'postings-summary', root);
   const filter = el('label', 'postings-new-only', root);
   newOnlyBox = el('input', '', filter);
@@ -86,14 +88,18 @@ export async function load() {
   if (root) await refresh();
 }
 
+function scope() {
+  return `${filters.matchingOnly() ? 'matching=true&' : ''}decision=none`;
+}
+
 // The server sorts: newest publication first.
-async function fetchItems(state, count) {
+async function fetchItems(state, count, narrow = filters.query()) {
   const items = [];
   let total = 0;
   for (let offset = 0; offset < count; offset += MAX_LIMIT) {
     const limit = Math.min(MAX_LIMIT, count - offset);
-    const page = await apiJson('/api/postings?matching=true&decision=none'
-      + `&state=${state}&limit=${limit}&offset=${offset}`);
+    const page = await apiJson(`/api/postings?${scope()}`
+      + `&state=${state}&limit=${limit}&offset=${offset}${narrow}`);
     items.push(...(page.items || []));
     total = page.total || 0;
     if (items.length >= total) break;
@@ -105,10 +111,20 @@ async function fetchItems(state, count) {
 // it seen on the server.
 async function fetchList() {
   if (!newOnly) return fetchItems('open', wanted);
-  const page = await fetchItems('new', Number.MAX_SAFE_INTEGER);
+  const page = await fetchItems('new', Number.MAX_SAFE_INTEGER, '');
   page.items.forEach(p => freshItems.set(p.id, p));
+  let shown = [...freshItems.values()];
+  if (filters.isActive()) {          // only the server can tell which of them fit
+    const ids = [...freshItems.keys()];
+    shown = [];
+    for (let i = 0; i < ids.length; i += MAX_LIMIT) {
+      const batch = ids.slice(i, i + MAX_LIMIT);
+      const found = await fetchItems('open', MAX_LIMIT, `&ids=${batch.join(',')}${filters.query()}`);
+      shown.push(...found.items);
+    }
+  }
   const when = p => Date.parse(p.published_at) || Date.parse(p.first_seen_at) || 0;
-  const items = [...freshItems.values()].sort((a, b) => when(b) - when(a) || b.id - a.id);
+  const items = shown.sort((a, b) => when(b) - when(a) || b.id - a.id);
   return { items, total: items.length };
 }
 
@@ -132,6 +148,7 @@ async function refresh() {
   if (mine !== request) return;
   if (notice.classList.contains('postings-error')) notice.classList.add('hidden');
   render(page.items, page.total);
+  filters.updateOptions(`${scope()}&state=${newOnly ? 'new' : 'open'}`, page.total);
   markSeen(page.items);
 }
 
@@ -154,6 +171,7 @@ function render(items, total) {
     else list.insertBefore(row.node, next);
   });
 
+  label(emptyText, filters.isActive() ? 'postings.empty_filtered' : 'postings.empty');
   emptyText.classList.toggle('hidden', items.length > 0);
   moreBtn.classList.toggle('hidden', items.length >= total);
   const count = t('postings.summary', {
@@ -192,6 +210,7 @@ function createRow(id) {
   const location = el('span', 'postings-location', meta);
   const published = el('span', 'postings-published', meta);
   const score = el('span', 'postings-score', meta);
+  const visa = el('span', 'postings-visa hidden', meta);
   const limit = el('p', 'alert-warning postings-limit hidden', node);
   limit.id = `postings-limit-${id}`;
   const actions = el('div', 'postings-actions', node);
@@ -205,7 +224,7 @@ function createRow(id) {
       company: row.posting.company_name, when: formatTime(row.posting.limit_until),
     }))) event.preventDefault();
   });
-  const row = { node, title, newBadge, company, location, published, score, limit, link, posting: null };
+  const row = { node, title, newBadge, company, location, published, score, visa, limit, link, posting: null };
   row.applied = button('btn btn-success btn-sm', null, actions, () => markApplied(row.posting));
   row.applied.dataset.role = 'applied';
   row.dismiss = button('btn btn-ghost btn-sm', null, actions, () => dismiss(row.posting));
@@ -244,6 +263,10 @@ function updateRow(row, p) {
   const time = formatTime(p.published_at);
   setText(row.published, time ? t('postings.published', { time }) : t('postings.published_unknown'));
   setText(row.score, t('postings.score', { score: p.score }));
+
+  const visa = { refused: t('postings.visa_refused'), offered: t('postings.visa_offered') }[p.sponsorship];
+  setText(row.visa, visa || '');
+  row.visa.classList.toggle('hidden', !visa);
 
   const until = p.limit_until ? formatTime(p.limit_until) : null;
   setText(row.limit, until ? t('postings.limit_reached', { when: until }) : '');

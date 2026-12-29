@@ -56,6 +56,23 @@ if it appeared after the company's first check; **New only** shows just those.
 - **Mark applied** records, on your word, that you applied.
 - **Dismiss** hides the job. **Undo** brings it back.
 
+### Filters
+
+Narrow the list by role name, country, state or region, city, level, visa sponsorship, company and
+remote. The number beside a choice is how many jobs you would see. **Show** switches between jobs that
+match your preferences and all jobs at the companies you watch. Filters are kept until you press
+**Clear filters**. They only change what this screen shows: which jobs match and reach the apply queue
+is still decided by your settings.
+
+The app reads these from what each posting says and does not guess:
+
+- **Place:** some employers write only "Hybrid" or "Distributed"; those are under **Not stated**. A
+  job listed as "Remote - US" has a country but no state, so choosing a state hides it.
+- **Level:** taken from the title. "Program Manager" names no level and is under **Not stated**, so
+  tick that too when you look for entry or mid-level jobs.
+- **Visa sponsorship:** most postings do not mention it. **Hide jobs that say no** keeps those that
+  say nothing; ask the employer. Rules such as "US citizens only" are not detected.
+
 A job matches when its score reaches your **Minimum Match Score** (default 75). Companies on
 **Companies to Skip** and jobs with an excluded keyword never match. See [Scoring](scoring.md).
 When you change these settings, open postings are scored again.

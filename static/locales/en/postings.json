@@ -1,6 +1,6 @@
 {
-  "intro": "Open postings that match your preferences, most recently published first.",
-  "list_label": "Matching postings",
+  "intro": "Open postings from the companies you watch, most recently published first.",
+  "list_label": "Postings",
   "summary": "Showing {shown} of {total} postings, {new} new.",
   "empty": "No matching postings to review.",
   "load_more": "Show more",
@@ -22,5 +22,8 @@
   "restored": "The posting is back in the list.",
   "limit_reached": "This company's application limit is reached. Next possible: {when}.",
   "confirm_limit": "{company}'s application limit is reached; the next application is possible on {when}. Open the posting anyway?",
-  "new_only": "New only"
+  "new_only": "New only",
+  "empty_filtered": "No postings fit these filters. Clear or change a filter to see more.",
+  "visa_refused": "Says it does not sponsor visas",
+  "visa_offered": "Says it sponsors visas"
 }

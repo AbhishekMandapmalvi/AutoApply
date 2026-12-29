@@ -26,3 +26,16 @@ a.postings-apply { text-decoration: none; }
   .postings-actions .btn, .postings-notice .btn { transition: none; }
   .postings-actions .btn:active, .postings-notice .btn:active { transform: none; }
 }
+
+/* Filters (#210) */
+.postings-filters { margin-bottom: 16px; }
+.postings-filters-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-bottom: 8px; }
+.postings-filters-head h3 { margin: 0; }
+.postings-filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.postings-filters-grid .form-control { width: 100%; min-width: 0; }
+.postings-filters-grid .form-control:disabled { opacity: .55; cursor: not-allowed; }
+.postings-filter-levels { display: flex; flex-wrap: wrap; gap: 6px 18px; border: 0; padding: 0; margin: 0 0 8px; }
+.postings-filter-levels legend { font-weight: 600; font-size: .9rem; color: var(--text-dim); margin-bottom: 6px; }
+.postings-filter-check { display: inline-flex; align-items: center; gap: 8px; }
+.postings-filter-count { color: var(--text-dim); font-size: .85rem; }
+.postings-visa { color: var(--text); font-weight: 600; }
