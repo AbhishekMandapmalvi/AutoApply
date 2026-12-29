@@ -13,7 +13,8 @@
     "current": "Current application",
     "prepared": "Ready to open",
     "attention": "Needs your attention",
-    "applied": "Recently applied"
+    "applied": "Recently applied",
+    "held": "Held by the company's limit"
   },
   "state": {
     "prepared": "Ready",
@@ -22,7 +23,8 @@
     "submitted": "Submitted",
     "applied": "Applied",
     "failed": "Failed",
-    "unknown": "Result unknown"
+    "unknown": "Result unknown",
+    "held": "Held"
   },
   "action": {
     "open": "Open",
@@ -33,12 +35,14 @@
     "unsure": "I am not sure",
     "retry": "Retry",
     "dismiss": "Dismiss",
-    "evidence": "Proof"
+    "evidence": "Proof",
+    "override_limit": "Go ahead anyway"
   },
   "confirm": {
     "applied": "Record this application as received? This cannot be undone.",
     "retry": "This application may already have been sent. Retrying could submit it twice. Retry anyway?",
-    "dismiss": "Remove this application from the queue?"
+    "dismiss": "Remove this application from the queue?",
+    "override_limit": "{company} may refuse or ignore applications over its limit ({count} in {days} days; {used} used). This posting could otherwise go on {when}. Go ahead with this one anyway?"
   },
   "announce": {
     "ready": "Form ready: {title} at {company}.",
@@ -96,5 +100,11 @@
     "recorded": "Recorded as applied on your word: {title} at {company}.",
     "nothing_recorded": "Nothing was recorded. It stays in the queue.",
     "only_own": "The waiting applications are set to your own browser. Use their own button."
+  },
+  "limit": {
+    "reached": "{company}: {used} of {count} applications used in {days} days. Next possible: {when}.",
+    "ranked": "{company} takes {count} applications in {days} days. The places left go to higher-scoring or newer postings. Earliest for this one: {when}.",
+    "overridden": "You chose to go ahead despite the company's limit.",
+    "stated": "The posting says:"
   }
 }

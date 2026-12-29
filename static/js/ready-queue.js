@@ -14,7 +14,8 @@ const APPLIED_SHOWN = 10;
 // Section -> the states it lists, in screen order.
 const SECTIONS = [
   { name: 'current', states: ['preparing', 'ready', 'submitted'] },
-  { name: 'prepared', states: ['prepared'] },
+  { name: 'prepared', states: ['prepared'], held: false },
+  { name: 'held', states: ['prepared'], held: true },
   { name: 'attention', states: ['failed', 'unknown'] },
   { name: 'applied', states: ['applied'] },
 ];
@@ -153,10 +154,12 @@ function announceChanges(items) {
 
 function render(items, counts) {
   const focus = rememberFocus();
-  for (const { name, states } of SECTIONS) {
+  const heldCount = items.filter(item => item.state === 'prepared' && item.hold).length;
+  for (const { name, states, held } of SECTIONS) {
     const section = root.querySelector(`[data-section="${name}"]`);
     const list = section.querySelector('ul');
-    const wanted = items.filter(item => states.includes(item.state));
+    const wanted = items.filter(item => states.includes(item.state)
+      && (held === undefined || !!item.hold === held));
     const rows = new Map([...list.children].map(row => [Number(row.dataset.id), row]));
     wanted.forEach((item, index) => {
       const row = rows.get(item.id) || newRow(item.id);
@@ -167,7 +170,8 @@ function render(items, counts) {
     rows.forEach(row => row.remove());
     section.classList.toggle('hidden', !wanted.length);
 
-    const total = states.reduce((sum, state) => sum + (counts[state] || 0), 0);
+    let total = states.reduce((sum, state) => sum + (counts[state] || 0), 0);
+    if (held !== undefined) total = held ? heldCount : total - heldCount;
     const more = section.querySelector('.ready-queue-more');
     more.textContent = t('ready-queue.more', { shown: wanted.length, total });
     more.classList.toggle('hidden', total <= wanted.length);
@@ -201,7 +205,8 @@ function fillRow(row, item) {
   meta.append(
     el('span', 'ready-queue-company', item.company),
     translated('span', `ready-queue-state ready-queue-state-${item.state}`,
-      `ready-queue.state.${item.state}`),
+      // A held item is not "Ready".
+      `ready-queue.state.${item.hold && item.state === 'prepared' ? 'held' : item.state}`),
   );
   const parts = [title, meta];
 
@@ -211,6 +216,18 @@ function fillRow(row, item) {
   if (item.human_check) {
     parts.push(el('p', 'ready-queue-reason',
       t('ready-queue.human_check', { name: item.human_check })));
+  }
+  if (item.hold) {
+    const hold = { ...item.hold, company: item.company, when: day(item.hold.until) };
+    parts.push(el('p', 'ready-queue-reason',
+      t(`ready-queue.limit.${item.hold.reached ? 'reached' : 'ranked'}`, hold)));
+  }
+  if (item.limit_override) {
+    parts.push(translated('p', 'ready-queue-reason', 'ready-queue.limit.overridden'));
+  }
+  if (item.limit_statement) {
+    parts.push(translated('p', '', 'ready-queue.limit.stated'),
+      el('blockquote', 'ready-queue-statement', item.limit_statement));
   }
   if (item.unfilled && item.unfilled.length) {
     const fields = el('ul', 'ready-queue-unfilled');
@@ -227,11 +244,17 @@ function fillRow(row, item) {
     actions.append(node);
   }
   parts.push(actions);
-  const link = safeLink(item.apply_url, 'ready-queue.posting_link');
+  const link = item.hold ? null : safeLink(item.apply_url, 'ready-queue.posting_link');
   if (link) actions.append(link);
   parts.push(...sheet.parts(item));
   if (openEvidence.has(item.id)) parts.push(openEvidence.get(item.id));
   row.replaceChildren(...parts);
+}
+
+function day(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value : date.toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 function safeLink(url, key) {
@@ -283,7 +306,7 @@ async function onClick(event) {
   }
   if (action === 'open' || action === 'open-next') {
     // "Open next" takes the oldest item the app window applies to.
-    const prepared = shown.filter(item => item.state === 'prepared');
+    const prepared = shown.filter(item => item.state === 'prepared' && !item.hold);
     const next = action === 'open'
       ? prepared.find(item => item.id === id) : prepared.find(sheet.appBrowser);
     if (action === 'open-next' && !next && prepared.length) {
@@ -308,6 +331,11 @@ async function onClick(event) {
     if (action === 'applied' && !window.confirm(t('ready-queue.confirm.applied'))) return;
     url = `/api/queue/${id}/outcome`;
     body = { outcome: OUTCOMES[action] };
+  } else if (action === 'override-limit') {
+    const item = shown.find(entry => entry.id === id);
+    if (!window.confirm(t('ready-queue.confirm.override_limit',
+      { ...item.hold, company: item.company, when: day(item.hold.until) }))) return;
+    body = { confirm: true };
   } else if (action === 'retry') {
     if (row.dataset.state === 'unknown' && !window.confirm(t('ready-queue.confirm.retry'))) return;
   } else if (action === 'dismiss') {

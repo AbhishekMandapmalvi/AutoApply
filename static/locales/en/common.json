@@ -59,7 +59,8 @@
     "browser_unavailable": "The browser is not available.",
     "page_closed": "The application page was closed.",
     "internal_error": "Internal server error.",
-    "not_implemented": "This feature is not available yet."
+    "not_implemented": "This feature is not available yet.",
+    "company_limit": "This company's application limit is reached. Go ahead for one posting from the Apply queue."
   },
   "reason": {
     "workday_from_m6": "Workday support is planned for a later release.",

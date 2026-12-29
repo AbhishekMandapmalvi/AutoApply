@@ -19,5 +19,7 @@
   "marked_applied": "Marcada como enviada: {title} en {company}.",
   "dismissed": "Descartada: {title} en {company}.",
   "undo": "Deshacer",
-  "restored": "La oferta vuelve a estar en la lista."
+  "restored": "La oferta vuelve a estar en la lista.",
+  "limit_reached": "Se alcanzó el límite de solicitudes de esta empresa. La próxima posible: {when}.",
+  "confirm_limit": "Se alcanzó el límite de solicitudes de {company}; la próxima solicitud es posible el {when}. ¿Abrir la oferta de todos modos?"
 }

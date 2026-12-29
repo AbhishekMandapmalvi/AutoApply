@@ -153,6 +153,11 @@ export function appBrowser(item) {
 export function actions(item, plain) {
   const entry = methods.get(item.platform);
   const list = plain.map(a => [a, `ready-queue.action.${a}`, a === 'open' || a === 'submitted']);
+  // Held by the company's limit: no way to the form until the owner overrides it.
+  if (item.hold) {
+    return [['override-limit', 'ready-queue.action.override_limit', false],
+      ...list.filter(([action]) => action !== 'open')];
+  }
   if (!WITH_OWN.has(item.state) || (!entry && !item.employer_hosted)) return list;
   const own = item.employer_hosted || entry.method === 'own_browser';
   const appAvailable = !item.employer_hosted && entry.app_available;

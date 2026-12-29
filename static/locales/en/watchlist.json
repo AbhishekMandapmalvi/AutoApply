@@ -45,5 +45,9 @@
   "confirm_board": "Yes, this is the right board",
   "open_board": "Open the job board",
   "board_confirmed": "Confirmed the job board of {name}.",
-  "retry_at": "The lookup will be tried again after {when}."
+  "retry_at": "The lookup will be tried again after {when}.",
+  "limit_label": "Application limit",
+  "limit_value": "{count} in {days} days",
+  "limit_count": "Applications allowed",
+  "limit_days": "In how many days"
 }
