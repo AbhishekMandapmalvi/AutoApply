@@ -25,7 +25,7 @@ export function initSocket() {
   // Poll from the start: a blocked socket may take long to report an error
   startPolling();
   try {
-    const socket = io();
+    const socket = io({ auth: { token: window.__apiToken || '' } });
     socket.on('connect', handleConnect);
     socket.on('disconnect', goOffline);
     socket.on('connect_error', goOffline);

@@ -5,7 +5,9 @@ Implements: FR-015 (health check), FR-016 (shutdown), FR-017 (index page).
 
 from __future__ import annotations
 
+import logging
 import os
+import secrets
 import signal
 
 from flask import Blueprint, abort, jsonify, render_template, request
@@ -14,7 +16,20 @@ from flask_socketio import emit
 import app_state
 from core.i18n import get_available_locales, get_locale, set_locale, t
 
+logger = logging.getLogger(__name__)
+
 lifecycle_bp = Blueprint("lifecycle", __name__)
+
+
+def _socket_authorised(auth: object) -> bool:
+    """The same token as the API. A client that sends no Origin header passes the
+    origin check, so that check alone does not protect what the socket sends."""
+    if os.environ.get("AUTOAPPLY_DEV"):
+        return True
+    token = auth.get("token") if isinstance(auth, dict) else None
+    expected = app_state.api_token
+    return (isinstance(token, str) and bool(expected)
+            and secrets.compare_digest(token.encode(), expected.encode()))
 
 
 @lifecycle_bp.route("/")
@@ -70,9 +85,13 @@ def shutdown():
 def register_socketio_handlers(socketio):
     """Register SocketIO event handlers. Called by create_app()."""
     @socketio.on("connect")
-    def handle_connect():
+    def handle_connect(auth=None):
+        if not _socket_authorised(auth):
+            logger.warning("Socket connection refused: no valid token")
+            return False
         status_dict = app_state.bot_state.get_status_dict()
         status_dict["schedule_enabled"] = (
             app_state.bot_scheduler.running if app_state.bot_scheduler else False
         )
         emit("bot_status", status_dict)
+        return None
