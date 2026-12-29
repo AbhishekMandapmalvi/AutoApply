@@ -403,6 +403,7 @@ def facts(follows=None, per_company=()):
 def test_only_the_facts_are_open_at_first(ui_page):
     open_screen(ui_page, [], facts())
     core = ui_page.locator('[data-category="core"] .stored-info-row')
+    core.first.wait_for()       # the page's own rows show before the facts arrive
     assert core.count() == 9
     general = ui_page.locator('[data-category="general"]')
     assert not row(ui_page, "kshared.relatives").is_visible()

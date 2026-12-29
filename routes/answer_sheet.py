@@ -10,6 +10,7 @@ import logging
 
 from flask import Blueprint, jsonify
 
+from answers.models import FieldType, Question
 from answers.resume_file import ResumeError
 from applyflow.answer_sheet import SheetError
 from applyflow.queue_service import QueueError
@@ -18,6 +19,7 @@ from config.settings import apply_method, load_config, save_config
 from db.errors import NotFound
 from monitor.models import Platform
 from routes.common import api_error, json_body, services
+from routes.needs_answer import _stored_value
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +108,35 @@ def open_in_browser(item_id: int):
 def applied(item_id: int):
     item = services().queue.applied_in_own_browser(item_id)
     return jsonify({"id": item.id, "state": str(item.state)})
+
+
+@answer_sheet_bp.route("/api/queue/<int:item_id>/answer-sheet/answer", methods=["POST"])
+def remember_answer(item_id: int):
+    """Store an answer for the item's company: to a question of its form ("field_name"),
+    or to one the owner copied from a form that could not be read ("question")."""
+    body = json_body()
+    if body is None:
+        return api_error("request_body_json", 400)
+    sheet = services().answer_sheet
+    name, text = body.get("field_name"), body.get("question")
+    if name is not None:
+        question = sheet.question(item_id, name)
+    elif isinstance(text, str) and text.strip():
+        question = Question("", text.strip(), FieldType.TEXT, False)
+    else:
+        question = None
+    if question is None:
+        return api_error("invalid_value", 400)
+    try:
+        value, value_type = _stored_value({
+            "field_type": question.field_type,
+            "options": [{"label": o.label, "value": o.value} for o in question.options],
+        }, body.get("value"))
+        entry = sheet.remember(item_id, question, value, value_type)
+    except (ValueError, OverflowError):
+        return api_error("invalid_value", 400)
+    services().bus.publish("answers_changed", {})
+    return jsonify(entry)
 
 
 @answer_sheet_bp.route("/api/answer-sheet/resume/show", methods=["POST"])

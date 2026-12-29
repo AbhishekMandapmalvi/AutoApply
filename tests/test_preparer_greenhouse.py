@@ -748,3 +748,57 @@ def test_a_form_that_is_not_the_employers_is_left_empty(browser_page, resume, ot
     assert (result.reason_code, result.reason_detail) == ("prepare_failed", "unexpected_page")
     assert stored.asked == {}
     assert _value(browser_page, "first_name") == ""
+
+
+# -- what the owner fills in afterwards (#236) ----------------------------------
+
+def _choose(page, field_id: str, label: str) -> None:
+    page.locator(f"#{field_id}").locator(
+        "xpath=ancestor::div[contains(@class, 'select__control')][1]").click()
+    page.locator(f'[id^="react-select-{field_id}-option-"]', has_text=label).first.click()
+
+
+def test_reads_what_the_owner_fills_into_the_empty_fields(browser_page, resume):
+    text, select, box = "question_20431010004", "question_20431012004", "question_20431009004"
+    left = {text, select, box, "first_name"}
+    served = Served(browser_page, scripted_page())
+    result = _prepare(browser_page, resume,
+                      Stored({k: v for k, v in FIGMA_ANSWERS.items() if k not in left}),
+                      _listed("job_questions_figma"))
+    assert result.typed() == []
+
+    browser_page.fill(f"#{text}", " Because. ")
+    assert result.typed() == []                       # still in the field: unfinished
+    _choose(browser_page, select, "Yes")
+    browser_page.fill("#first_name", "Jane")
+    browser_page.fill("#email", "changed@example.com")      # the app had filled this one
+    browser_page.locator("#email").blur()
+
+    typed = {q.field_name: value for q, value in result.typed()}
+    assert typed == {text: "Because.", select: "Yes"}       # contact details stay out
+    assert "Because" not in repr(result)
+    served.assert_never_submitted()
+
+    browser_page.evaluate("document.querySelector('form').remove()")
+    assert result.typed() is None
+
+
+def test_a_value_the_page_chose_itself_is_not_the_owners(browser_page, resume):
+    field = "question_20431009004"
+    Served(browser_page, scripted_page(
+        f"document.getElementById('{field}').value = 'preset';"))
+    result = _prepare(browser_page, resume, Stored({}), _listed("job_questions_figma"))
+    assert result.typed() == []
+    browser_page.fill(f"#{field}", "https://example.com/me")
+    browser_page.locator(f"#{field}").blur()
+    assert [value for _, value in result.typed()] == ["https://example.com/me"]
+
+
+def test_checkbox_groups_and_multi_selects_are_read_as_labels(browser_page, resume):
+    questions = _listed("job_questions_stripe", skip=("location",))
+    name = "question_71132796[]"
+    Served(browser_page, built_page(questions))
+    result = _prepare(browser_page, resume, Stored({}), questions)
+    browser_page.get_by_label("Canada", exact=True).first.check()
+    browser_page.get_by_label("France", exact=True).first.check()
+    assert {q.field_name: v for q, v in result.typed()}[name] == ["Canada", "France"]

@@ -627,3 +627,14 @@ def test_saved_answers_can_be_revealed_changed_and_deleted(ui_page):
     ui_page.wait_for_function("document.getElementById('screen-needs-answer-status')"
                               ".textContent === 'Answer deleted.'")
     assert ("DELETE", "/api/answers/2", None) in calls
+
+
+def test_a_first_application_can_be_started_from_the_company(ui_page):
+    api = {"GET /api/needs-answer": payload(at("Acme", item("a", "Why Acme?"), 1)),
+           "GET /api/needs-answer/saved": {"companies": []},
+           "POST /api/queue/first-application": {"id": 4, "title": "Role 1", "company": "Acme"}}
+    calls = open_ui(ui_page, api)
+    show_screen(ui_page, "needs-answer")
+    ui_page.get_by_role("button", name="Fill in the rest on one application").click()
+    ui_page.get_by_text("is now in the Apply queue").wait_for()
+    assert ("POST", "/api/queue/first-application", {"company": "Acme"}) in calls

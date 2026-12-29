@@ -99,7 +99,12 @@
     "later": "Ask me later",
     "recorded": "Recorded as applied on your word: {title} at {company}.",
     "nothing_recorded": "Nothing was recorded. It stays in the queue.",
-    "only_own": "The waiting applications are set to your own browser. Use their own button."
+    "only_own": "The waiting applications are set to your own browser. Use their own button.",
+    "save": "Save for this company",
+    "saved": "Saved. This company's other jobs use it too.",
+    "other": "Did the form ask something else? Save it for this company's next job.",
+    "other_question": "Question, as the form words it",
+    "other_answer": "Your answer"
   },
   "limit": {
     "reached": "{company}: {used} of {count} applications used in {days} days. Next possible: {when}.",

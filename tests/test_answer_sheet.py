@@ -466,3 +466,99 @@ def test_a_page_the_app_cannot_use_offers_the_owners_browser(world, code, detail
     listed = world.client.get("/api/queue").get_json()["items"]
     shown = next(i for i in listed if i["id"] == target)
     assert shown["own_browser_suggested"] is suggested and not shown["employer_hosted"]
+
+
+# -- answers kept for the company (#236) ----------------------------------------
+
+def remember(world, platform, **body):
+    world.svc.queue.refresh()
+    return world.client.post(
+        f"/api/queue/{item(world, platform).id}/answer-sheet/answer", json=body)
+
+
+def stored(world):
+    return {a.question: a for a in world.svc.answers.list_all()}
+
+
+def test_an_answer_given_on_the_sheet_is_kept_for_the_company(world):
+    save_questions(
+        world,
+        Question("q1", "Python or Go?", FieldType.SINGLE_SELECT, True,
+                 options=(Option("Python", "1"), Option("Go", "2"))),
+        Question("q2", "Why us?", FieldType.LONG_TEXT, True),
+        Question("agree", "I agree to the privacy policy", FieldType.BOOLEAN, True),
+        Question("code", "Job code", FieldType.TEXT, True))
+    entries = by_label(sheet(world, "greenhouse"))
+    assert entries["Python or Go?"]["options"][1] == {"label": "Go", "value": "2"}
+    assert "field_name" not in entries["I agree to the privacy policy"]
+    assert "field_name" not in entries["Job code"]
+
+    saved = remember(world, "greenhouse", field_name="q1", value="2").get_json()
+    assert (saved["value"], saved["answered"]) == ("Go", True)
+    answer = stored(world)["Python or Go?"]
+    assert (answer.value, answer.company) == ("Go", item(world, "greenhouse").company)
+    assert by_label(sheet(world, "greenhouse"))["Python or Go?"]["value"] == "Go"
+
+    remember(world, "greenhouse", field_name="q1", value="1")       # changed, not added
+    assert stored(world)["Python or Go?"].value == "Python"
+    assert len(stored(world)) == 1
+
+    for bad in ({"field_name": "agree", "value": True}, {"field_name": "code", "value": "R1"},
+                {"field_name": "q1", "value": "9"}, {"field_name": "zz", "value": "x"},
+                {"question": " ", "value": "x"}, {"question": "Job code", "value": "R1"}):
+        assert remember(world, "greenhouse", **bad).status_code == 400, bad
+
+
+def test_a_question_copied_from_an_unread_form_is_kept(world):
+    saved = remember(world, "ashby", question="Favourite tool?", value="Spanner").get_json()
+    assert (saved["label"], saved["value"]) == ("Favourite tool?", "Spanner")
+    assert stored(world)["Favourite tool?"].company == item(world, "ashby").company
+    # The company's next form lists it, too.
+    assert by_label(sheet(world, "ashby"))["Favourite tool?"]["value"] == "Spanner"
+    # An answer that holds for one place is kept for that place.
+    asked = "Are you legally authorized to work in this country?"
+    remember(world, "ashby", question=asked, value="Yes")
+    label = next(q for q in stored(world) if q.startswith(asked))
+    assert label != asked and "location" in label
+
+
+def test_what_was_filled_in_serves_the_company_once_it_was_sent(world, caplog):
+    choice = (Option("Red", "1"), Option("Blue", "2"))
+    typed = [
+        (Question("q1", "Why us?", FieldType.LONG_TEXT, True), "Hush because"),
+        (Question("q2", "Team?", FieldType.SINGLE_SELECT, True, options=choice), "Blue"),
+        (Question("q3", "Known already?", FieldType.TEXT, True), "new"),
+        (Question("q4", "Kept already?", FieldType.TEXT, True), "new"),
+        (Question("email", "Email", FieldType.TEXT, True), "a@example.com"),
+        (Question("q5", "I agree to the arbitration agreement", FieldType.SINGLE_SELECT, True,
+                  Category.LEGAL, (Option("I agree", "1"),)), "I agree"),
+        (Question("q6", "Job code", FieldType.TEXT, True), "R1"),
+        (Question("q7", "Too long?", FieldType.TEXT, True), "x" * 10_001),
+        (Question("q8", "Are you legally authorized to work in this country?",
+                  FieldType.SINGLE_SELECT, True, options=_YES_NO), "Yes"),
+    ]
+    answer(world, "Known already?", "old")
+    answer(world, "Kept already?", "old", company="figma")
+
+    with caplog.at_level(logging.DEBUG):
+        assert world.svc.queue.learn("figma", typed) == 2
+
+    kept = stored(world)
+    assert set(kept) == {"Why us?", "Team?", "Known already?", "Kept already?"}
+    assert (kept["Why us?"].company, kept["Why us?"].kind) == ("figma", "essay")
+    assert (kept["Team?"].value, kept["Team?"].value_type) == ("Blue", "choice")
+    assert kept["Kept already?"].value == kept["Known already?"].value == "old"
+    assert "Hush" not in caplog.text
+    # The company's next form gets them, another company's does not.
+    asked = typed[1][0]
+    assert world.svc.coverage.resolve(asked, "figma").value == "2"
+    assert world.svc.coverage.resolve(asked, "acme").value is None
+
+
+def test_a_company_is_started_with_open_questions(world):
+    world.svc.coverage_store.save(Coverage(world.ids["greenhouse"], "gaps", 1, 0))
+    added = world.client.post("/api/queue/first-application", json={"company": "figma"})
+    assert (added.status_code, added.get_json()["state"]) == (200, "prepared")
+    assert world.client.post(
+        "/api/queue/first-application", json={"company": "acme"}).status_code == 409
+    assert world.client.post("/api/queue/first-application", json={}).status_code == 400

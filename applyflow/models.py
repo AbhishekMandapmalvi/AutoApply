@@ -85,6 +85,10 @@ class PrepareResult:
     steps: int = 1
     reason_code: str | None = None
     reason_detail: str | None = None              # no personal data
+    # Reads what the owner has put into the questions left empty: text, or option labels.
+    # Browser thread only. None: the page no longer shows this form. Never log it.
+    typed: Callable[[], list[tuple[Question, Any]] | None] | None = field(
+        default=None, compare=False, repr=False)
 
 
 class EvidenceKind(StrEnum):

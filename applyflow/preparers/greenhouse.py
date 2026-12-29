@@ -17,7 +17,14 @@ from playwright.sync_api import Error as PlaywrightError
 
 from answers.coverage import LOCATION_QUALIFIER
 from answers.matching import classify_category
-from answers.models import Category, FieldType, MatchStatus, Option, Question
+from answers.models import (
+    FIELD_KEY_MAP,
+    Category,
+    FieldType,
+    MatchStatus,
+    Option,
+    Question,
+)
 from applyflow.employer_page import is_employer_page
 from applyflow.models import Page, PrepareOutcome, PrepareRequest, PrepareResult, QueueItem
 from applyflow.preparers._common import BasePreparer, as_text, words
@@ -201,6 +208,8 @@ class GreenhousePreparer(BasePreparer):
             and frame.locator(SUBMIT_SELECTOR).count() == 1
         ):
             result = replace(result, submit_selector=SUBMIT_SELECTOR)
+        if result.outcome != PrepareOutcome.HUMAN_CHECK:
+            result = replace(result, typed=self._typed_reader(frame, known, fields))
         logger.info(
             "Item %s: %s, filled %d, required unfilled %d, read-back mismatches %d",
             request.item.id, result.outcome.value, len(result.filled),
@@ -508,6 +517,63 @@ class GreenhousePreparer(BasePreparer):
         if country and country.expected is None and country.dom["kind"] == "select":
             country.prefilled = bool(self._read(frame, country))
         return mismatched
+
+    # -- the owner's own entries ----------------------------------------------
+
+    def _typed_reader(self, frame: Any, known: dict[str, Question], fields: dict[str, _Field]):
+        """See PrepareResult.typed. A value the page put there itself does not count."""
+        address = frame.url.split("#")[0]
+        first: dict[str, Any] = {}
+
+        def read() -> list[tuple[Question, Any]] | None:
+            form = frame.locator(FORM_SELECTOR)
+            if (frame.is_detached() or frame.url.split("#")[0] != address
+                    or not form.count()):
+                return None
+            for dom in form.first.evaluate(_SCAN_JS):
+                if dom["id"] not in fields:         # an answer revealed it
+                    fields[dom["id"]] = _Field(dom, self._question(dom, known))
+            # Text still being typed is unfinished.
+            focused = frame.evaluate("() => document.activeElement?.id || ''")
+            found = []
+            for item in fields.values():
+                if item.expected is not None or item.prefilled or not self._is_own(item):
+                    continue
+                value = self._entered(frame, item)
+                if value == first.setdefault(item.dom["id"], value) or not value:
+                    continue
+                if item.dom["kind"] in ("text", "long_text") and item.dom["id"] == focused:
+                    continue
+                found.append((item.question, value))
+            return found
+
+        try:
+            read()                                  # remember what is there now
+        except PlaywrightError as e:
+            if frame.page.is_closed():
+                raise
+            logger.debug("The empty fields could not be read: %s", type(e).__name__)
+            return None
+        return read
+
+    @staticmethod
+    def _is_own(item: _Field) -> bool:
+        """A question of the employer's, with an answer that can serve its other jobs."""
+        name = item.question.field_name
+        if name in FIELD_KEY_MAP or name == "country" or name.startswith("cover_letter"):
+            return False
+        return name not in _ALTERNATIVES and item.dom["kind"] in (
+            "text", "long_text", "select", "checkbox_group")
+
+    def _entered(self, frame: Any, item: _Field) -> Any:
+        if item.dom["kind"] == "select":
+            multi = self._is_multi(frame, item)
+            if multi and item.question.field_type != FieldType.MULTI_SELECT:
+                item.question = replace(item.question, field_type=FieldType.MULTI_SELECT)
+            return frame.locator(item.dom["selector"]).first.evaluate(
+                _SELECTED_JS, multi, timeout=self.action_timeout_ms)
+        value = self._shown(frame, item)
+        return value.strip() if isinstance(value, str) else value
 
     # -- result ---------------------------------------------------------------
 

@@ -148,3 +148,37 @@ def test_an_employer_hosted_or_failed_item_offers_the_own_browser(ui_page):
     assert "btn-primary" in action(ui_page, 2, "own").get_attribute("class")
     ui_page.click('[data-action="open-next"]')
     ui_page.wait_for_selector(".ready-queue-error:visible")
+
+
+def test_answers_are_saved_for_the_company_on_the_sheet(ui_page):
+    queue = make_queue(make_item(1, platform="ashby"))
+    path = "/api/queue/1/answer-sheet"
+    question = {"label": "Python or Go?", "value": None, "answered": False, "required": True,
+                "sensitive": False, "field_name": "q1", "field_type": "single_select",
+                "options": [{"label": "Python", "value": "1"}, {"label": "Go", "value": "2"}]}
+
+    def entry(label, value):
+        return {"label": label, "value": value, "answered": True, "required": False,
+                "sensitive": False}
+
+    queue.api[f"GET {path}"] = {**SHEET, "questions_known": False, "entries": [question]}
+    queue.api[f"POST {path}/answer"] = lambda body: (
+        entry("Python or Go?", "Go") if "field_name" in body
+        else entry(body["question"], body["value"]))
+    calls = open_queue(ui_page, queue)
+    action(ui_page, 1, "sheet").click()
+
+    ui_page.get_by_label("Python or Go?").select_option("Go")
+    ui_page.get_by_label("Question, as the form words it").fill("Favourite tool?")
+    save = ui_page.get_by_role("button", name="Save for this company")
+    save.first.click()
+    ui_page.wait_for_selector(".answer-sheet-value:text-is('Go')")
+    # What was typed elsewhere on the sheet is still there.
+    ui_page.get_by_label("Your answer").fill("Spanner")
+    save.click()
+    ui_page.wait_for_selector(".answer-sheet-value:text-is('Spanner')")
+
+    sent = [body for method, url, body in calls if url == f"{path}/answer"]
+    assert sent == [{"field_name": "q1", "value": "2"},
+                    {"question": "Favourite tool?", "value": "Spanner"}]
+    assert ui_page.get_by_label("Your answer").input_value() == ""

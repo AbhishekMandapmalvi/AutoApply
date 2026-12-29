@@ -17,6 +17,22 @@ A matching, open job you have not dismissed or applied to, from a board you have
 A job with unanswered questions waits on **Needs answers**. **Check for new** looks again at once.
 You also need a default resume.
 
+## The first application at a company
+
+On **Needs answers**, **Fill in the rest on one application** puts one job of that company in the
+queue although questions are open. Complete the form yourself and submit it. The company's other jobs
+then use the same answers:
+
+- **The app's browser** (Greenhouse): what you fill into the fields the app left empty is saved for that
+  company once the application counts as applied. Nothing is saved if it does not, or from a field you
+  were still typing in when the page was last read (once a second).
+- **Your own browser**: the app cannot see it. Use **Save for this company** on the answer sheet. If the
+  questions were not known in advance, type the question as the form words it.
+
+Boxes that accept a legal text, cover letters, contact details and a job's own code are never saved this
+way. An existing answer is never replaced by what a form contained. Change or delete saved answers under
+the company on **Needs answers**.
+
 The queue lists the most recently published jobs first, and **Open next** takes the top one.
 
 ## Choosing where to apply
