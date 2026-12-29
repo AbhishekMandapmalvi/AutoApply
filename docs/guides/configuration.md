@@ -6,15 +6,23 @@ Settings are on the **Settings** screen and saved in `config.json` in the data f
 | Section | Setting | Notes |
 |---|---|---|
 | Language | Language | English or Spanish |
-| Profile | Name, email, phone, address, bio, LinkedIn, portfolio | Copied into [Stored info](stored-information.md) when you save. Answers you edited there are not overwritten. |
 | AI Provider | Provider, model, API key | Only for the frozen [resume builder](knowledge-base.md). The key is kept in your system keyring when one is available. |
-| Job Preferences | Job titles, locations, remote only, minimum salary | Used to [score](scoring.md) postings |
-| | Keywords to include / exclude | Exclude: such postings never match |
-| | Companies to Skip | Their postings never match |
-| | Minimum Match Score | 0 to 100, default 75 |
-| | Checks per Day | 1 to 24, default 4 |
-| | Experience levels | Saved, but not used in scoring |
-| Application Answers | Work authorization, sponsorship, years, salary, relocation, start date, EEO | Source for the import. EEO answers are optional; leave blank to not give them. |
+| | Bio | Only used when AI writes a resume |
+| Checking for jobs | Checks per Day | 1 to 24, default 4 |
+
+## Set elsewhere
+
+- **Your details and answers**: [Stored info](stored-information.md).
+- **Which jobs match**: **Postings → Which jobs match**. Every posting is [scored](scoring.md) against it.
+
+| Setting | Notes |
+|---|---|
+| Job titles, locations, remote only, minimum salary | Used to score postings |
+| Keywords to include / exclude | Exclude: such postings never match |
+| Companies to Skip | Their postings never match |
+| Minimum Match Score | 0 to 100, default 75 |
+
+The filters below it on **Postings** then narrow the matching jobs; see [Monitoring](monitoring.md).
 
 The default resume is set on the **Dashboard** (PDF or DOCX, at most 5 MB).
 

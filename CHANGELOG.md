@@ -29,6 +29,8 @@ unverified.
   Years of experience are put into each form's ranges. (#227)
 - "About you" on the stored info screen: a few facts, such as citizenship, visa status and past companies,
   from which most other answers are worked out. Each one can be changed. (#229)
+- One place for each thing: your details and answers on Stored info, which jobs match on Postings, and only
+  the app's own settings on Settings. The experience level boxes, which had no effect, are gone. (#231)
 - Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
 - Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or

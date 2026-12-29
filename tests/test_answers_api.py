@@ -49,7 +49,7 @@ def svc(tmp_path):
     path = tmp_path / "t.db"
     Database(path)
     return SimpleNamespace(answers=AnswersStore(path), legal=FakeLegal(),
-                           importer=FakeImporter(), bus=EventBus())
+                           importer=FakeImporter(), bus=EventBus(), import_profile=lambda: None)
 
 
 @pytest.fixture
@@ -105,6 +105,17 @@ def test_facts_come_first_and_what_follows_from_them_is_shown(client, svc):
     assert listed["shared.us_person"] == "No"
     assert listed["shared.current_company"] == "Example Co"
     assert found["per_company"] == ["shared.worked_before"]
+
+
+def test_only_a_profile_answer_updates_the_saved_profile(client, svc):
+    calls = []
+    svc.import_profile = lambda: calls.append(1)
+    assert add(client, **BODY).status_code == 201
+    assert calls == []
+    added = add(client, kind="profile", key="profile.city", question="City", value="A")
+    assert added.status_code == 201 and len(calls) == 1
+    client.patch(f"/api/answers/{added.get_json()['id']}", json={"value": "B"})
+    assert len(calls) == 2
 
 
 def test_create_read_update_delete(client, svc):

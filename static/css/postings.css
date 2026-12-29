@@ -80,3 +80,8 @@ a.postings-apply { text-decoration: none; }
 .postings-roles input { flex: 1; min-width: 120px; border: 0; background: transparent; outline: none; color: var(--text); }
 .postings-role-remove { cursor: pointer; border: 0; background: transparent; color: inherit; padding: 0 2px; }
 .postings-role-remove:focus-visible { outline: 2px solid var(--text-bright); }
+.job-preferences { margin-bottom: 16px; }
+.job-preferences summary { cursor: pointer; font-weight: 600; }
+.job-preferences[open] summary { margin-bottom: 8px; }
+.job-preferences-message { margin-left: 12px; color: var(--success); font-weight: 600; }
+.job-preferences-message.error { color: var(--danger); }

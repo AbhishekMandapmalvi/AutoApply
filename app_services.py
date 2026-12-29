@@ -90,8 +90,12 @@ class Services:
     _stop: threading.Event = field(default_factory=threading.Event)
 
     def import_profile(self) -> None:
-        """Keep the stored answers in step with the saved profile (local only)."""
+        """Keep the stored answers and the saved profile in step (local only). What the
+        owner wrote on Stored info goes before the profile."""
         try:
+            config = settings.load_config()
+            if config is not None and self.importer.update_profile(config.profile):
+                settings.save_config(config)
             if self.importer.run(automatic=True).imported:
                 self.bus.publish("answers_changed", {})
         except Exception as e:

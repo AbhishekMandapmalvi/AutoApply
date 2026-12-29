@@ -69,7 +69,6 @@ function buildWizardSummary() {
   const titles = state.tagInputs['wiz-titles-tags'] || [];
   const locations = state.tagInputs['wiz-locations-tags'] || [];
   const remote = document.getElementById('wiz-remote').checked;
-  const levels = [...document.querySelectorAll('.wiz-exp-level:checked')].map(c => c.value);
   const hasResume = !!state.wizardData.resume_file;
 
   document.getElementById('wizard-summary').innerHTML = `
@@ -79,7 +78,6 @@ function buildWizardSummary() {
     <div><strong>${t('wizard.summary_titles')}</strong> ${titles.length ? escHtml(titles.join(', ')) : t('wizard.none')}</div>
     <div><strong>${t('wizard.summary_locations')}</strong> ${locations.length ? escHtml(locations.join(', ')) : t('wizard.none')}</div>
     <div><strong>${t('wizard.summary_remote')}</strong> ${remote ? t('wizard.yes') : t('wizard.no')}</div>
-    <div><strong>${t('wizard.summary_experience')}</strong> ${levels.length ? levels.join(', ') : t('wizard.none')}</div>
     <div><strong>${t('wizard.summary_resume')}</strong> ${hasResume ? t('wizard.uploaded') : t('wizard.skipped')}</div>
   `;
 }
@@ -127,7 +125,6 @@ export async function wizardFinish() {
       salary_min:        parseInt(document.getElementById('wiz-salary').value) || null,
       keywords_include:  state.tagInputs['wiz-include-tags'] || [],
       keywords_exclude:  state.tagInputs['wiz-exclude-tags'] || [],
-      experience_levels: [...document.querySelectorAll('.wiz-exp-level:checked')].map(c => c.value),
     },
   };
 
