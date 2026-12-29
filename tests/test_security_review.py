@@ -160,3 +160,34 @@ def test_a_company_name_cannot_add_attributes_to_the_resume_library(ui_page):
     assert ui_page.locator("[onmouseover]").count() == 0
 
 
+# -- endpoints and careers addresses -----------------------------------------------
+
+def test_every_api_route_needs_the_token(client, monkeypatch):
+    monkeypatch.delenv("AUTOAPPLY_DEV", raising=False)
+    open_routes = []
+    for rule in client.application.url_map.iter_rules():
+        if not rule.rule.startswith("/api/") or rule.rule == "/api/health":
+            continue
+        path = re.sub(r"<[^>]+>", "1", rule.rule)
+        for method in rule.methods - {"HEAD", "OPTIONS"}:
+            if client.open(path, method=method).status_code != 401:
+                open_routes.append(f"{method} {rule.rule}")
+
+    assert open_routes == []
+
+
+@pytest.mark.parametrize("target", [
+    "http://127.0.0.1/jobs", "http://localhost:5000", "http://[::1]/", "http://10.0.0.8/careers",
+    "http://169.254.169.254/latest", "2130706433/x", "http://0x7f.1/", "http://printer.local/",
+    "file:///etc/passwd", "https://careers.acme.example/openings",
+])
+def test_a_careers_address_is_never_requested(target):
+    """Only the published job feeds are fetched, whatever address was typed."""
+    from monitor.resolver import Resolver
+
+    calls: list[str] = []
+    guard = SimpleNamespace(get=lambda url, **_: calls.append(url))
+
+    Resolver(guard, frozenset({"greenhouse", "ashby", "lever"})).resolve(target)
+
+    assert calls == []
