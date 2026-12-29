@@ -28,7 +28,7 @@ jobs:
         run: mypy app.py app_state.py run.py config/ core/ db/ routes/
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04    # the newest image Playwright 1.58 supports
     timeout-minutes: 15
     env:
       AUTOAPPLY_DEV: "1"
