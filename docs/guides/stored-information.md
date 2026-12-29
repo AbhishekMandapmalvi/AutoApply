@@ -56,9 +56,17 @@ each form, if exactly one choice there means the same:
 - whether you worked at the company before: only a "No" is reused, and never for your current company
 - how you heard about the job, highest education, current company
 - current job title, most recent school, earliest start date, expected salary, total experience
-- working from the job's office: only a "Yes" is reused
-- a non-compete or non-solicit restriction: only a "No" is reused
-- gender, race or ethnicity, veteran status, disability, sexual orientation, pronouns
+- working from the job's office, and accepting the listed salary range: only a "Yes" is reused
+- a non-compete or non-solicit restriction, relatives at the company, another job or business, and
+  citizenship or residence in a sanctioned country: only a "No" is reused
+- U.S. person status, being at least 18, work for the U.S. government, notice period, relocation help,
+  contacting your current employer, where you plan to work from
+- years of software engineering, of leading engineers and in total, put into each form's ranges; if two
+  ranges fit, or none, you are asked
+- gender, race or ethnicity, veteran status, disability, sexual orientation,
+  transgender, LGBTQ+, pronouns
+
+Fill in the rows on **Stored info** and press **Save** on one, or **Save all** at the bottom of the page.
 
 If a form has no choice that clearly fits, you are asked in that form's words.
 
@@ -78,7 +86,7 @@ are never guessed: no near matches and no defaults.
 
 - "Are you authorized to work in the country of this role?" is answered for the job's country. If the
   job lists several countries, or an unknown one, its location is added to the question instead.
-- Combined questions, such as "authorized to work without sponsorship", and questions about
+- Combined questions, such as "authorized to work without sponsorship", and other questions about
   citizenship are asked in the form's own words.
 - The imported answers "Work Authorization" and "Visa Sponsorship Needed?" count for the country in your
   stored profile, and for no other. **Stored info** shows them with that country's name.

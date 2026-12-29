@@ -65,7 +65,6 @@ def test_right_to_work_questions_are_shared_by_country(label, expected):
     ask("Are you willing to relocate and work 5 days in the office?", "Yes", "No"),
     ask("Are you willing to relocate at your own expense?", "Yes", "No"),
     ask("What is your highest level of experience?", "Low", "High"),
-    ask("Do you identify as transgender?", "Yes", "No", category=Category.DEMOGRAPHIC),
 ])
 def test_anything_else_is_asked_in_its_own_words(question):
     assert key(question, "Compass") is None
@@ -184,7 +183,8 @@ def test_only_the_harmless_answer_holds_for_every_office_or_restriction():
 @pytest.mark.parametrize("standard", shared.standard_questions(["US", "IN"]),
                          ids=lambda s: s.key)
 def test_every_standard_question_leads_back_to_its_key(standard):
-    kind = FieldType.SINGLE_SELECT if standard.options else FieldType.TEXT
+    kind = (FieldType.SINGLE_SELECT if standard.options else FieldType.NUMBER
+            if standard.value_type == "number" else FieldType.TEXT)
     question = Question("f", standard.question, kind, True, standard.category,
                         tuple(Option(o, o) for o in standard.options))
     same = shared.identify(question)
@@ -216,3 +216,104 @@ def test_general_right_to_work_answers_count_only_at_home():
     assert shared.with_home(own)["shared.work_authorization.US"].value == "No"
     unknown = answers(profile__country="Somewhere", standing__work_authorization=True)
     assert "shared.work_authorization.US" not in shared.with_home(unknown)
+
+
+# ---- more common questions (#227) -------------------------------------------------------------
+
+@pytest.mark.parametrize(("question", "expected"), [
+    (ask("Do you have any personal or familial relationships with a current Compass employee or "
+         "Compass agent? If yes, please provide the full name of the individual."),
+     ("shared.relatives", "No")),
+    (ask("To the best of your knowledge, do you have any family members / relatives or personal "
+         "relationships at Okta or at any suppliers?", "Yes", "No"), ("shared.relatives", "No")),
+    (ask("Do you have any outside business activity(ies) (advisory, consulting) that you would "
+         "continue engaging in?", "Yes", "No"), ("shared.outside_work", "No")),
+    (eligibility("Are you a U.S. citizen or national, U.S. lawful permanent resident, refugee (as "
+                 "defined under 8 U.S.C. \u00a7 1157), or asylee (as defined under 8 U.S.C.)?"),
+     ("shared.us_person", None)),
+    (eligibility("Are you a US Citizen or Lawful Permanent Resident?"),
+     ("shared.us_person", "No")),                                # a refugee would say no here
+    (eligibility("Please indicate whether you are either a citizen or resident of any of the "
+                 "following countries: Cuba, Iran, North Korea, Syria or Crimea Region of "
+                 "Ukraine."), ("shared.sanctioned_country", "No")),
+    (ask("Do you currently work for or have you ever worked for a U.S. government entity, either "
+         "as a contractor or employee?", "Yes, I do.", "No, I have never."),
+     ("shared.us_government_work", None)),
+    (ask("[Compensation] Do you accept the listed salary range for this position?", "Yes", "No"),
+     ("shared.salary_range", "Yes")),
+    (ask("Samsara will not provide relocation assistance for this role. Do you require relocation "
+         "assistance?", "Yes", "No"), ("shared.relocation_help", None)),
+    (eligibility("Are you at least 18 years of age?"), ("shared.over_18", None)),
+    (ask("LinkedIn Profile URL"), ("profile.linkedin_url", None)),
+    (ask("Personal Website"), ("profile.portfolio_url", None)),
+])
+def test_common_facts(question, expected):
+    same = shared.identify(question, "Acme")
+    assert (same.keys[0], same.only) == expected
+
+
+@pytest.mark.parametrize("question", [
+    eligibility("Are you a citizen or resident of Cuba, Iran, North Korea, Sudan or Syria?"),
+    ask("Do you have: a) any Personal/Familial Relationships; b) any investment?", "Yes", "No"),
+    ask("Do you have 3+ years of professional experience writing Go in production?", "Yes", "No"),
+    ask("How many years of professional backend software engineering experience do you have?",
+        "Less than 5 Years", "5-8 Years"),
+    ask("How many years of professional experience do you have in this type of role (excluding "
+        "internships)?", "0-2 years", "3-4 years"),
+])
+def test_close_but_different_facts_are_asked(question):
+    assert key(question, "Acme") is None
+
+
+RANGES = ("Less than 1 year", "More than 1 year but less than 3 years", "3\u20135 years",
+          "6-9 years", "10+ years")
+
+
+@pytest.mark.parametrize(("years", "chosen"), [
+    (0, "0"), (2, "1"), (3, "2"), (5, "2"), (5.5, None), (9, "3"), (10, "4"), (1, None)])
+def test_years_choose_the_one_range_they_are_in(years, chosen):
+    question = ask("How many years of professional software engineering experience do you have?",
+                   *RANGES)
+    found = shared.fill(shared.identify(question), question, answers(shared__years_software=years))
+    assert (found[0] if found else None) == chosen
+
+
+def test_overlapping_ranges_are_asked():
+    question = ask("How many years of professional software engineering experience do you have?",
+                   "0-1 years", "2+ years", "4+ years")
+    assert shared.fill(shared.identify(question), question,
+                       answers(shared__years_software=5)) is None
+
+
+@pytest.mark.parametrize(("label", "years", "chosen"), [
+    ("Do you have 7+ years of professional software engineering experience?", 7, "0"),
+    ("Do you have 7+ years of professional software engineering experience?", 6.5, "1")])
+def test_a_minimum_of_years_is_compared(label, years, chosen):
+    question = ask(label, "Yes", "No")
+    assert shared.fill(shared.identify(question), question,
+                       answers(shared__years_software=years)) == (chosen, 1)
+
+
+def test_total_years_do_not_answer_for_software_years():
+    question = ask("Do you have 1 or greater years of experience?", "Yes", "No")
+    assert shared.fill(shared.identify(question), question,
+                       answers(standing__years_experience=5)) == ("0", 1)
+    software = ask("Do you have 1+ years of professional software engineering experience?",
+                   "Yes", "No")
+    assert shared.fill(shared.identify(software), software,
+                       answers(standing__years_experience=5)) is None
+
+
+def test_country_of_residence_is_chosen_from_the_profile():
+    question = ask("Please choose the country in which you are located.",
+                   "1. United States", "2. Canada", "3. Located Elsewhere")
+    same = shared.identify(question)
+    assert shared.fill(same, question, answers(profile__country="USA")) == ("0", 1)
+    assert shared.fill(same, question, answers(profile__country="France")) is None
+
+
+def test_a_text_field_asking_for_details_takes_only_a_no():
+    question = ask("Do you have any personal or familial relationships with an Acme employee?")
+    same = shared.identify(question, "Acme")
+    assert shared.fill(same, question, answers(shared__relatives="No")) == ("No", 1)
+    assert shared.fill(same, question, answers(shared__relatives="Yes")) is None

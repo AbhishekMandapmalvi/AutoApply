@@ -9,7 +9,7 @@ the form's choices means the same. Pure: no I/O, no model.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -115,6 +115,8 @@ class Shared:
     category: Category = Category.GENERAL
     joined: bool = False             # all keys together make the answer
     only: str | None = None          # the one answer that holds for every company
+    number: bool = False             # years, put into the form's ranges
+    at_least: float | None = None    # "Do you have N+ years ...?"
 
     def asked(self, form: Question) -> Question | None:
         """The one question for the owner that stands for every wording."""
@@ -122,7 +124,8 @@ class Shared:
             return None
         return replace(
             form, label=self.question, description="", category=self.category,
-            field_type=FieldType.SINGLE_SELECT if self.choices else FieldType.TEXT,
+            field_type=(FieldType.NUMBER if self.number else FieldType.SINGLE_SELECT
+                        if self.choices else FieldType.TEXT),
             options=tuple(Option(c, c) for c in self.choices or ()))
 
 
@@ -187,11 +190,88 @@ _TEXT_FACTS = (
     (r"what is your (?:desired|earliest|preferred) start date|(?:desired|earliest) start date",
      "standing.start_date", "What is your earliest start date?"),
     (r"(?:what is your )?(?:desired|expected) salary|salary expectations?"
-     r"|what are your salary expectations", "standing.salary_expectation",
+     r"|what are your (?:salary|compensation) expectations(?: for this role)?", "standing.salary_expectation",
      "What salary do you expect?"),
-    (r"years of experience total(?: amount)?|total years of (?:work |professional )?experience",
-     "standing.years_experience", None),                         # a number: the form's words
+    (r"notice period|what is your (?:current )?notice period", "shared.notice_period",
+     "What is your notice period?"),
+    (r"from where do you intend to work|where do you (?:intend|plan) to work from",
+     "shared.work_location", "Where do you plan to work from?"),
 )
+_YEARS = (
+    (r"years of experience total(?: amount)?|total years of (?:work |professional )?experience"
+     r"|do you have [\d ]+ (?:or (?:more|greater) )?years of experience"
+     r"|how many years of work experience do you have in total",
+     "standing.years_experience", "How many years of work experience do you have in total?"),
+    (r"how many years of professional software engineering experience do you have"
+     r"(?: without internships)?"
+     r"|how many years of professional experience do you have in software engineering"
+     r"|how many years of hands on coding experience do you have in a professional software"
+     r" engineering setting"
+     r"|do you have [\d ]+ (?:or (?:more|greater) )?years of professional software engineering"
+     r" experience", "shared.years_software",
+     "How many years of professional software engineering experience do you have, without "
+     "internships?"),
+    (r"how many years of (?:software )?engineering (?:leadership|management) experience do you"
+     r" have|how many years have you led software engineers", "shared.years_leading",
+     "How many years have you led software engineers?"),
+)
+_AT_LEAST = re.compile(r"^do you have (\d+(?:\.\d+)?) ?(?:\+|or (?:more|greater)) ?years", re.I)
+_YES_OR_NO = {"Yes": (r"^yes\b",), "No": (r"^no\b",)}
+
+
+@dataclass(frozen=True)
+class _Fact:
+    """A yes-or-no question about the owner."""
+    pattern: str                     # searched in the normalised label
+    key: str
+    question: str | None             # None: a narrower wording of the same key
+    category: Category = Category.GENERAL
+    only: str | None = None
+
+
+_FACTS = tuple(replace(fact, key=f"shared.{fact.key}") for fact in (
+    _Fact(r"^(?:to the best of your knowledge )?do you have (?:any )?(?:personal or familial"
+          r" relationships?|family members|relatives)\b(?!.*\binvestment)", "relatives",
+          "Do you have relatives, a partner or close friends who work for a company you apply to "
+          "here, or for its suppliers or partners?", only="No"),
+    _Fact(r"^do you have any (?:outside business activit|other job side business)"
+          r"|^are you currently engaged in any additional employment or business activities",
+          "outside_work",
+          "Do you have any other job, side business, advisory or board role, or a stake in a "
+          "supplier or competitor of a company you apply to here?", only="No"),
+    _Fact(r"^are you an? (?:u s|us) (?:person\b|citizen\b.*\brefugee\b.*\basylee\b)", "us_person",
+          "Are you a U.S. citizen, national, lawful permanent resident, refugee or asylee?",
+          Category.ELIGIBILITY),
+    _Fact(r"^are you an? (?:u s|us) citizen or (?:u s |us )?(?:lawful )?permanent resident$",
+          "us_person", None, Category.ELIGIBILITY, only="No"),
+    _Fact(r"\b(?:citizen\w*|residen\w*|located)\b.*\bcuba\b.*\biran\b.*\bnorth korea\b.*\bsyria\b",
+          "sanctioned_country",
+          "Are you a citizen or resident of, or located in, Belarus, Cuba, Iran, North Korea, "
+          "Russia, Syria or a Russian-occupied region of Ukraine?",
+          Category.ELIGIBILITY, only="No"),
+    _Fact(r"^are you (?:at least |over (?:the age of )?)?18\b.{0,30}$", "over_18",
+          "Are you at least 18 years old?", Category.ELIGIBILITY),
+    _Fact(r"\bever worked for a (?:u s|us) government\b", "us_government_work",
+          "Do you work, or have you ever worked for a U.S. government body, as an employee or "
+          "contractor?"),
+    _Fact(r"\bdo you (?:require|need) relocation (?:assistance|support|help)\b", "relocation_help",
+          "Do you need relocation help from the employer?"),
+    _Fact(r"\bdo you accept the (?:listed |posted )?salary range\b"
+          r"|^are you comfortable (?:interviewing for|with) the salary\b", "salary_range",
+          "Do you accept the salary range listed in the job posting?", only="Yes"),
+    _Fact(r"^may we contact your current employer\b", "contact_employer",
+          "May we contact your current employer?"),
+    _Fact(r"^are you currently serving (?:a |your )?notice period\b", "serving_notice",
+          "Are you currently serving a notice period?"),
+    _Fact(r"^have you directly managed a team of (?:software )?engineers\b", "managed_engineers",
+          "Have you directly managed a team of software engineers?"),
+))
+_OTHER_SANCTIONS = re.compile(
+    r"\b(?:sudan|venezuela|china|myanmar|burma|lebanon|iraq|libya|yemen|somalia|afghanistan)\b")
+_COUNTRY_OF_RESIDENCE = re.compile(
+    r"(?:what is your )?(?:current )?country of residence"
+    r"|please (?:choose|select) the country (?:in which you are|you are|where you are)"
+    r" (?:currently )?(?:located|residing)|what country do you (?:currently )?(?:live|reside) in")
 _BASED_IN_US = re.compile(r"^if you are based in the (?:us|united states) ")
 _RELOCATE = re.compile(r"\b(?:are|would) you (?:be )?(?:open|willing) (?:to|for) relocat\w*\b")
 
@@ -199,6 +279,12 @@ _PROFILE = (
     (r"(?:what is your )?legal first name", ("profile.first_name",)),
     (r"(?:what is your )?legal last name|preferred last name", ("profile.last_name",)),
     (r"preferred first name|(?:what is your )?preferred name",
+     ("profile.preferred_name", "profile.first_name")),
+    (r"linkedin(?: profile)?(?: url| link)?|professional profile", ("profile.linkedin_url",)),
+    (r"github(?: profile)?(?: url| link)?", ("profile.github_url",)),
+    (r"(?:personal |portfolio )?website(?: url)?|portfolio(?: url| link)?",
+     ("profile.portfolio_url",)),
+    (r"what s the name you d prefer us to use(?: throughout the interview process)?",
      ("profile.preferred_name", "profile.first_name")),
     (r"where are you (?:currently )?located|where do you currently (?:live|reside)"
      r"|what (?:is )?your current location|what is your current location"
@@ -218,6 +304,9 @@ _DEMOGRAPHIC = (
      "What is your sexual orientation?", _ORIENTATION),
     (r"\b(?:race|racial|ethnicity)\b", "demographic.race_ethnicity",
      "What is your race or ethnicity?", _RACE),
+    (r"\btransgender\b", "demographic.transgender", "Do you identify as transgender?",
+     _DISABILITY),
+    (r"\blgbtq", "demographic.lgbtq", "Do you identify as LGBTQ+?", _DISABILITY),
     (r"\b(?:hispanic|latin[oax]?)\b", "demographic.hispanic_latino",
      "Are you Hispanic or Latino?", _HISPANIC),
     (r"\bpronouns?\b", "demographic.pronouns", "What are your pronouns?", _PRONOUNS),
@@ -236,12 +325,14 @@ def identify(question: Question, company: str = "") -> Shared | None:
         return None
 
     if question.category == Category.DEMOGRAPHIC:
-        if question.field_type in _SELECTS and "transgender" not in text:
+        if question.field_type in _SELECTS:
             for pattern, key, asked, choices in _DEMOGRAPHIC:
                 if re.search(pattern, full):
                     return Shared((key,), asked, choices, Category.DEMOGRAPHIC)
         return None
 
+    if fact := _fact(question, text):
+        return fact
     if question.category == Category.ELIGIBILITY:
         code = _country(question.label) if _is_yes_no(question) and len(text) < 220 else None
         if code is None:
@@ -258,6 +349,17 @@ def identify(question: Question, company: str = "") -> Shared | None:
                           _sponsor_question(code), yes_no, Category.ELIGIBILITY)
         return None
 
+    for pattern, key, wording in _YEARS:
+        # The years as a word ("4.5+") are read from the label itself.
+        if re.fullmatch(pattern, text) and question.field_type in (
+                *_TEXTS, *_SELECTS, FieldType.NUMBER):
+            wanted = _AT_LEAST.match(form.strip())
+            if text.startswith("do you have") and not (wanted and _is_yes_no(question)):
+                return None
+            return Shared((key,), wording, number=True,
+                          at_least=float(wanted.group(1)) if wanted else None)
+    if question.field_type in _SELECTS and _COUNTRY_OF_RESIDENCE.fullmatch(text):
+        return Shared(("profile.country",))
     if question.field_type in _TEXTS:
         for pattern, keys in _PROFILE:
             if re.fullmatch(pattern, text):
@@ -295,6 +397,21 @@ def identify(question: Question, company: str = "") -> Shared | None:
             _WORKED.search(text) and _BEFORE.search(text) and _names(company, text)):
         return Shared(("shared.worked_before",), _WORKED_QUESTION,
                       {"Yes": (r"^yes$",), "No": (r"^no\b", r"^i have never\b")}, only="No")
+    return None
+
+
+def _fact(question: Question, text: str) -> Shared | None:
+    first = sorted(normalise_question(o.label).split(" ")[0] for o in question.options)
+    if question.field_type not in _TEXTS and (
+            question.field_type != FieldType.SINGLE_SELECT or first != ["no", "yes"]):
+        return None
+    for fact in _FACTS:
+        if not re.search(fact.pattern, text) or (
+                fact.key == "shared.sanctioned_country" and _OTHER_SANCTIONS.search(text)):
+            continue
+        # A text field ("If yes, who?") takes a plain "No", but a "Yes" needs the details.
+        only = fact.only or ("No" if question.field_type in _TEXTS else None)
+        return Shared((fact.key,), fact.question, _YES_OR_NO, fact.category, only=only)
     return None
 
 
@@ -337,7 +454,11 @@ def standard_questions(countries: Iterable[str] = ()) -> list[Standard]:
         Standard("shared.current_company", _COMPANY_QUESTION, general, "text"),
     ]
     found += [Standard(key, question, general, "text")
-              for _, key, question in _TEXT_FACTS if question and key.startswith("shared.")]
+              for _, key, question in _TEXT_FACTS if key.startswith("shared.")]
+    found += [Standard(key, question, general, "number")
+              for _, key, question in _YEARS if key.startswith("shared.")]
+    found += [Standard(f.key, f.question, f.category, "choice", _YES_NO)
+              for f in _FACTS if f.question]
     found += [Standard(key, question, Category.DEMOGRAPHIC, "choice", tuple(choices))
               for _, key, question, choices in _DEMOGRAPHIC]
     return found
@@ -396,6 +517,40 @@ def _patterns(choices: Mapping[str, tuple[str, ...]], said: str) -> tuple[str, .
     return meant[0] if len(meant) == 1 else ()
 
 
+_NUMBER = r"(\d+(?:\.\d+)?)"
+_RANGES: tuple[tuple[str, Callable[..., bool]], ...] = (   # first pattern that fits; sure or no
+    (rf"(?:more than|over) {_NUMBER}.*\bless than {_NUMBER}", lambda y, a, b: a < y < b),
+    (rf"^(?:less than|under|<) ?{_NUMBER}", lambda y, a: y < a),
+    (rf"^(?:more than|over|above|>) ?{_NUMBER}(\+?)", lambda y, a: y > a),
+    (rf"^{_NUMBER} ?(?:-|to) ?{_NUMBER}\b", lambda y, a, b: a <= y <= b),
+    (rf"^{_NUMBER} ?(?:\+|or more)", lambda y, a: y >= a),
+)
+
+
+def _in_range(label: str, years: float) -> bool:
+    text = re.sub(r"[\u2010-\u2015]", "-", label).casefold().strip()
+    for pattern, fits in _RANGES:
+        if match := re.search(pattern, text):
+            return fits(years, *(float(g) for g in match.groups() if g not in ("", "+")))
+    return False
+
+
+def _years(shared: Shared, question: Question, said: str) -> Any:
+    """The answer in years as this form wants it. None unless exactly one choice fits."""
+    try:
+        years = float(said)
+    except ValueError:
+        return None
+    if question.field_type not in _SELECTS:
+        return said
+    if shared.at_least is not None:
+        return _choose(question, (r"^yes$" if years >= shared.at_least else r"^no$",))
+    hits = [o.value for o in question.options if _in_range(o.label, years)]
+    if len(hits) != 1:
+        return None
+    return hits if question.field_type == FieldType.MULTI_SELECT else hits[0]
+
+
 def fill(shared: Shared, question: Question, answers: Mapping[str, Answer]) -> tuple[Any, int] | None:
     """(value for the form, id of the answer), or None if nothing stored fits for sure."""
     if shared.joined:
@@ -413,8 +568,15 @@ def fill(shared: Shared, question: Question, answers: Mapping[str, Answer]) -> t
             continue
         if shared.only and said != shared.only:
             return None                          # true for one company: ask for each
+        if shared.number:
+            value = _years(shared, question, said)
+            return None if value is None else (value, answer.id)
         if question.field_type in _TEXTS:
             return said, answer.id
+        if key == "profile.country":
+            home = country_in(said)
+            same = [o.value for o in question.options if home and country_in(o.label) == home]
+            return (same[0], answer.id) if len(same) == 1 else None
         value = _choose(question, (rf"^{re.escape(normalise_question(said))}$",))
         if value is None:
             value = _choose(question, _patterns(shared.choices or {}, said))

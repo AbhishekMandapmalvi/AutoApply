@@ -29,5 +29,17 @@
 @media (prefers-reduced-motion: reduce) {
   .stored-info-row { transition: none; }
 }
-.stored-info-choose { flex: 0 1 340px; flex-wrap: nowrap; }
-.stored-info-choose select { flex: 1 1 auto; min-width: 0; }
+.stored-info-choose { flex: 0 0 340px; max-width: 100%; flex-wrap: nowrap; }
+.stored-info-choose .form-input { flex: 1 1 auto; min-width: 0; }
+.stored-info-save-all {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+}
+.stored-info-save-all.hidden { display: none; }

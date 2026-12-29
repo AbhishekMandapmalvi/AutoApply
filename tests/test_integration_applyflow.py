@@ -81,6 +81,8 @@ def _value(item: dict):
                 return options[label]
         value = next(iter(options.values()))
         return [value] if item["field_type"] == "multi_select" else value
+    if item["field_type"] == "number":
+        return 6
     known = {"First Name": "Jane", "Last Name": "Doe", "Email": "jane@example.com",
              "Phone": "5550100", "Location": LOCATION,
              "LinkedIn Profile": "https://linkedin.com/in/example"}

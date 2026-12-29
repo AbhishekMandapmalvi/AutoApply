@@ -95,6 +95,8 @@ def _value(item: dict):
     options = [o["value"] for o in item["options"]]
     if item["question"].startswith("Have you ever worked for any company"):
         return "No"             # a "Yes" is asked again for each company
+    if item["field_type"] == "number":
+        return 6
     if item["field_type"] == "single_select":
         return options[0]
     if item["field_type"] == "multi_select":

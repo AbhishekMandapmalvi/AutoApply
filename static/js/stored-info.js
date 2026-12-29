@@ -58,6 +58,8 @@ const revealed = new Set();  // answer ids whose value is shown
 let answers = [];
 let standard = { home: null, questions: [] };  // GET /api/answers/standard
 let editing = null;          // state of the open form, or null
+const pending = new Map();   // key -> what is entered in its row but not saved
+const stores = new Map();    // key -> saves its row
 
 const tr = (key, params) => t(`stored-info.${key}`, params);
 const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -400,43 +402,84 @@ function answerRow(answer) {
   ];
 }
 
-/** Choose and save in the row itself. */
+/** Answer and save in the row itself. */
 function chooseRow(def) {
   const id = `stored-info-c-${slug(def.key)}`;
   const control = valueControl(def.type, def.kind, '', def.options, id);
   control.dataset.action = 'choose';
+  const kept = pending.get(def.key);
+  if (kept !== undefined) control.value = kept;
+  const remember = () => {
+    if (control.value.trim()) pending.set(def.key, control.value);
+    else pending.delete(def.key);
+    updateSaveAll();
+  };
+  control.addEventListener('input', remember);
+  control.addEventListener('change', remember);
   const error = el('span', { class: 'stored-info-error', role: 'alert' });
   let busy = false;
+  /** The stored answer, or null after showing the error in the row. */
   const store = async () => {
-    if (busy) return;
-    if (!control.value) { error.textContent = tr('value_required'); control.focus(); return; }
+    if (busy) return null;
+    if (!control.value.trim()) { error.textContent = tr('value_required'); control.focus(); return null; }
     busy = true;
     error.textContent = '';
     try {
       const saved = await apiJson('/api/answers', { method: 'POST', body: {
         kind: def.kind, key: def.key, question: def.question, value_type: def.type,
         category: def.category, value: readValue(def.type, control) } });
-      announce(tr('saved'));
-      await refresh();
-      rows.get(`a${saved?.id}`)?.querySelector('button').focus();
+      pending.delete(def.key);
+      return saved;
     } catch (e) {
       error.textContent = e.message;
+      return null;
     } finally {
       busy = false;
+      updateSaveAll();
     }
+  };
+  stores.set(def.key, store);
+  const storeOne = async () => {
+    const saved = await store();
+    if (!saved) return;
+    announce(tr('saved'));
+    await refresh();
+    rows.get(`a${saved.id}`)?.querySelector('button').focus();
   };
   const name = keyLabel(def.key);
   return [
     el('div', { class: 'stored-info-text' },
       el('label', { class: 'stored-info-name', for: id, text: name }), error),
     el('div', { class: 'stored-info-actions stored-info-choose' }, control,
-      button('save', 'btn-ghost', store,
+      button('save', 'btn-ghost', storeOne,
         { 'data-action': 'save', 'aria-label': tr('save_named', { name }) })),
   ];
 }
 
+function updateSaveAll() {
+  ui.saveAll.classList.toggle('hidden', !pending.size);
+  ui.saveAllText.textContent = pending.size ? tr('unsaved', { count: pending.size }) : '';
+}
+
+/** One request at a time; a row that fails keeps its value and shows why. */
+async function saveAll() {
+  if (ui.savingAll) return;
+  ui.savingAll = true;
+  let count = 0;
+  try {
+    for (const key of [...pending.keys()]) {
+      if (await stores.get(key)?.()) count += 1;
+    }
+  } finally {
+    ui.savingAll = false;
+  }
+  await refresh();
+  announce(tr('saved_count', { count }));
+  ui.addButton.focus();
+}
+
 function unsetRow(def) {
-  if (def.options?.length || def.type === 'boolean') return chooseRow(def);
+  if (def.kind === 'standing') return chooseRow(def);
   const name = keyLabel(def.key);
   return [
     el('div', { class: 'stored-info-text' },
@@ -500,10 +543,16 @@ function render() {
   }
   for (const [id, row] of rows) {
     if (!seen.has(id)) {
+      if (id.startsWith('k')) {            // answered elsewhere
+        pending.delete(id.slice(1));
+        stores.delete(id.slice(1));
+      }
       row.remove();
       rows.delete(id);
     }
   }
+
+  updateSaveAll();
 
   if (focusAction && !focused.isConnected) {
     const row = rows.get(focusId);
@@ -596,6 +645,9 @@ export function init() {
     e => openForm({ opener: e.currentTarget }), { id: 'stored-info-add' });
   ui.error = el('p', { class: 'stored-info-error', role: 'alert' });
   ui.formHost = el('div');
+  ui.saveAllText = el('span', { role: 'status' });
+  ui.saveAll = el('div', { class: 'stored-info-save-all hidden' }, ui.saveAllText,
+    button('save_all', 'btn-primary', saveAll, { id: 'stored-info-save-all' }));
   ui.report = el('div', { class: 'stored-info-report' });
   ui.lists = {};
 
@@ -614,7 +666,7 @@ export function init() {
       button('import', 'btn-ghost', importExisting, { id: 'stored-info-import' }),
       button('export', 'btn-ghost', exportAll, { id: 'stored-info-export' }),
       button('delete_all', 'btn-danger', deleteAll, { id: 'stored-info-delete-all' })),
-    ui.error, ui.report, ui.formHost, ...sections);
+    ui.error, ui.report, ui.formHost, ...sections, ui.saveAll);
 
   subscribe('stored-info', ['answers_changed'], refresh);
 }
