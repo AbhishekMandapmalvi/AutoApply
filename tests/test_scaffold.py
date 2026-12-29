@@ -73,6 +73,11 @@ ENDPOINTS = [
     ("GET", "/api/queue/approval-preview"), ("POST", "/api/queue/approve-all"),
     ("GET", "/api/signin"), ("POST", "/api/signin/1/open"), ("GET", "/api/signin/waiting"),
     ("GET", "/api/signin/report"),
+    ("POST", "/api/watchlist/1/confirm-board"),
+    ("GET", "/api/apply-methods"), ("PUT", "/api/apply-methods/ashby"),
+    ("POST", "/api/apply-methods/ashby/explained"), ("GET", "/api/queue/1/answer-sheet"),
+    ("POST", "/api/queue/1/answer-sheet/open"), ("POST", "/api/queue/1/answer-sheet/applied"),
+    ("POST", "/api/answer-sheet/resume/show"),
 ]
 
 
