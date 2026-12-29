@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from applyflow.models import ItemState, NewQueueItem
+from applyflow.models import NewQueueItem
 from db.connection import connect
 from db.database import Database
 from db.postings_store import PostingsStore
