@@ -8,6 +8,7 @@
     {"name": "OpenAI", "platform": "ashby", "board_id": "openai", "careers_url": "https://jobs.ashbyhq.com/openai"},
     {"name": "Notion", "platform": "ashby", "board_id": "notion", "careers_url": "https://jobs.ashbyhq.com/notion"},
     {"name": "Linear", "platform": "ashby", "board_id": "linear", "careers_url": "https://jobs.ashbyhq.com/linear"},
+    {"name": "Palantir", "platform": "lever", "board_id": "palantir", "careers_url": "https://jobs.lever.co/palantir"},
     {"name": "NVIDIA", "platform": "workday", "board_id": "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite", "careers_url": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/"},
     {"name": "Adobe", "platform": "workday", "board_id": "adobe.wd5.myworkdayjobs.com/external_experienced", "careers_url": "https://adobe.wd5.myworkdayjobs.com/external_experienced/"}
   ]

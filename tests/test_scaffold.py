@@ -144,7 +144,7 @@ def test_build_services_starts_nothing(services, mock_data_dir):
     assert set(services.poller.readers) == {"greenhouse", "ashby", "lever"}
     assert set(services.coverage.question_readers) == {"greenhouse"}
     assert set(services.queue.preparers) == {"greenhouse"}
-    assert services.queue.human_check is None
+    assert services.queue.human_check.__name__ == "detect_human_check"
 
 
 def test_stubbed_services_start_and_stop(services):
