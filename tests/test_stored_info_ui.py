@@ -7,10 +7,13 @@ The API is a fake of SAD-TASK-032 6.2; only the field names it defines are used.
 from __future__ import annotations
 
 import json
+import re
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
 
+from answers import shared
 from answers.models import CANONICAL_KEYS, SENSITIVE_CATEGORIES, SENSITIVE_KEYS
 from tests.ui_harness import emit, open_ui, show_screen, ui_browser, ui_page
 
@@ -282,5 +285,68 @@ def test_spanish_and_labelled_controls(ui_page):
 def test_locale_files_cover_every_canonical_key():
     for locale in ("en", "es"):
         path = ROOT / "static" / "locales" / locale / "stored-info.json"
-        keys = json.loads(path.read_text(encoding="utf-8"))["keys"]
-        assert set(keys) == {key.replace(".", "_") for key in CANONICAL_KEYS}
+        texts = json.loads(path.read_text(encoding="utf-8"))
+        standard = shared.standard_questions(["US"])
+        own = {s.key.split(".")[1] for s in standard if s.key.startswith("shared.")}
+        listed = {s.key for s in standard if not s.key.startswith("shared.")}
+        assert set(texts["keys"]) == {
+            key.replace(".", "_") for key in CANONICAL_KEYS.keys() | listed}
+        assert set(texts["standard"]) == own
+        slugs = {re.sub("[^a-z0-9]+", "_", o.lower()).strip("_")
+                 for s in standard for o in s.options}
+        assert set(texts["options"]) == slugs
+
+
+def known(home="US", countries=("US", "IN")):
+    return {"GET /api/answers/standard": {
+        "home": home, "questions": [asdict(q) for q in shared.standard_questions(countries)]}}
+
+
+def test_a_standard_answer_is_chosen_in_the_row(ui_page):
+    def store(body):
+        saved = answer(9, body["question"], body["value"], key=body["key"], value_type="choice")
+        api["GET /api/answers"] = [saved]
+        return 201, saved
+
+    calls, api = open_screen(ui_page, [], {**known(), "POST /api/answers": store})
+    education = row(ui_page, "kshared.education_level")
+    choice = education.get_by_label("Highest education", exact=True)
+    education.get_by_role("button", name="Save Highest education").click()
+    education.locator(".stored-info-error", has_text="Enter").wait_for()
+    assert sent(calls, "POST") == []
+    choice.select_option("Master's degree")
+    education.get_by_role("button", name="Save Highest education").click()
+    row(ui_page, "a9").locator(".stored-info-value", has_text="Master's degree").wait_for()
+    assert sent(calls, "POST") == [("/api/answers", {
+        "kind": "standing", "key": "shared.education_level",
+        "question": "What is your highest level of education?", "value_type": "choice",
+        "category": "general", "value": "Master's degree"})]
+
+
+def test_a_stored_text_becomes_a_choice_when_edited_and_is_kept(ui_page):
+    open_screen(ui_page, [answer(1, "Gender", "Own words", key="demographic.gender",
+                                 value_type="choice", category="demographic")], known())
+    row(ui_page, "a1").locator('[data-action="reveal"]').click()
+    row(ui_page, "a1").locator('[data-action="edit"]').click()
+    control = ui_page.locator("select#stored-info-value")
+    assert control.input_value() == "Own words"
+    assert {"Male", "Female", "Non-binary"} <= set(
+        control.locator("option").evaluate_all("all => all.map(o => o.value)"))
+
+
+def test_the_right_to_work_is_offered_once_per_country(ui_page):
+    open_screen(ui_page, [answer(1, "Work Authorization", True, value_type="boolean",
+                                 key="standing.work_authorization", category="eligibility")],
+                known())
+    section = ui_page.locator('[data-category="eligibility"]')
+    names = section.locator(".stored-info-name").all_text_contents()
+    assert sorted(names) == [
+        "Allowed to work in India", "Allowed to work in United States",
+        "Needs visa sponsorship to work in India, now or later",
+        "Needs visa sponsorship to work in United States, now or later"]
+
+
+def test_standard_rows_are_translated(ui_page):
+    open_screen(ui_page, [], known(), locale="es")
+    ui_page.get_by_label("Nivel de estudios más alto", exact=True).wait_for()
+    assert "Máster" in row(ui_page, "kshared.education_level").inner_text()

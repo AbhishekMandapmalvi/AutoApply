@@ -47,13 +47,18 @@ change the meaning.
 
 ## Asked once, used everywhere
 
-Employers word some questions differently. **Needs answers** asks these once, in one wording, and
-uses the answer on every form where exactly one choice means the same:
+Employers word some questions differently. Choose a standard answer for these on **Stored info**, or
+when **Needs answers** asks; it is the same answer in both places. The app turns it into the wording of
+each form, if exactly one choice there means the same:
 
-- permission to work, and need for visa sponsorship: once per country
+- permission to work, and need for visa sponsorship: once per country, for the country you live in and
+  those in your postings filter
 - whether you worked at the company before: only a "No" is reused, and never for your current company
 - how you heard about the job, highest education, current company
-- gender, race or ethnicity, veteran status, disability, sexual orientation
+- current job title, most recent school, earliest start date, expected salary, total experience
+- working from the job's office: only a "Yes" is reused
+- a non-compete or non-solicit restriction: only a "No" is reused
+- gender, race or ethnicity, veteran status, disability, sexual orientation, pronouns
 
 If a form has no choice that clearly fits, you are asked in that form's words.
 
@@ -75,8 +80,8 @@ are never guessed: no near matches and no defaults.
   job lists several countries, or an unknown one, its location is added to the question instead.
 - Combined questions, such as "authorized to work without sponsorship", and questions about
   citizenship are asked in the form's own words.
-- The imported answers "Work Authorization" and "Visa Sponsorship Needed?" fill a form only if
-  it asks in those words, because they do not say which country they are about.
+- The imported answers "Work Authorization" and "Visa Sponsorship Needed?" count for the country in your
+  stored profile, and for no other. **Stored info** shows them with that country's name.
 
 A legal answer given on **Needs answers** applies to one company only.
 

@@ -13,6 +13,7 @@ from dataclasses import asdict
 from flask import Blueprint, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from answers import shared
 from answers.models import (
     SENSITIVE_CATEGORIES,
     SENSITIVE_KEYS,
@@ -21,6 +22,7 @@ from answers.models import (
     NewAnswer,
 )
 from config import settings
+from core.job_facets import COUNTRY_CODES
 from db.answers_store import KINDS
 from db.errors import Duplicate, NotFound, StoreError
 from routes.common import api_error, json_body, not_implemented, services
@@ -82,6 +84,20 @@ def list_answers():
         return api_error("invalid_filter", 400)
     answers = services().answers.list_all(kind=kind, category=category)
     return jsonify([_answer_json(a) for a in answers])
+
+
+@answers_bp.route("/api/answers/standard", methods=["GET"])
+def standard_answers():
+    """The questions with one answer for every form, and the choices for each (#222)."""
+    stored = {a.key: a for a in services().answers.list_all() if a.key and a.company is None}
+    home = shared.home_country(stored)
+    wanted = services().postings.saved_filter()
+    answered = [key.rsplit(".", 1)[1] for key in stored
+                if key.startswith(("shared.work_authorization.", "shared.requires_sponsorship."))]
+    countries = dict.fromkeys(
+        c for c in (home, *(wanted.country if wanted else ()), *answered) if c in COUNTRY_CODES)
+    return jsonify({"home": home, "questions": [
+        asdict(q) for q in shared.standard_questions(countries)]})
 
 
 @answers_bp.route("/api/answers", methods=["POST"])
