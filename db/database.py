@@ -159,7 +159,10 @@ CREATE TABLE IF NOT EXISTS watched_companies (
     last_poll_ok INTEGER,
     last_error_code TEXT,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    found_by TEXT,
+    lookup_attempts INTEGER NOT NULL DEFAULT 0,
+    retry_at TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_wc_name ON watched_companies(lower(name));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_wc_board ON watched_companies(platform, board_id)
@@ -467,6 +470,20 @@ class Database:
             conn.execute(
                 "ALTER TABLE roles ADD COLUMN location TEXT"
             )
+
+        # TASK-032: how a company's board was found, and lookup retries.
+        wc_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(watched_companies)").fetchall()
+        }
+        if "found_by" not in wc_columns:
+            conn.execute("ALTER TABLE watched_companies ADD COLUMN found_by TEXT")
+        if "lookup_attempts" not in wc_columns:
+            conn.execute(
+                "ALTER TABLE watched_companies"
+                " ADD COLUMN lookup_attempts INTEGER NOT NULL DEFAULT 0"
+            )
+        if "retry_at" not in wc_columns:
+            conn.execute("ALTER TABLE watched_companies ADD COLUMN retry_at TEXT")
 
         # TASK-032: how an application was recorded, and a duplicate check that
         # ignores failed attempts so the same posting can be tried again.

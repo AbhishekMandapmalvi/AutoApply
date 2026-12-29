@@ -1,4 +1,4 @@
-"""Platform login browser routes.
+"""Sign-in browser routes: open the app's browser profile so the user can sign in.
 
 Implements: FR-068 (platform login browser).
 """
@@ -6,7 +6,6 @@ Implements: FR-068 (platform login browser).
 from __future__ import annotations
 
 import logging
-import os
 import subprocess
 from urllib.parse import urlparse
 
@@ -14,6 +13,7 @@ from flask import Blueprint, jsonify, request
 
 import app_state
 from config.settings import get_data_dir
+from core.chrome import find_browser
 from core.i18n import t
 
 logger = logging.getLogger(__name__)
@@ -21,31 +21,9 @@ logger = logging.getLogger(__name__)
 login_bp = Blueprint("login", __name__)
 
 
-def _find_system_chrome() -> str | None:
-    """Find system-installed Chrome/Chromium for faster browser sessions."""
-    import platform
-    candidates = []
-    if platform.system() == "Windows":
-        for base in [
-            os.environ.get("PROGRAMFILES", r"C:\Program Files"),
-            os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)"),
-            os.path.expandvars(r"%LOCALAPPDATA%"),
-        ]:
-            candidates.append(os.path.join(base, "Google", "Chrome", "Application", "chrome.exe"))
-    elif platform.system() == "Darwin":
-        candidates.append("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-    else:
-        candidates.extend(["/usr/bin/google-chrome", "/usr/bin/chromium-browser", "/usr/bin/chromium"])
-
-    for path in candidates:
-        if os.path.isfile(path):
-            return path
-    return None
-
-
 @login_bp.route("/api/login/open", methods=["POST"])
 def login_open():
-    """Open system Chrome with a dedicated profile for platform login."""
+    """Open a browser on the app's own profile at a web address."""
     data = request.get_json()
     if not data or "url" not in data:
         return jsonify({"error": t("errors.url_required")}), 400
@@ -53,15 +31,15 @@ def login_open():
     url = data["url"]
     try:
         parsed = urlparse(url)
-        host = (parsed.hostname or "").lower()
-    except Exception:
+        scheme, host = parsed.scheme.lower(), parsed.hostname
+    except (ValueError, TypeError, AttributeError):
         return jsonify({"error": t("errors.invalid_url")}), 400
-    allowed_domains = {"linkedin.com", "indeed.com"}
-    if not any(host == d or host.endswith("." + d) for d in allowed_domains):
-        return jsonify({"error": t("errors.unsupported_login_url")}), 400
+    # Only web pages: never file:, javascript: or a browser command-line switch.
+    if scheme not in ("http", "https") or not host:
+        return jsonify({"error": t("errors.invalid_url")}), 400
 
-    chrome_path = _find_system_chrome()
-    if not chrome_path:
+    browser_path = find_browser()
+    if not browser_path:
         return jsonify({
             "error": t("errors.chrome_not_found"),
         }), 500
@@ -79,7 +57,7 @@ def login_open():
         try:
             proc = subprocess.Popen(
                 [
-                    chrome_path,
+                    browser_path,
                     f"--user-data-dir={profile_dir}",
                     "--no-first-run",
                     "--no-default-browser-check",
@@ -91,9 +69,7 @@ def login_open():
                 stderr=subprocess.DEVNULL,
             )
             app_state.login_proc = proc
-            logger.info(
-                "Login browser opened (Chrome PID %d): %s", proc.pid, url,
-            )
+            logger.info("Login browser opened (PID %d): %s", proc.pid, host)
         except Exception as e:
             logger.error("Failed to open login browser: %s", e)
             return jsonify({"error": t("errors.chrome_failed", error=str(e))}), 500
@@ -127,45 +103,3 @@ def login_status():
             app_state.login_proc = None
             return jsonify({"open": False})
         return jsonify({"open": True})
-
-
-@login_bp.route("/api/login/sessions", methods=["GET"])
-def login_sessions():
-    """Check which platforms have active login sessions."""
-    import shutil
-    import sqlite3
-
-    profile_cookies = get_data_dir() / "browser_profile" / "Default" / "Network" / "Cookies"
-    result = {"linkedin": False, "indeed": False}
-
-    if not profile_cookies.exists():
-        return jsonify(result)
-
-    tmp_cookies = get_data_dir() / "browser_profile" / "_cookies_check.db"
-    try:
-        shutil.copy2(str(profile_cookies), str(tmp_cookies))
-        conn = sqlite3.connect(str(tmp_cookies))
-        cursor = conn.cursor()
-
-        cursor.execute(
-            "SELECT COUNT(*) FROM cookies WHERE host_key LIKE '%linkedin.com' "
-            "AND name = 'li_at'"
-        )
-        result["linkedin"] = cursor.fetchone()[0] > 0
-
-        cursor.execute(
-            "SELECT COUNT(*) FROM cookies WHERE host_key LIKE '%indeed.com' "
-            "AND name IN ('INDEED_CSRF_TOKEN', 'indeed_rcc')"
-        )
-        result["indeed"] = cursor.fetchone()[0] > 0
-
-        conn.close()
-    except Exception as e:
-        logger.debug("Could not read cookies DB: %s", e)
-    finally:
-        try:
-            tmp_cookies.unlink(missing_ok=True)
-        except Exception as e:
-            logger.debug("Failed to clean up temp cookies file: %s", e)
-
-    return jsonify(result)

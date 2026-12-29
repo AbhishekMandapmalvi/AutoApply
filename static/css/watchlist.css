@@ -23,7 +23,12 @@
 .watchlist-check input:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 .watchlist-reason,
 .watchlist-signin,
-.watchlist-paused { color: var(--warning); font-size: .9rem; margin-top: 6px; }
+.watchlist-paused,
+.watchlist-retry,
+.watchlist-guess { color: var(--warning); font-size: .9rem; margin-top: 6px; }
+.watchlist-guess-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 6px; }
+.watchlist-guess a { color: var(--info); }
+.watchlist-guess a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 .watchlist-unattended { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; }
 .watchlist-check { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; }
 .watchlist-edit { margin-top: 12px; }

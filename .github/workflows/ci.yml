@@ -25,7 +25,7 @@ jobs:
         run: ruff check .
 
       - name: Type check
-        run: mypy app.py app_state.py run.py config/ core/ db/ bot/ routes/
+        run: mypy app.py app_state.py run.py config/ core/ db/ routes/
 
   test:
     runs-on: ubuntu-latest

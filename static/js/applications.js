@@ -41,7 +41,7 @@ export async function loadApplications() {
     }
 
     body.innerHTML = apps.map(a => `
-      <tr class="clickable-row" data-app-id="${a.id}" tabindex="0" role="row" aria-label="${escAttr((a.job_title || a.title || '') + ' ' + t('review.at') + ' ' + (a.company || ''))}">
+      <tr class="clickable-row" data-app-id="${a.id}" tabindex="0" role="row" aria-label="${escAttr((a.job_title || a.title || '') + ' ' + t('applications.at') + ' ' + (a.company || ''))}">
         <td>${escHtml(a.company || '')}</td>
         <td><strong>${escHtml(a.job_title || a.title || '')}</strong></td>
         <td>${escHtml(a.platform || '')}</td>

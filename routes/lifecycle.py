@@ -1,4 +1,4 @@
-"""Lifecycle routes: health check, shutdown, index page, SocketIO connect.
+"""Lifecycle routes: health check, shutdown, index page.
 
 Implements: FR-015 (health check), FR-016 (shutdown), FR-017 (index page).
 """
@@ -9,7 +9,6 @@ import os
 import signal
 
 from flask import Blueprint, abort, jsonify, render_template, request
-from flask_socketio import emit
 
 import app_state
 from core.i18n import get_available_locales, get_locale, set_locale, t
@@ -65,14 +64,3 @@ def shutdown():
     import threading
     threading.Thread(target=_shutdown, daemon=True).start()
     return jsonify({"status": "shutting_down"})
-
-
-def register_socketio_handlers(socketio):
-    """Register SocketIO event handlers. Called by create_app()."""
-    @socketio.on("connect")
-    def handle_connect():
-        status_dict = app_state.bot_state.get_status_dict()
-        status_dict["schedule_enabled"] = (
-            app_state.bot_scheduler.running if app_state.bot_scheduler else False
-        )
-        emit("bot_status", status_dict)

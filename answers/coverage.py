@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 
 from answers.matching import Matcher, classify_category
@@ -35,6 +35,8 @@ logger = logging.getLogger(__name__)
 
 _RESUME_WORDS = frozenset({"resume", "résumé", "cv"})
 _SELECTS = (FieldType.SINGLE_SELECT, FieldType.MULTI_SELECT)
+# Ashby asks for the whole name in one field; the profile holds its two parts.
+_FULL_NAME = "_systemfield_name"
 
 # Held by every writer of coverage from reading the stored answers until the result
 # is saved, so that a slower check never saves over a newer answer.
@@ -117,6 +119,10 @@ def _outdated(found: QuestionSet, posting: Posting) -> bool:
     suffix = _suffix(posting)
     return any(LOCATION_QUALIFIER in q.label and not q.label.endswith(suffix)
                for q in found.questions)
+
+
+def _unqualified(question: Question) -> Question:
+    return replace(question, label=question.label.split(LOCATION_QUALIFIER)[0])
 
 
 def _is_acknowledgement(question: Question) -> bool:
@@ -211,7 +217,55 @@ class CoverageService:
             here = normalise_question(company)
             answers = [a for a in answers
                        if a.company and normalise_question(a.company) == here]
-        return self.matcher.match(question, answers, company=company)
+        result = self.matcher.match(question, answers, company=company)
+        if question.field_name == _FULL_NAME and result.status != MatchStatus.FILLED:
+            return self._full_name(answers, company) or result
+        return result
+
+    def _full_name(self, answers, company: str) -> MatchResult | None:
+        """The stored first and last name, only if both are there."""
+        parts = [
+            self.matcher.match(
+                Question(name, label, FieldType.TEXT, True), answers, company=company)
+            for name, label in (("first_name", "First name"), ("last_name", "Last name"))
+        ]
+        if any(p.status != MatchStatus.FILLED for p in parts):
+            return None
+        return MatchResult(MatchStatus.FILLED, "field_map", 1.0,
+                           " ".join(str(p.value) for p in parts))
+
+    def record_discovered(self, posting_id: int, questions: Iterable[Question]) -> None:
+        """Save questions a preparer read from the open form, for a platform that has
+        no question reader, and recompute the posting's coverage so that the owner can
+        answer them. They replace earlier ones of the same field. NotFound passes
+        through."""
+        posting = self.postings.get(posting_id)
+        record = posting.record
+        if record.platform in self.question_readers:
+            return          # the reader's list is the authority
+        found = {q.field_name: q for q in questions}
+        if not found:
+            return
+        version = record.updated_at or posting.first_seen_at
+        cached = self.store.get_questions(posting.id, version)
+        merged = {q.field_name: q for q in cached.questions} if cached else {}
+        merged.update(found)
+        saved = QuestionSet(str(record.platform), record.board_id, record.posting_id,
+                            tuple(_unqualified(q) for q in merged.values()))
+        self.store.save_questions(posting.id, version, _qualified(saved, posting))
+        self.refresh_posting(posting.id)
+        self.bus.publish("coverage_updated", {"postings": 1})
+
+    def _page_questions(self, posting: Posting) -> QuestionSet | None:
+        """What record_discovered saved, moved to the posting's current location."""
+        version = posting.record.updated_at or posting.first_seen_at
+        cached: QuestionSet | None = self.store.get_questions(posting.id, version)
+        if cached is None or not _outdated(cached, posting):
+            return cached
+        moved = _qualified(replace(cached, questions=tuple(
+            _unqualified(q) for q in cached.questions)), posting)
+        self.store.save_questions(posting.id, version, moved)
+        return moved
 
     def _questions(self, posting: Posting, reader: QuestionReader) -> QuestionSet:
         record = posting.record
@@ -225,12 +279,14 @@ class CoverageService:
 
     def _read(self, posting: Posting) -> QuestionSet | None:
         reader = self.question_readers.get(posting.record.platform)
-        return None if reader is None else self._questions(posting, reader)
+        if reader is None:
+            return self._page_questions(posting)
+        return self._questions(posting, reader)
 
     def _compute(self, posting: Posting, found: QuestionSet | None) -> Coverage:
         if found is None or (not found.questions and not found.legal_texts):
-            # No reader, or an empty list that says nothing about the form:
-            # never call it complete.
+            # No reader and no saved form, or an empty list that says nothing about
+            # the form: never call it complete.
             return Coverage(posting_id=posting.id, status="unknown")
 
         company = posting.company_name

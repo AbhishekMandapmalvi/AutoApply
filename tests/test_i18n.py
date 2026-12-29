@@ -37,9 +37,9 @@ class TestLocaleFile:
         data = json.loads(path.read_text(encoding="utf-8"))
         required = [
             "app", "nav", "wizard", "form", "placeholder", "button",
-            "bot", "ai", "applications", "profile", "settings",
-            "login", "review", "feed", "analytics", "status",
-            "schedule", "experience_levels", "errors",
+            "ai", "applications", "profile", "settings",
+            "feed", "analytics", "status",
+            "experience_levels", "errors",
         ]
         for section in required:
             assert section in data, f"Missing section: {section}"
@@ -55,9 +55,7 @@ class TestLocaleFile:
             "request_too_large", "forbidden", "application_not_found",
             "request_body_required", "request_body_json",
             "invalid_status", "resume_not_found", "description_not_found",
-            "bot_already_running", "config_not_found", "no_review_pending",
-            "cover_letter_required", "invalid_days", "invalid_time_format",
-            "url_required", "invalid_url", "unsupported_login_url",
+            "url_required", "invalid_url",
             "chrome_not_found", "chrome_failed", "provider_key_required",
             "unsupported_provider", "invalid_config",
             "filename_content_required", "filename_required",
@@ -85,7 +83,7 @@ class TestBackendI18n:
     def test_t_nested_key(self):
         """t() resolves nested dot-notation keys.  # AC-LE3.6"""
         from core.i18n import t
-        assert t("bot.running") == "Running"
+        assert t("nav.dashboard") == "Dashboard"
         assert t("wizard.back") == "Back"
 
     def test_t_interpolation(self):
@@ -190,12 +188,6 @@ class TestRoutesUseI18n:
         assert rv.status_code == 404
         data = rv.get_json()
         assert data["error"] == "Application not found"
-
-    def test_bot_config_not_found_translated(self, client):
-        """POST /api/bot/start with no config returns translated error.  # AC-LE3.16"""
-        rv = client.post("/api/bot/start")
-        data = rv.get_json()
-        assert data["error"] == "Configuration not found. Complete setup first."
 
     def test_invalid_json_config_translated(self, client):
         """PUT /api/config with null JSON returns translated error.  # AC-LE3.17"""
@@ -422,7 +414,6 @@ class TestSpanishTranslation:
         """es.json preserves {placeholder} tokens for interpolation."""
         es = json.loads(Path("static/locales/es.json").read_text(encoding="utf-8"))
         assert "{valid_statuses}" in es["errors"]["invalid_status"]
-        assert "{days}" in es["errors"]["invalid_days"]
         assert "{error}" in es["errors"]["chrome_failed"]
         assert "{count}" in es["analytics"]["score_tooltip_interviews"]
         assert "{rate}" in es["analytics"]["score_tooltip_interviews"]

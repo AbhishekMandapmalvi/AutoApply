@@ -9,6 +9,9 @@
   },
   "approve_all": "Aprobar todo",
   "errors": {
+    "employer_hosted": "Esta empresa aloja el formulario en su propio sitio. Postula en tu navegador.",
+    "browser_not_opened": "No se pudo abrir tu navegador.",
+    "folder_not_opened": "No se pudo abrir la carpeta.",
     "request_body_json": "El cuerpo de la solicitud debe ser JSON válido.",
     "not_found": "No encontrado.",
     "request_failed": "La solicitud falló.",
@@ -23,6 +26,7 @@
     "board_not_found": "No se encontró un portal de empleo para esta empresa.",
     "feed_format": "La fuente de empleos devolvió datos con un formato inesperado.",
     "name_or_url_required": "Introduce el nombre de una empresa o la dirección de su página de empleo.",
+    "board_changed": "La bolsa de empleo ha cambiado. Compruébala de nuevo.",
     "invalid_url": "Introduce una dirección web pública válida.",
     "duplicate_company": "Esta empresa ya está en tu lista.",
     "starting_file_invalid": "No se pudo leer la lista inicial de empresas.",
@@ -58,6 +62,7 @@
   },
   "reason": {
     "workday_from_m6": "La compatibilidad con Workday está prevista para una versión posterior.",
+    "workday_needs_url": "Introduce la dirección de la página de empleo de la empresa en Workday, incluido el nombre del sitio.",
     "unknown_platform": "No se reconoció la plataforma de empleo.",
     "duplicate_company": "Ya se supervisa en otra entrada.",
     "disallowed_by_rules": "Las reglas del sitio no permiten la supervisión.",

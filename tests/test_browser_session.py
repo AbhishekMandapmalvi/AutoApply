@@ -104,7 +104,7 @@ def test_reopen_false_never_starts_a_browser(tmp_path):
 
 def test_launch_failure_uses_the_data_dir_and_is_browser_unavailable(
         mock_data_dir, monkeypatch):
-    monkeypatch.setattr(browser_session, "_find_system_chrome",
+    monkeypatch.setattr(browser_session, "find_system_chrome",
                         lambda: str(mock_data_dir / "no-such-browser"))
     browser = BrowserSession(headless=True)
     try:

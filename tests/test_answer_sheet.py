@@ -1,0 +1,444 @@
+"""Apply in the owner's own browser (#203): real stores, a fake browser.
+
+No test opens a real browser or file manager: both are replaced for every test.
+"""
+
+from __future__ import annotations
+
+import logging
+from types import SimpleNamespace
+
+import pytest
+from flask import Flask
+
+from answers.models import (
+    Category,
+    Coverage,
+    FieldType,
+    LegalText,
+    NewAnswer,
+    Option,
+    Question,
+    QuestionSet,
+)
+from app_services import build_services
+from applyflow import answer_sheet
+from applyflow.models import ItemState
+from applyflow.queue_service import QueueError
+from config.settings import (
+    AppConfig,
+    app_can_fill,
+    apply_method,
+    load_config,
+    save_config,
+)
+from db.database import Database
+from monitor.models import FeedResult, Platform, PostingRecord, Resolution, ScoreResult
+from routes.answer_sheet import answer_sheet_bp
+from routes.queue import queue_bp
+from tests.ashby_pages import entry, text_input
+from tests.ashby_pages import page as ashby_page
+from tests.ui_harness import ui_browser  # noqa: F401
+
+S = ItemState
+QUALIFIER = " (job location: Berlin)"
+PROFILE = {
+    "profile": {"first_name": "Jane", "last_name": "Doe", "email": "jane@example.com",
+                "phone": "555-0100", "city": "Springfield", "state": "IL", "bio": "x"},
+    "search_criteria": {"job_titles": ["Role"], "locations": ["Berlin"]},
+}
+GREENHOUSE_URL = "https://job-boards.greenhouse.io/figma/jobs/figma-1"
+ASHBY_URL = "https://example.com/acme/apply"
+_YES_NO = (Option("Yes", "101"), Option("No", "102"))
+
+
+@pytest.fixture(autouse=True)
+def fakes(monkeypatch):
+    """Records what would have been opened."""
+    seen = SimpleNamespace(urls=[], folders=[])
+
+    def open_url(url):
+        seen.urls.append(url)
+        return True
+
+    monkeypatch.setattr(answer_sheet.webbrowser, "open", open_url)
+    monkeypatch.setattr(answer_sheet.subprocess, "Popen",
+                        lambda command: seen.folders.append(command))
+    return seen
+
+
+@pytest.fixture
+def world(mock_data_dir):
+    resume = mock_data_dir / "resume.pdf"
+    resume.write_bytes(b"%PDF-1.4\n%%EOF\n")
+    config = AppConfig(**PROFILE)
+    config.profile.fallback_resume_path = str(resume)
+    save_config(config)
+    Database(mock_data_dir / "autoapply.db")
+    services = build_services()
+
+    for platform, board in ((Platform.GREENHOUSE, "figma"), (Platform.ASHBY, "acme")):
+        company = services.watchlist.add(board)
+        services.watchlist.apply_resolution(
+            company.id, Resolution(platform, board, "supported"))
+        url = GREENHOUSE_URL if platform == Platform.GREENHOUSE else ASHBY_URL
+        record = PostingRecord(platform, board, f"{board}-1", f"Role at {board}",
+                               url, url, location="Berlin")
+        services.postings.apply_poll(company.id, FeedResult((record,)),
+                                     {f"{board}-1": ScoreResult(90, True)}, "t1")
+    ids = {str(p.record.platform): p.id for p in services.postings.list_actionable()}
+    services.coverage_store.save(Coverage(ids["greenhouse"], "complete"))
+    services.coverage_store.save(Coverage(ids["ashby"], "unknown"))
+
+    app = Flask(__name__)
+    app.extensions["autoapply"] = services
+    app.register_blueprint(answer_sheet_bp)
+    app.register_blueprint(queue_bp)
+    return SimpleNamespace(svc=services, client=app.test_client(), ids=ids, resume=resume)
+
+
+def item(world, platform):
+    return next(i for i in world.svc.queue_store.list_items() if i.platform == platform)
+
+
+def answer(world, question, value, *, kind="standing", category=Category.GENERAL,
+           value_type="text", key=None, company=None):
+    world.svc.answers.add(NewAnswer(kind, question, value, value_type, category,
+                                    key=key, company=company))
+
+
+def save_questions(world, *questions, legal=()):
+    posting = world.svc.postings.get(world.ids["greenhouse"])
+    world.svc.coverage_store.save_questions(
+        posting.id, posting.record.updated_at or posting.first_seen_at,
+        QuestionSet("greenhouse", "figma", "figma-1", questions, legal))
+
+
+def sheet(world, platform):
+    world.svc.queue.refresh()
+    return world.client.get(f"/api/queue/{item(world, platform).id}/answer-sheet").get_json()
+
+
+def by_label(data):
+    return {e["label"]: e for e in data["entries"]}
+
+
+def test_defaults_and_existing_configs():
+    config = AppConfig(**PROFILE)        # saved before these settings existed
+    assert config.apply_methods == {} and config.app_browser_explained == []
+    assert apply_method(config, "greenhouse") == "app_browser"
+    for platform in ("lever", "ashby", "workday"):
+        assert apply_method(config, platform) == "own_browser"
+    assert apply_method(None, "greenhouse") == "app_browser"
+
+
+def test_refresh_queues_own_browser_platforms_without_questions(world):
+    assert world.svc.queue.refresh() == 2
+    assert item(world, "ashby").state == S.PREPARED
+
+
+def test_app_browser_wants_complete_coverage_where_questions_can_be_read(world):
+    world.svc.coverage_store.save(Coverage(world.ids["greenhouse"], "unknown"))
+    world.client.put("/api/apply-methods/ashby", json={"method": "app_browser"})
+    # Ashby has no question reader: preparing the form is what reads its questions.
+    assert [i.platform for i in world.svc.queue_store.list_items()] == ["ashby"]
+
+
+def test_the_real_ashby_preparer_reads_the_questions_of_an_unknown_item(
+        world, ui_browser):  # noqa: F811
+    context = ui_browser.new_context()
+    page = context.new_page()
+    body = ashby_page(
+        entry("Name", text_input("_systemfield_name")),
+        entry("Why us?", text_input("why")),
+    )
+    address = "https://jobs.ashbyhq.com/acme/acme-1/application"
+    context.route("**/*", lambda route: (
+        route.fulfill(body=body, content_type="text/html; charset=utf-8")
+        if route.request.url == address else route.abort()))
+    queue = world.svc.queue
+    queue.browser = SimpleNamespace(run=lambda fn, **kwargs: fn(page))
+    queue.guard = SimpleNamespace(check=lambda url: SimpleNamespace(allowed=True),
+                                  wait_turn=lambda url: None)
+    for name, label, value in (("first_name", "First name", "Jane"),
+                               ("last_name", "Last name", "Doe")):
+        answer(world, label, value, kind="profile", key=f"profile.{name}")
+    world.client.put("/api/apply-methods/ashby", json={"method": "app_browser"})
+
+    target = item(world, "ashby")
+    assert queue.open(target.id).state == S.PREPARING
+    queue.run_once()
+
+    done = item(world, "ashby")
+    assert done.state == S.READY, (done.reason_code, done.reason_detail)
+    assert [u["label"] for u in done.unfilled] == ["Why us?"]
+    assert page.input_value("#_systemfield_name") == "Jane Doe"
+    coverage = world.svc.coverage_store.get(world.ids["ashby"])
+    assert (coverage.status, [g.question for g in coverage.gaps]) == ("gaps", ["Why us?"])
+    data = sheet(world, "ashby")
+    assert data["questions_known"]
+    assert by_label(data)["Name"]["value"] == "Jane Doe"
+    assert not by_label(data)["Why us?"]["answered"]
+    context.close()
+
+
+def test_own_browser_still_leaves_gaps_to_needs_your_answer(world):
+    world.svc.coverage_store.save(Coverage(world.ids["ashby"], "gaps", 1, 0))
+    assert world.svc.queue.refresh() == 1
+
+
+def test_open_next_passes_over_own_browser_items(world, monkeypatch):
+    world.svc.queue.refresh()
+    assert world.svc.queue.open_next().platform == "greenhouse"
+    world.svc.queue_store.transition(item(world, "greenhouse").id, S.PREPARED)
+    world.client.put("/api/apply-methods/greenhouse", json={"method": "own_browser"})
+    with pytest.raises(Exception, match="queue_empty"):
+        world.svc.queue.open_next()
+    assert world.svc.queue.approval_preview()[0] == []
+
+
+def test_the_setting_is_saved(world):
+    reply = world.client.put("/api/apply-methods/greenhouse", json={"method": "own_browser"})
+    assert reply.status_code == 200
+    world.client.post("/api/apply-methods/ashby/explained")
+    config = load_config()               # as after a restart
+    assert config.apply_methods == {"greenhouse": "own_browser"}
+    assert config.app_browser_explained == ["ashby"]
+    listed = {p["platform"]: p for p in
+              world.client.get("/api/apply-methods").get_json()["platforms"]}
+    assert listed["greenhouse"]["method"] == "own_browser"
+    assert listed["greenhouse"]["app_available"] and listed["ashby"]["app_available"]
+    assert listed["lever"]["app_available"] and not listed["workday"]["app_available"]
+
+
+@pytest.mark.parametrize(("method", "path", "body", "status"), [
+    ("put", "/api/apply-methods/nope", {"method": "own_browser"}, 404),
+    ("put", "/api/apply-methods/ashby", {"method": "robot"}, 400),
+    ("post", "/api/apply-methods/nope/explained", None, 404),
+    ("get", "/api/queue/99/answer-sheet", None, 404),
+    ("post", "/api/queue/99/answer-sheet/open", None, 404),
+])
+def test_bad_requests(world, fakes, method, path, body, status):
+    assert getattr(world.client, method)(path, json=body).status_code == status
+    assert fakes.urls == []
+
+
+def test_opens_only_the_items_own_page(world, fakes):
+    world.svc.queue.refresh()
+    target = item(world, "ashby")
+    # Whatever the request says, the address comes from the item.
+    reply = world.client.post(f"/api/queue/{target.id}/answer-sheet/open",
+                              json={"url": "https://elsewhere.test/"})
+    assert reply.status_code == 200
+    assert fakes.urls == [ASHBY_URL]
+    assert item(world, "ashby").state == S.PREPARED      # nothing is recorded
+    assert world.svc.evidence.for_queue(target.id) == []
+
+
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "file:///etc/passwd", "https://",
+                                 "https://a b.test/", "", "http://[bad"])
+def test_only_web_addresses(url):
+    assert answer_sheet.web_url(url) is None
+
+
+def test_nothing_is_opened_without_an_owner_action(world, fakes):
+    sheet(world, "ashby")
+    world.client.get("/api/apply-methods")
+    assert fakes.urls == []
+
+
+def test_a_dismissed_item_is_not_opened(world, fakes):
+    world.svc.queue.refresh()
+    target = item(world, "ashby")
+    world.svc.queue.dismiss(target.id)
+    reply = world.client.post(f"/api/queue/{target.id}/answer-sheet/open")
+    assert (reply.status_code, reply.get_json()["code"]) == (409, "invalid_transition")
+    assert fakes.urls == []
+
+
+def test_a_browser_that_will_not_open(world, monkeypatch):
+    world.svc.queue.refresh()
+    monkeypatch.setattr(answer_sheet.webbrowser, "open", lambda url: False)
+    reply = world.client.post(f"/api/queue/{item(world, 'ashby').id}/answer-sheet/open")
+    assert reply.get_json()["code"] == "browser_not_opened"
+
+
+def test_applied_is_the_owners_statement(world):
+    world.svc.queue.refresh()
+    target = item(world, "ashby")
+    reply = world.client.post(f"/api/queue/{target.id}/answer-sheet/applied")
+    assert reply.get_json() == {"id": target.id, "state": "dismissed"}
+    assert item(world, "ashby").reason_code == "applied_by_hand"
+    assert [str(p.kind) for p in world.svc.evidence.for_queue(target.id)] == [
+        "owner_statement"]
+    assert world.svc.applications.is_applied("ashby", "acme-1")
+    assert world.svc.queue.refresh() == 0
+    again = world.client.post(f"/api/queue/{target.id}/answer-sheet/applied")
+    assert again.status_code == 409
+
+
+def test_applied_after_the_app_window_failed(world):
+    world.svc.queue.refresh()
+    target = item(world, "greenhouse")
+    world.svc.queue_store.transition(target.id, S.PREPARING)
+    world.svc.queue_store.transition(target.id, S.FAILED, reason_code="human_check")
+    world.client.post(f"/api/queue/{target.id}/answer-sheet/applied")
+    assert item(world, "greenhouse").state == S.APPLIED
+    assert world.svc.evidence.for_queue(target.id)[-1].kind == "owner_statement"
+
+
+def test_sheet_from_saved_questions(world):
+    answer(world, "First name", "Jane", kind="profile", key="profile.first_name")
+    answer(world, "Will you require sponsorship in Canada?", "No",
+           category=Category.ELIGIBILITY, value_type="choice")
+    answer(world, "Are you legally authorized to work in this country?", "Yes",
+           category=Category.ELIGIBILITY, value_type="choice")
+    answer(world, "Favourite tool", "Spanner")
+    save_questions(
+        world,
+        Question("first_name", "First name", FieldType.TEXT, True),
+        Question("q1", "Will you require sponsorship in Canada?", FieldType.SINGLE_SELECT,
+                 True, options=_YES_NO),
+        # Unnamed place and no location in the label: resolve() refuses it.
+        Question("q2", "Are you legally authorized to work in this country?",
+                 FieldType.SINGLE_SELECT, True, options=_YES_NO),
+        Question("q3", "Favourite toolz", FieldType.TEXT, False),       # near match only
+        Question("q4", "Why us?", FieldType.LONG_TEXT, True),
+        Question("resume", "Resume/CV", FieldType.FILE, True),
+        Question("cover_letter", "Cover letter", FieldType.FILE, False),
+        Question("agree", "I agree to the privacy policy", FieldType.BOOLEAN, True),
+        legal=(LegalText("gdpr", "We keep your data.", True),),
+    )
+    data = sheet(world, "greenhouse")
+    entries = by_label(data)
+    assert data["questions_known"] and len(entries) == 8
+    assert entries["First name"]["value"] == "Jane"
+    sponsorship = entries["Will you require sponsorship in Canada?"]
+    assert (sponsorship["value"], sponsorship["sensitive"]) == ("No", True)
+    for label in ("Are you legally authorized to work in this country?", "Favourite toolz",
+                  "Why us?", "Cover letter", "I agree to the privacy policy"):
+        assert entries[label]["value"] is None and not entries[label]["answered"], label
+    assert entries["Resume/CV"]["value"] == "resume.pdf"
+    assert entries["I agree to the privacy policy"]["approval"] == "pending"
+    assert data["legal_texts"] == [
+        {"text": "We keep your data.", "required": True, "status": "pending"}]
+    assert data["resume"]["path"] == str(world.resume)
+
+    for record in world.svc.legal.list_all("pending"):
+        world.svc.legal.approve(record.id, record.text_hash)
+    data = sheet(world, "greenhouse")
+    assert by_label(data)["I agree to the privacy policy"]["value"] == "Tick this box"
+    assert data["legal_texts"][0]["status"] == "approved"
+
+
+def test_questions_saved_for_another_location_are_not_used(world):
+    stale = "Where are you located? (job location: Paris)"
+    answer(world, stale, "Paris area")
+    save_questions(world, Question("q", stale, FieldType.TEXT, True))
+    data = sheet(world, "greenhouse")
+    assert not data["questions_known"]
+    assert stale not in by_label(data)
+
+
+def test_sheet_without_questions_lists_stored_answers_under_the_same_rules(world):
+    unnamed = "Are you legally authorized to work in this country?"
+    answer(world, "Email", "jane@example.com", kind="profile", key="profile.email")
+    answer(world, "Salary expectation", "a lot", key="standing.salary_expectation")
+    answer(world, unnamed, "Yes", category=Category.ELIGIBILITY)
+    answer(world, unnamed + QUALIFIER, "Yes, here", category=Category.ELIGIBILITY)
+    answer(world, unnamed + " (job location: Paris)", "Yes, there",
+           category=Category.ELIGIBILITY)
+    answer(world, "I accept the terms", "yes", category=Category.LEGAL)
+    answer(world, "Why us?", "An essay", kind="essay")
+    answer(world, "Notice period", "Two weeks", company="Someone Else")
+    data = sheet(world, "ashby")
+    entries = by_label(data)
+    assert not data["questions_known"] and data["legal_texts"] == []
+    assert set(entries) == {"Email", "Salary expectation", unnamed, unnamed + QUALIFIER}
+    assert entries["Email"] == {"label": "Email", "value": "jane@example.com",
+                                "answered": True, "required": False, "sensitive": False}
+    assert entries["Salary expectation"]["sensitive"]
+    assert entries[unnamed]["value"] is None
+    assert entries[unnamed + QUALIFIER]["value"] == "Yes, here"
+
+
+def test_values_are_neither_logged_nor_published(world, caplog):
+    answer(world, "Salary expectation", "sentinel-value", key="standing.salary_expectation")
+    world.svc.bus.drain()
+    caplog.set_level(logging.DEBUG)
+    assert "sentinel-value" in str(sheet(world, "ashby"))
+    target = item(world, "ashby").id
+    world.client.post(f"/api/queue/{target}/answer-sheet/open")
+    world.client.post(f"/api/queue/{target}/answer-sheet/applied")
+    assert "sentinel-value" not in caplog.text
+    assert "sentinel-value" not in str(world.svc.bus.drain())
+
+
+def test_show_resume_in_its_folder(world, fakes, monkeypatch):
+    assert world.client.post("/api/answer-sheet/resume/show",
+                             json={"path": "C:/elsewhere"}).status_code == 200
+    assert str(world.resume) in " ".join(fakes.folders[0]) or (
+        str(world.resume.parent) in fakes.folders[0])
+    world.resume.unlink()
+    reply = world.client.post("/api/answer-sheet/resume/show")
+    assert (reply.status_code, reply.get_json()["code"]) == (409, "resume_invalid")
+    assert len(fakes.folders) == 1
+
+
+@pytest.mark.parametrize(("platform", "program"), [
+    ("win32", "explorer"), ("darwin", "open"), ("linux", "xdg-open")])
+def test_the_file_manager_of_each_system(fakes, monkeypatch, tmp_path, platform, program):
+    monkeypatch.setattr(answer_sheet.sys, "platform", platform)
+    answer_sheet.reveal_in_folder(tmp_path / "resume.pdf")
+    assert fakes.folders[0][0] == program
+
+
+@pytest.mark.parametrize(("url", "hosted"), [
+    ("https://job-boards.greenhouse.io/figma/jobs/1", True),
+    ("https://boards.greenhouse.io/figma/jobs/1", True),
+    ("https://job-boards.eu.greenhouse.io/figma/jobs/1", True),
+    ("https://boards.eu.greenhouse.io/figma/jobs/1", True),
+    ("https://stripe.com/jobs/listing/1?gh_jid=1", False),
+    ("https://job-boards.greenhouse.io.example.test/1", False),
+    ("http://[bad", False),
+])
+def test_only_greenhouse_hosted_pages_are_filled_by_the_app(url, hosted):
+    assert app_can_fill("greenhouse", url) is hosted
+    assert app_can_fill("ashby", url)
+
+
+def test_an_employer_hosted_posting_goes_to_the_owners_browser(world, fakes):
+    company = next(c.id for c in world.svc.watchlist.list_all() if c.name == "figma")
+    records = tuple(
+        PostingRecord(Platform.GREENHOUSE, "figma", ext, ext, url, url, location="Berlin")
+        for ext, url in (("figma-1", GREENHOUSE_URL),
+                         ("figma-2", "https://careers.example.com/jobs/2")))
+    world.svc.postings.apply_poll(company, FeedResult(records),
+                                  {r.posting_id: ScoreResult(90, True) for r in records}, "t2")
+    for posting in world.svc.postings.list_actionable():
+        if posting.record.posting_id == "figma-2":
+            world.svc.coverage_store.save(Coverage(posting.id, "complete"))
+    world.svc.queue.refresh()
+    items = {i.external_id: i for i in world.svc.queue_store.list_items()}
+    own = items["figma-2"]
+    with pytest.raises(QueueError, match="employer_hosted"):
+        world.svc.queue.open(own.id)
+    assert world.svc.queue.open_next().external_id == "figma-1"
+    assert world.client.post(f"/api/queue/{own.id}/answer-sheet/open").status_code == 200
+    assert fakes.urls == ["https://careers.example.com/jobs/2"]
+    assert world.client.get(f"/api/queue/{own.id}/answer-sheet").status_code == 200
+
+
+@pytest.mark.parametrize(("code", "detail", "suggested"), [
+    ("disallowed_by_rules", "redirected", True),
+    ("prepare_failed", "form_not_found", True),
+    ("prepare_failed", "TimeoutError", False),
+])
+def test_a_page_the_app_cannot_use_offers_the_owners_browser(world, code, detail, suggested):
+    world.svc.queue.refresh()
+    target = item(world, "greenhouse").id
+    world.svc.queue_store.transition(target, S.PREPARING)
+    world.svc.queue_store.transition(target, S.FAILED, reason_code=code, reason_detail=detail)
+    listed = world.client.get("/api/queue").get_json()["items"]
+    shown = next(i for i in listed if i["id"] == target)
+    assert shown["own_browser_suggested"] is suggested and not shown["employer_hosted"]

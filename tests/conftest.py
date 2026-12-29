@@ -8,7 +8,6 @@ import shutil
 import sys
 import tempfile
 import threading
-import time
 
 import keyring
 import pytest
@@ -30,27 +29,9 @@ def _reset_global_state():
     i18n = sys.modules.get("core.i18n")
     if i18n is not None and i18n.get_locale() != "en":
         i18n.set_locale("en")
-    app_state = sys.modules.get("app_state")
-    if app_state is not None:
-        app_state.bot_state.stop()
-        if isinstance(app_state.bot_thread, threading.Thread):
-            app_state.bot_thread.join(timeout=5)
-        app_state.bot_thread = None
-        # Reset in place: app.bot_state is an alias of the same object
-        app_state.bot_state.__init__()
     app = sys.modules.get("app")
     if app is not None:
         app._rate_limiter._state.clear()
-
-
-@pytest.fixture
-def idle_bot(monkeypatch):
-    """Replace the bot loop, so /api/bot/start never opens a browser or a job site."""
-    def _run_until_stopped(state, **_kwargs):
-        while not state.stop_flag:
-            time.sleep(0.01)
-
-    monkeypatch.setattr("bot.bot.run_bot", _run_until_stopped)
 
 
 @pytest.fixture

@@ -539,44 +539,8 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .status-badge.err  { background: rgba(233,69,96,.15);  color: var(--danger);  }
 
 /* ═══════════════════════════════════════════════════════════════
-   DASHBOARD — BOT CONTROL
+   DASHBOARD — DEFAULT RESUME
    ═══════════════════════════════════════════════════════════════ */
-.bot-control {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 24px;
-  align-items: center;
-}
-.bot-buttons { display: flex; gap: 10px; }
-.bot-toggles {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  grid-column: 1 / -1;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-  margin-top: -8px;
-}
-.bot-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: .85rem;
-  color: var(--text-dim);
-  cursor: pointer;
-  user-select: none;
-}
-.bot-toggle input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-.bot-toggle-separator {
-  width: 1px;
-  height: 20px;
-  background: var(--border);
-}
 .default-resume-control {
   display: flex;
   align-items: center;
@@ -594,94 +558,6 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bot-stats {
-  display: flex;
-  gap: 28px;
-  justify-content: center;
-}
-.bot-stat { text-align: center; }
-.bot-stat .num {
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: var(--text-bright);
-  line-height: 1;
-}
-.bot-stat .label {
-  font-size: .75rem;
-  color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: .5px;
-  margin-top: 4px;
-}
-.bot-status-text {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   DASHBOARD — LIVE FEED
-   ═══════════════════════════════════════════════════════════════ */
-.feed-list {
-  max-height: 420px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.feed-list::-webkit-scrollbar { width: 6px; }
-.feed-list::-webkit-scrollbar-track { background: transparent; }
-.feed-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
-
-.feed-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  background: var(--bg);
-  border-radius: var(--radius-sm);
-  font-size: .88rem;
-  animation: feedIn .3s;
-}
-@keyframes feedIn { from { opacity: 0; transform: translateY(-6px); } }
-.feed-time {
-  color: var(--text-dim);
-  font-size: .78rem;
-  white-space: nowrap;
-  min-width: 62px;
-}
-.feed-badge {
-  padding: 2px 10px;
-  border-radius: 12px;
-  font-size: .72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .5px;
-  min-width: 80px;
-  text-align: center;
-}
-.feed-badge.FOUND     { background: rgba(77,166,255,.18); color: var(--info); }
-.feed-badge.FILTERED  { background: rgba(136,146,164,.18); color: var(--text-dim); }
-.feed-badge.GENERATING{ background: rgba(255,193,7,.18);  color: var(--warning); }
-.feed-badge.APPLYING  { background: rgba(77,166,255,.18); color: var(--info); }
-.feed-badge.APPLIED   { background: rgba(83,215,105,.18); color: var(--success); }
-.feed-badge.CAPTCHA   { background: rgba(233,69,96,.18);  color: var(--danger); }
-.feed-badge.ERROR     { background: rgba(233,69,96,.18);  color: var(--danger); }
-.feed-detail { flex: 1; }
-.feed-detail strong { color: var(--text-bright); }
-.feed-msg {
-  color: var(--text-dim);
-  font-size: .82rem;
-  display: block;
-  margin-top: 2px;
-}
-.feed-resume {
-  font-size: .78rem;
-  color: var(--text-dim);
-  font-style: italic;
-}
-
 /* ═══════════════════════════════════════════════════════════════
    APPLICATIONS TABLE
    ═══════════════════════════════════════════════════════════════ */
@@ -888,69 +764,6 @@ tr.clickable-row:focus-visible { outline: 2px solid var(--info); outline-offset:
 .file-card .actions { display: flex; gap: 8px; }
 
 /* ═══════════════════════════════════════════════════════════════
-   REVIEW CARD
-   ═══════════════════════════════════════════════════════════════ */
-.feed-badge.REVIEW  { background: rgba(147,112,219,.18); color: #9370DB; }
-.feed-badge.SKIPPED { background: rgba(136,146,164,.18); color: var(--text-dim); }
-
-.review-card {
-  background: var(--panel);
-  border: 1px solid #7B68EE;
-  border-radius: var(--radius);
-  padding: 24px;
-  margin-bottom: 20px;
-  animation: modalIn .25s;
-}
-.review-card h3 { color: var(--text-bright); margin-bottom: 4px; }
-.review-card .review-meta { color: var(--text-dim); font-size: .85rem; margin-bottom: 16px; }
-.review-card .review-section { margin-bottom: 16px; }
-.review-card .review-section h4 {
-  color: var(--text-dim);
-  font-size: .82rem;
-  text-transform: uppercase;
-  letter-spacing: .5px;
-  margin-bottom: 8px;
-}
-.review-card textarea {
-  width: 100%;
-  min-height: 140px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-  font-size: .88rem;
-  line-height: 1.6;
-  resize: vertical;
-}
-.review-card .review-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 16px;
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   MODE SELECTOR (bot control bar)
-   ═══════════════════════════════════════════════════════════════ */
-.mode-selector {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.mode-selector label {
-  font-size: .82rem;
-  color: var(--text-dim);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.mode-selector select {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 6px 10px;
-  font-size: .85rem;
-}
-
-/* ═══════════════════════════════════════════════════════════════
    ANALYTICS CHARTS
    ═══════════════════════════════════════════════════════════════ */
 .chart-container {
@@ -1124,8 +937,6 @@ tr.clickable-row:focus-visible { outline: 2px solid var(--info); outline-offset:
    RESPONSIVE
    ═══════════════════════════════════════════════════════════════ */
 @media (max-width: 900px) {
-  .bot-control { grid-template-columns: 1fr; }
-  .bot-stats { flex-wrap: wrap; }
   #wizard-box { padding: 28px; }
   .main-content { padding: 16px; }
   .file-grid { grid-template-columns: 1fr; }
@@ -1658,6 +1469,3 @@ tr.clickable-row:focus-visible { outline: 2px solid var(--info); outline-offset:
 @media (prefers-reduced-motion: reduce) {
   .rb-kb-entry, .rb-drop-zone, .rb-selected-entry { transition: none; }
 }
-
-/* The legacy Start/Stop controls are hidden (TASK-032): only the resume row is left. */
-#screen-dashboard .bot-toggles { border-top: 0; padding-top: 0; }

@@ -73,6 +73,11 @@ ENDPOINTS = [
     ("GET", "/api/queue/approval-preview"), ("POST", "/api/queue/approve-all"),
     ("GET", "/api/signin"), ("POST", "/api/signin/1/open"), ("GET", "/api/signin/waiting"),
     ("GET", "/api/signin/report"),
+    ("POST", "/api/watchlist/1/confirm-board"),
+    ("GET", "/api/apply-methods"), ("PUT", "/api/apply-methods/ashby"),
+    ("POST", "/api/apply-methods/ashby/explained"), ("GET", "/api/queue/1/answer-sheet"),
+    ("POST", "/api/queue/1/answer-sheet/open"), ("POST", "/api/queue/1/answer-sheet/applied"),
+    ("POST", "/api/answer-sheet/resume/show"),
 ]
 
 
@@ -141,10 +146,10 @@ def test_build_services_starts_nothing(services, mock_data_dir):
     assert not (mock_data_dir / "browser_profile").exists()
     assert not (mock_data_dir / "evidence").exists()
     assert services.queue.store is services.queue_store
-    assert set(services.poller.readers) == {"greenhouse", "ashby", "lever"}
+    assert set(services.poller.readers) == {"greenhouse", "ashby", "lever", "workday"}
     assert set(services.coverage.question_readers) == {"greenhouse"}
-    assert set(services.queue.preparers) == {"greenhouse"}
-    assert services.queue.human_check is None
+    assert set(services.queue.preparers) == {"greenhouse", "ashby", "lever"}
+    assert services.queue.human_check.__name__ == "detect_human_check"
 
 
 def test_stubbed_services_start_and_stop(services):
@@ -492,8 +497,7 @@ def test_screens_and_navigation(ui_page):
     for screen in ("applications", "profile", "analytics", "resumes",
                    "knowledge-base", "settings", "dashboard"):
         show_screen(ui_page, screen)
-    assert ui_page.locator("#btn-start").count() == 1
-    assert not ui_page.is_visible("#btn-start")
+    assert ui_page.locator("#btn-start").count() == 0
     assert ui_page.is_visible("#btn-upload-default-resume")
     assert errors == []
 

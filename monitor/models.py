@@ -5,6 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+# How a company's job board was found (watched_companies.found_by).
+FOUND_BY_URL = "url"
+FOUND_BY_NAME_GUESS = "name_guess"
+FOUND_BY_OWNER = "confirmed"        # a guess the owner has confirmed
+
 
 class Platform(StrEnum):
     GREENHOUSE = "greenhouse"
@@ -36,6 +41,7 @@ class FeedResult:
     not_modified: bool = False
     etag: str | None = None
     last_modified: str | None = None
+    partial: bool = False     # the list may be cut off: a missing posting may still be open
 
 
 class FeedError(Exception):
@@ -77,6 +83,14 @@ class Company:
     last_error_code: str | None
     created_at: str
     updated_at: str
+    found_by: str = ""              # FOUND_BY_*, "" if not known
+    lookup_attempts: int = 0        # temporary lookup failures so far
+    retry_at: str | None = None     # when the lookup is tried again
+
+    @property
+    def board_unconfirmed(self) -> bool:
+        """The board was guessed from the name and the owner has not checked it."""
+        return self.board_id is not None and self.found_by == FOUND_BY_NAME_GUESS
 
 
 @dataclass(frozen=True)

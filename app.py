@@ -84,7 +84,6 @@ class _RateLimiter:
 
     # Bucket config: (max_tokens, refill_per_second)
     BUCKETS = {
-        "bot": (10, 10 / 60),       # 10 req/min for bot control
         "write": (30, 30 / 60),     # 30 req/min for mutations
         "read": (60, 60 / 60),      # 60 req/min for reads
     }
@@ -99,8 +98,6 @@ class _RateLimiter:
             return None
         if path == "/api/health":
             return None
-        if path.startswith("/api/bot/"):
-            return "bot"
         if method in ("POST", "PUT", "PATCH", "DELETE"):
             return "write"
         return "read"
@@ -175,7 +172,7 @@ _shutdown_done = False
 
 
 def graceful_shutdown() -> None:
-    """Tear down all resources: bot thread, scheduler, login browser, database.
+    """Tear down all resources: login browser, services, database.
 
     Safe to call multiple times (idempotent via _shutdown_done flag).
     """
@@ -187,30 +184,7 @@ def graceful_shutdown() -> None:
 
     logger.info("Graceful shutdown initiated")
 
-    # 1. Stop bot state (signals bot loop to exit)
-    try:
-        app_state.bot_state.stop()
-    except Exception as e:
-        logger.debug("Error stopping bot state: %s", e)
-
-    # 2. Join bot thread (wait up to 10s)
-    with app_state.bot_lock:
-        thread = app_state.bot_thread
-    if thread and thread.is_alive():
-        logger.info("Waiting for bot thread to finish...")
-        thread.join(timeout=10)
-        if thread.is_alive():
-            logger.warning("Bot thread did not stop within 10s")
-
-    # 3. Stop scheduler
-    scheduler = app_state.bot_scheduler
-    if scheduler is not None:
-        try:
-            scheduler.stop()
-        except Exception as e:
-            logger.debug("Error stopping scheduler: %s", e)
-
-    # 4. Kill login browser process
+    # 1. Kill login browser process
     with app_state.login_lock:
         proc = app_state.login_proc
         app_state.login_proc = None
@@ -221,14 +195,14 @@ def graceful_shutdown() -> None:
         except Exception as e:
             logger.debug("Error terminating login browser: %s", e)
 
-    # 5. Stop monitoring, queue and browser services
+    # 2. Stop monitoring, queue and browser services
     if app_state.services is not None:
         try:
             app_state.services.stop()
         except Exception as e:
             logger.warning("Error stopping services: %s", e)
 
-    # 6. Close database
+    # 3. Close database
     db = app_state.db
     if db is not None:
         try:
@@ -295,18 +269,17 @@ def create_app() -> tuple[Flask, SocketIO]:
 
     # Register blueprints
     from routes.analytics import analytics_bp
+    from routes.answer_sheet import answer_sheet_bp
     from routes.answers import answers_bp
     from routes.applications import applications_bp
-    from routes.bot import bot_bp, init_scheduler
     from routes.common import not_implemented
     from routes.config import config_bp
     from routes.knowledge_base import kb_bp
     from routes.legal import legal_bp
-    from routes.lifecycle import lifecycle_bp, register_socketio_handlers
+    from routes.lifecycle import lifecycle_bp
     from routes.login import login_bp
     from routes.monitor import monitor_bp
     from routes.needs_answer import needs_answer_bp
-    from routes.portal_auth import portal_auth_bp
     from routes.postings import postings_bp
     from routes.profile import profile_bp
     from routes.queue import queue_bp
@@ -316,26 +289,18 @@ def create_app() -> tuple[Flask, SocketIO]:
     from routes.watchlist import watchlist_bp
 
     flask_app.register_blueprint(applications_bp)
-    flask_app.register_blueprint(bot_bp)
     flask_app.register_blueprint(config_bp)
     flask_app.register_blueprint(profile_bp)
     flask_app.register_blueprint(login_bp)
     flask_app.register_blueprint(analytics_bp)
     flask_app.register_blueprint(resumes_bp)
     flask_app.register_blueprint(kb_bp)
-    flask_app.register_blueprint(portal_auth_bp)
     flask_app.register_blueprint(lifecycle_bp)
     for blueprint in (
         watchlist_bp, postings_bp, monitor_bp, reports_bp, answers_bp,
-        needs_answer_bp, legal_bp, queue_bp, signin_bp,
+        needs_answer_bp, legal_bp, queue_bp, signin_bp, answer_sheet_bp,
     ):
         flask_app.register_blueprint(blueprint)
-
-    # Register SocketIO handlers
-    register_socketio_handlers(sio)
-
-    # Initialize scheduler
-    init_scheduler()
 
     # Security: max request size (16 MB) to prevent DoS via large uploads
     flask_app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
@@ -363,19 +328,11 @@ app, socketio = create_app()
 
 # Re-exports for backward compatibility with tests that import from app module.
 # These reference the shared state in app_state so monkeypatching works correctly.
-bot_state = app_state.bot_state
-bot_scheduler = app_state.bot_scheduler
 db = app_state.db
-_bot_lock = app_state.bot_lock
 _api_token = app_state.api_token
 _login_proc = app_state.login_proc
 _login_lock = app_state.login_lock
 
 # Re-export functions that tests reference via app module
 from routes.applications import export_applications  # noqa: E402, F401
-from routes.bot import (  # noqa: E402, F401
-    _is_bot_running,
-    _scheduler_start_bot,
-    _scheduler_stop_bot,
-)
 from routes.profile import validate_filename  # noqa: E402, F401

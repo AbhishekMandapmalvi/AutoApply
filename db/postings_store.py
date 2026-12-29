@@ -84,6 +84,7 @@ class PostingsStore:
         """One transaction, idempotent. `scores` is keyed by posting_id. Present:
         upsert, missed_polls=0, reopen if closed. Absent: missed_polls+1, close at 2.
         not_modified: rows with missed_polls=0 are touched, the others miss again.
+        partial: absent rows are left alone, because the list may be cut off.
         Call only for a successful poll.
 
         `at` identifies the poll: applying the same one again adds no misses.
@@ -118,7 +119,7 @@ class PostingsStore:
                     conn, company_id, result.postings, scores, at
                 )
 
-            closed = 0 if replay else self._miss(conn, absent, at)
+            closed = 0 if replay or result.partial else self._miss(conn, absent, at)
             conn.execute(
                 "INSERT INTO app_kv (key, value) VALUES (?, ?)"
                 " ON CONFLICT(key) DO UPDATE SET value=excluded.value",

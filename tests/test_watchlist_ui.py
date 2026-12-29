@@ -314,3 +314,24 @@ def test_locale_files_cover_every_key_used():
     source = (ROOT / "static" / "js" / "watchlist.js").read_text(encoding="utf-8")
     used = set(re.findall(r"'watchlist\.([a-z_.]+)'", source))
     assert used <= keys
+
+
+@pytest.mark.parametrize("locale", ["en", "es"])
+def test_guessed_board_is_marked_until_confirmed(ui_page, locale):
+    companies = [company(board_unconfirmed=True,
+                         board_url="https://boards.greenhouse.io/acme")]
+
+    def confirm(body):
+        assert "acme" in str(body)
+        companies[0] = company(board_unconfirmed=False)
+        return companies[0]
+
+    _, calls = open_screen(ui_page, companies, locale=locale,
+                           **{"POST /api/watchlist/1/confirm-board": confirm})
+    guess = items(ui_page).locator(".watchlist-guess")
+    guess.wait_for()
+    assert guess.locator("a").get_attribute("href") == "https://boards.greenhouse.io/acme"
+    assert "watchlist." not in guess.inner_text()
+    guess.locator("button").click()
+    guess.wait_for(state="hidden")
+    assert [c[:2] for c in writes(calls)] == [("POST", "/api/watchlist/1/confirm-board")]

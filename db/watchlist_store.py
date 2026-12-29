@@ -12,12 +12,19 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from db.connection import connect, utcnow
 from db.errors import Duplicate, NotFound
-from monitor.models import Company, Platform, Resolution
+from monitor.models import (
+    FOUND_BY_NAME_GUESS,
+    FOUND_BY_OWNER,
+    Company,
+    Platform,
+    Resolution,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +34,14 @@ STARTING_FILE = Path(__file__).resolve().parent.parent / "monitor" / "starting_w
 
 MAX_NAME = 200
 MAX_URL = 2000
+
+# Waits before a temporary lookup failure is tried again; after the last, give up.
+RETRY_DELAYS = (timedelta(minutes=10), timedelta(hours=1), timedelta(hours=4),
+                timedelta(hours=24))
+
+
+class BoardChanged(Exception):
+    """The board to confirm is not the company's board any more."""
 
 
 class InvalidUrl(ValueError):
@@ -111,6 +126,9 @@ def _company(row: sqlite3.Row) -> Company:
         last_error_code=row["last_error_code"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        found_by=row["found_by"] or "",
+        lookup_attempts=row["lookup_attempts"],
+        retry_at=row["retry_at"],
     )
 
 
@@ -191,9 +209,17 @@ class WatchlistStore:
         return sorted((_company(r) for r in rows), key=lambda c: (c.name.casefold(), c.id))
 
     def list_resolving(self) -> list[Company]:
+        """New lookups, and temporary failures whose retry is due."""
         with connect(self.db_path) as conn:
+            # Workday companies added before there was a reader are resolved once more.
+            conn.execute(
+                "UPDATE watched_companies SET status = 'resolving', reason_code = NULL,"
+                " updated_at = ? WHERE reason_code = 'workday_from_m6'"
+                " AND careers_url IS NOT NULL AND careers_url <> ''", (utcnow(),))
             rows = conn.execute(
-                "SELECT * FROM watched_companies WHERE status = 'resolving' ORDER BY id"
+                "SELECT * FROM watched_companies WHERE status = 'resolving'"
+                " OR (status = 'not_yet_supported' AND enabled = 1 AND retry_at <= ?)"
+                " ORDER BY id", (utcnow(),)
             ).fetchall()
         return [_company(r) for r in rows]
 
@@ -229,7 +255,8 @@ class WatchlistStore:
                 values.update(
                     status="resolving", reason_code=None, platform=None, board_id=None,
                     needs_sign_in=0, etag=None, last_modified=None, last_polled_at=None,
-                    last_poll_ok=None, last_error_code=None)
+                    last_poll_ok=None, last_error_code=None, found_by=None,
+                    lookup_attempts=0, retry_at=None)
             columns = ", ".join(f"{column} = ?" for column in values)
             conn.execute(f"UPDATE watched_companies SET {columns} WHERE id = ?",
                          (*values.values(), company_id))
@@ -254,21 +281,45 @@ class WatchlistStore:
             if board_id and _find_duplicate(conn, entry, exclude_id=company_id) == "board":
                 # The board stays with the first company (it is unique in the table).
                 status, reason, board_id = "not_yet_supported", "duplicate_company", None
+            found_by = getattr(resolution, "found_by", "") if board_id else ""
+            attempts, retry_at = 0, None
+            if getattr(resolution, "retryable", False):
+                attempts = old.lookup_attempts
+                if attempts < len(RETRY_DELAYS):
+                    due = datetime.now(UTC) + RETRY_DELAYS[attempts]
+                    retry_at = due.strftime("%Y-%m-%dT%H:%M:%SZ")
+                    attempts += 1
             conn.execute(
                 "UPDATE watched_companies SET platform = ?, board_id = ?, status = ?,"
                 " reason_code = ?, needs_sign_in = ?, etag = NULL, last_modified = NULL,"
+                " found_by = ?, lookup_attempts = ?, retry_at = ?,"
                 " updated_at = ? WHERE id = ?",
                 (resolution.platform, board_id, status, reason,
-                 int(resolution.needs_sign_in), utcnow(), company_id))
+                 int(resolution.needs_sign_in), found_by or None, attempts, retry_at,
+                 utcnow(), company_id))
             company = _require(conn, company_id)
         logger.info("Company %d resolved: %s", company_id, status)
         return company
 
+    def confirm_board(self, company_id: int, board_id: str) -> Company:
+        """The owner says the guessed board is right. Repeatable. NotFound, or
+        BoardChanged if ``board_id`` is not the company's board."""
+        with self._write() as conn:
+            old = _require(conn, company_id)
+            if old.board_id != board_id:
+                raise BoardChanged(f"company {company_id}")
+            if old.found_by == FOUND_BY_NAME_GUESS:
+                conn.execute(
+                    "UPDATE watched_companies SET found_by = ?, updated_at = ? WHERE id = ?",
+                    (FOUND_BY_OWNER, utcnow(), company_id))
+                logger.info("Company %d: guessed board confirmed", company_id)
+            return _require(conn, company_id)
+
     def set_status(self, company_id: int, status: str, reason_code: str | None) -> None:
         with connect(self.db_path) as conn:
             cur = conn.execute(
-                "UPDATE watched_companies SET status = ?, reason_code = ?, updated_at = ?"
-                " WHERE id = ?", (status, reason_code, utcnow(), company_id))
+                "UPDATE watched_companies SET status = ?, reason_code = ?, updated_at = ?,"
+                " retry_at = NULL WHERE id = ?", (status, reason_code, utcnow(), company_id))
             if cur.rowcount == 0:
                 raise NotFound(f"company {company_id}")
 
@@ -293,8 +344,7 @@ class WatchlistStore:
         """(added, skipped). Entries with platform and board_id are stored as
         supported without a network call.
 
-        Workday has no feed reader yet, so (FR-032-011) its entries are stored as
-        not yet supported and needing sign-in. Raises ValueError for a bad file.
+        Workday entries also need sign-in. Raises ValueError for a bad file.
         """
         entries = _read_starting_file(path)
         added = skipped = 0
@@ -304,17 +354,14 @@ class WatchlistStore:
                 if _find_duplicate(conn, entry):
                     skipped += 1
                     continue
-                status, reason, needs_sign_in = "resolving", None, 0
-                if entry.platform is Platform.WORKDAY:
-                    status, reason, needs_sign_in = "not_yet_supported", "workday_from_m6", 1
-                elif entry.platform and entry.board_id:
-                    status = "supported"
+                status = "supported" if entry.platform and entry.board_id else "resolving"
+                needs_sign_in = int(entry.platform is Platform.WORKDAY and bool(entry.board_id))
                 conn.execute(
                     "INSERT INTO watched_companies (name, careers_url, platform, board_id,"
-                    " status, reason_code, needs_sign_in, created_at, updated_at)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " status, needs_sign_in, created_at, updated_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (entry.name, entry.careers_url, entry.platform, entry.board_id,
-                     status, reason, needs_sign_in, now, now))
+                     status, needs_sign_in, now, now))
                 added += 1
         logger.info("Starting list loaded: %d added, %d skipped", added, skipped)
         return added, skipped

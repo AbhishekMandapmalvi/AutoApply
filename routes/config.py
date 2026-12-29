@@ -20,13 +20,21 @@ from config.settings import (
     retired_platforms,
     save_config,
 )
+from core.ai_engine import check_ai_available as _check_ai_available
 from core.ai_engine import validate_api_key as _validate_api_key
 from core.i18n import t
-from routes.bot import check_ai_available
 
 logger = logging.getLogger(__name__)
 
 config_bp = Blueprint("config", __name__)
+
+
+def check_ai_available() -> bool:
+    """Check if an AI provider is configured with an API key."""
+    config = load_config()
+    if not config:
+        return False
+    return _check_ai_available(config.llm)
 
 
 # ---------------------------------------------------------------------------
