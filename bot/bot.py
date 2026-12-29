@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING
 
 from bot.apply.ashby import AshbyApplier
 from bot.apply.base import ApplyResult, BaseApplier
-from bot.apply.greenhouse import GreenhouseApplier
 from bot.apply.indeed import IndeedApplier
 from bot.apply.lever import LeverApplier
 from bot.apply.linkedin import LinkedInApplier
@@ -41,7 +40,6 @@ SEARCHERS = {
 APPLIERS: dict[str, type[BaseApplier]] = {
     "linkedin": LinkedInApplier,
     "indeed": IndeedApplier,
-    "greenhouse": GreenhouseApplier,
     "lever": LeverApplier,
     "workday": WorkdayApplier,
     "ashby": AshbyApplier,
