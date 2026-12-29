@@ -29,3 +29,5 @@
 @media (prefers-reduced-motion: reduce) {
   .stored-info-row { transition: none; }
 }
+.stored-info-choose { flex: 0 1 340px; flex-wrap: nowrap; }
+.stored-info-choose select { flex: 1 1 auto; min-width: 0; }

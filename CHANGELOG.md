@@ -23,6 +23,8 @@ unverified.
   sponsor visas. (#216, #218)
 - Common questions are asked once instead of once per employer's wording or city; follow-ups wait for
   the question they depend on. (#220)
+- Drop-downs with standard answers on the stored info screen, translated to each form's choices. Imported
+  work permission and sponsorship answers count for the country you live in. (#222)
 - Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
 - Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or

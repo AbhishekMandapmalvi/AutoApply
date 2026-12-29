@@ -141,3 +141,78 @@ def test_country_in(text, code):
 
 def test_country_name():
     assert (country_name("US"), country_name("GB")) == ("United States", "United Kingdom")
+
+
+# ---- standard answers (#222) ----------------------------------------------------------------
+
+@pytest.mark.parametrize(("question", "expected"), [
+    (ask("Are you willing to work from the office(s) listed on the job description?", "Yes", "No"),
+     "shared.works_from_office"),
+    (ask("This role is based in our Boston, MA office. Will you come into the Boston office "
+         "five (5) times per week for this role?", "Yes", "No"), "shared.works_from_office"),
+    (ask("This is a hybrid role working near one of our hubs. Do you currently live near one of "
+         "these locations or will you relocate to one?", "Yes", "No"), None),
+    (ask("Are you currently based in NY, Seattle, or Boston?", "Yes", "No"), None),
+    (ask("Are you subject to any non-compete restrictions?", "Yes", "No"),
+     "shared.restrictive_agreement"),
+    (ask("Current Title"), "shared.current_title"),
+    (ask("What school are you currently attending / did you graduate from?"), "shared.school"),
+    (ask("Years of Experience: Total Amount"), "standing.years_experience"),
+    (ask("Years of Experience: Relevant Experience"), None),
+    (ask("What is your desired start date (i.e. two weeks notice)?"), "standing.start_date"),
+    (ask("Desired salary"), "standing.salary_expectation"),
+    (ask("Pronoun", "He/Him/His", "She/Her/Hers", category=Category.DEMOGRAPHIC),
+     "demographic.pronouns"),
+    (ask("Are you Hispanic/Latino?", "Yes", "No", category=Category.DEMOGRAPHIC),
+     "demographic.hispanic_latino"),
+])
+def test_more_questions_with_a_standard_answer(question, expected):
+    assert key(question, "Acme") == expected
+
+
+def test_only_the_harmless_answer_holds_for_every_office_or_restriction():
+    office = ask("Are you willing to work onsite from our office in Bengaluru?", "Yes", "No")
+    bound = ask("Are you subject to any non-solicit restrictions?", "Yes", "No")
+    for question, name, reused, other in (
+            (office, "shared__works_from_office", "Yes", "No"),
+            (bound, "shared__restrictive_agreement", "No", "Yes")):
+        same = shared.identify(question)
+        assert shared.fill(same, question, answers(**{name: reused}))
+        assert shared.fill(same, question, answers(**{name: other})) is None
+
+
+@pytest.mark.parametrize("standard", shared.standard_questions(["US", "IN"]),
+                         ids=lambda s: s.key)
+def test_every_standard_question_leads_back_to_its_key(standard):
+    kind = FieldType.SINGLE_SELECT if standard.options else FieldType.TEXT
+    question = Question("f", standard.question, kind, True, standard.category,
+                        tuple(Option(o, o) for o in standard.options))
+    same = shared.identify(question)
+    assert same.keys[0] == standard.key
+    for option in standard.options:                    # each choice maps to itself
+        if same.only in (None, option):
+            stored = {standard.key: SimpleNamespace(id=1, value=option)}
+            assert shared.fill(same, question, stored) == (option, 1)
+
+
+@pytest.mark.parametrize(("typed", "chosen"), [
+    ("Masters", "1"), ("master's degree", "1"), ("PhD", "2"), ("Other", None)])
+def test_an_answer_in_the_owner_s_own_words_is_mapped_if_clear(typed, chosen):
+    question = ask("Highest degree", "Bachelor's", "Master's", "Doctorate")
+    found = shared.fill(shared.identify(question), question,
+                        answers(shared__education_level=typed))
+    assert (found[0] if found else None) == chosen
+
+
+def test_general_right_to_work_answers_count_only_at_home():
+    stored = answers(profile__country="USA", standing__work_authorization=True)
+    known = shared.with_home(stored)
+    us = eligibility("Are you legally authorized to work in the United States?")
+    india = eligibility("Are you legally authorized to work in India?")
+    assert shared.fill(shared.identify(us), us, known) == ("0", 2)
+    assert shared.fill(shared.identify(india), india, known) is None
+    own = answers(profile__country="USA", standing__work_authorization=True,
+                  **{"shared__work_authorization__US": "No"})
+    assert shared.with_home(own)["shared.work_authorization.US"].value == "No"
+    unknown = answers(profile__country="Somewhere", standing__work_authorization=True)
+    assert "shared.work_authorization.US" not in shared.with_home(unknown)

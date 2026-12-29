@@ -62,6 +62,24 @@ def add(client, **changes):
     return client.post("/api/answers", json={**BODY, **changes})
 
 
+def test_standard_questions_name_the_owner_s_countries(client, svc):
+    svc.postings = SimpleNamespace(saved_filter=lambda: None)
+    found = client.get("/api/answers/standard").get_json()
+    assert found["home"] is None
+    assert not [q for q in found["questions"] if q["country"]]
+
+    add(client, key="profile.country", question="Country", value="United States")
+    add(client, key="shared.work_authorization.FR", question="France?", value="No",
+        value_type="choice", category="eligibility")
+    svc.postings = SimpleNamespace(saved_filter=lambda: SimpleNamespace(country=("IN", "US")))
+    found = client.get("/api/answers/standard").get_json()
+    assert found["home"] == "US"
+    assert [q["country"] for q in found["questions"] if q["country"]] == [
+        "US", "US", "IN", "IN", "FR", "FR"]
+    education = next(q for q in found["questions"] if q["key"] == "shared.education_level")
+    assert "Master's degree" in education["options"]
+
+
 def test_create_read_update_delete(client, svc):
     res = add(client, company="Acme", source="import")
     assert res.status_code == 201

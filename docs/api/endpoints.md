@@ -102,6 +102,7 @@ Responses carry `Cache-Control: no-store`.
 | Method and path | Body or query | Response |
 |---|---|---|
 | GET `/api/answers` | `kind`, `category` | `[Answer]` |
+| GET `/api/answers/standard` | | `{"home", "questions": [{"key", "question", "category", "value_type", "options", "country"}]}`: questions with one answer for every form |
 | POST `/api/answers` | `kind`, `question`, `value`, `value_type`, `category`, `key?`, `company?` | 201 Answer; 400 `invalid_value`, `invalid_value_type`, `invalid_category`; 409 `duplicate_answer` |
 | PATCH `/api/answers/<id>` | any of `question`, `value`, `value_type`, `category`, `company` (null or `""`: every company) | Answer; 404 |
 | DELETE `/api/answers/<id>` | | `{"success": true}` |

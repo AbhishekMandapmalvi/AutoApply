@@ -9,7 +9,7 @@ the form's choices means the same. Pure: no I/O, no model.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -87,6 +87,18 @@ _DISABILITY = {
     "No": (r"^no\b(?!.*\bwish\b)",),
     DECLINE: (_DECLINES,),
 }
+_HISPANIC = {
+    "Yes": (r"^yes\b", r"^(?:i am )?(?:hispanic|latin[oax]?)\b"),
+    "No": (r"^no\b(?!.*\bwish\b)", r"^(?:i am )?not (?:hispanic|latin[oax]?)\b"),
+    DECLINE: (_DECLINES,),
+}
+_PRONOUNS = {
+    "He/him": (r"^he him\b",),
+    "She/her": (r"^she her\b",),
+    "They/them": (r"^they them\b",),
+    DECLINE: (_DECLINES,),
+}
+_PLAIN_YES_NO = {"Yes": (r"^yes$",), "No": (r"^no$",)}
 _ORIENTATION = {
     "Heterosexual": (r"^(?:heterosexual|straight)\b",),
     "Gay or lesbian": (r"^(?:homosexual|gay (?:and |or |and or )?lesbian)\b",),
@@ -133,6 +145,15 @@ def _in_country(code: str) -> str:
     return f"{the}{country_name(code)}"
 
 
+def _authorised_question(code: str) -> str:
+    return f"Are you legally authorized to work in {_in_country(code)}?"
+
+
+def _sponsor_question(code: str) -> str:
+    return ("Will you now or in the future require visa sponsorship to work in "
+            f"{_in_country(code)}?")
+
+
 def _is_yes_no(question: Question) -> bool:
     return (question.field_type == FieldType.SINGLE_SELECT
             and sorted(normalise_question(o.label) for o in question.options) == ["no", "yes"])
@@ -151,6 +172,26 @@ _HEAR = re.compile(r"^(?:how|where) (?:did|have) you (?:first )?(?:hear|heard|le
 
 # Relocating plus another promise is not the stored question.
 _MORE_THAN_RELOCATING = re.compile(r"\b(?:commut\w*|expenses?|cost|without|and|days?|office)\b")
+_OFFICE = re.compile(
+    r"\b(?:willing|open|able) to work(?:ing)?\b.*\b(?:offices?|onsite|on site)\b"
+    r"|\bwill you come into the\b.*\boffice\b"
+    r"|\b(?:hybrid|onsite|on site) role\b.*\boffice\b.*\bable to meet this requirement$")
+_NOT_OFFICE = re.compile(r"\b(?:remote\w*|relocat\w*|near|live|reside|currently|you based|weekends?|travel\w*)\b")
+_BOUND = re.compile(r"^are you (?:currently )?(?:subject to|bound by) any non (?:compete|solicit\w*)\b")
+_TEXT_FACTS = (
+    (r"(?:what is your )?(?:current|most recent|current or most recent) (?:job )?title",
+     "shared.current_title", "What is your current or most recent job title?"),
+    (r"(?:what )?school(?: name)?|what school are you currently attending did you graduate from"
+     r"|what school did you (?:attend|graduate from)(?: most recently)?",
+     "shared.school", "What school did you attend most recently?"),
+    (r"what is your (?:desired|earliest|preferred) start date|(?:desired|earliest) start date",
+     "standing.start_date", "What is your earliest start date?"),
+    (r"(?:what is your )?(?:desired|expected) salary|salary expectations?"
+     r"|what are your salary expectations", "standing.salary_expectation",
+     "What salary do you expect?"),
+    (r"years of experience total(?: amount)?|total years of (?:work |professional )?experience",
+     "standing.years_experience", None),                         # a number: the form's words
+)
 _BASED_IN_US = re.compile(r"^if you are based in the (?:us|united states) ")
 _RELOCATE = re.compile(r"\b(?:are|would) you (?:be )?(?:open|willing) (?:to|for) relocat\w*\b")
 
@@ -177,6 +218,9 @@ _DEMOGRAPHIC = (
      "What is your sexual orientation?", _ORIENTATION),
     (r"\b(?:race|racial|ethnicity)\b", "demographic.race_ethnicity",
      "What is your race or ethnicity?", _RACE),
+    (r"\b(?:hispanic|latin[oax]?)\b", "demographic.hispanic_latino",
+     "Are you Hispanic or Latino?", _HISPANIC),
+    (r"\bpronouns?\b", "demographic.pronouns", "What are your pronouns?", _PRONOUNS),
     (r"\bgender\b|\byour sex\b", "demographic.gender", "What is your gender?", _GENDER),
 )
 
@@ -202,41 +246,51 @@ def identify(question: Question, company: str = "") -> Shared | None:
         code = _country(question.label) if _is_yes_no(question) and len(text) < 220 else None
         if code is None:
             return None
-        yes_no = {"Yes": (r"^yes$",), "No": (r"^no$",)}
+        yes_no = _PLAIN_YES_NO
         if (_AUTHORISED.search(text) and re.match(r"(?:are|do) you\b", text)
                 and not _NOT_PLAIN.search(text)):
             return Shared((f"shared.work_authorization.{code}",),
-                          f"Are you legally authorized to work in {_in_country(code)}?",
+                          _authorised_question(code),
                           yes_no, Category.ELIGIBILITY)
         if (_SPONSOR.search(full) and re.search(r"\b(?:future|ever)\b", full)
                 and not _NOT_SPONSOR.search(text)):
             return Shared((f"shared.requires_sponsorship.{code}",),
-                          "Will you now or in the future require visa sponsorship to work in "
-                          f"{_in_country(code)}?", yes_no, Category.ELIGIBILITY)
+                          _sponsor_question(code), yes_no, Category.ELIGIBILITY)
         return None
 
     if question.field_type in _TEXTS:
         for pattern, keys in _PROFILE:
             if re.fullmatch(pattern, text):
                 return Shared(keys)
+        for pattern, key, wording in _TEXT_FACTS:
+            if re.fullmatch(pattern, text):
+                return Shared((key,), wording)
         if text == "legal address":
             return Shared(_ADDRESS, joined=True)
         if re.fullmatch(r"(?:current|most recent) (?:company|employer)"
                         r"|what (?:company are you currently employed at or have worked at most"
                         r" recently|is your current or most recent company)", text):
             return Shared(("shared.current_company",),
-                          "What is your current or most recent company?")
+                          _COMPANY_QUESTION)
     if _HEAR.match(text) and question.field_type in (*_SELECTS, *_TEXTS):
-        return Shared(("shared.heard_from",), "How did you hear about the jobs you apply for?",
+        return Shared(("shared.heard_from",), _HEARD_QUESTION,
                       _HEARD)
     if question.field_type not in _SELECTS:
         return None
     if re.search(r"\bhighest\b.*\b(?:education|degree)\b", text):
-        return Shared(("shared.education_level",), "What is your highest level of education?",
+        return Shared(("shared.education_level",), _EDUCATION_QUESTION,
                       _EDUCATION)
     if _RELOCATE.search(text) and not _MORE_THAN_RELOCATING.search(text):
         return Shared(("standing.willing_to_relocate",),
-                      choices={"Yes": (r"^yes$",), "No": (r"^no$",)})
+                      choices=_PLAIN_YES_NO)
+    if _is_yes_no(question):
+        if text == normalise_question(_OFFICE_QUESTION) or (
+                _OFFICE.search(text) and not _NOT_OFFICE.search(text)):
+            return Shared(("shared.works_from_office",), _OFFICE_QUESTION, _PLAIN_YES_NO,
+                          only="Yes")
+        if text == normalise_question(_BOUND_QUESTION) or _BOUND.match(text):
+            return Shared(("shared.restrictive_agreement",), _BOUND_QUESTION, _PLAIN_YES_NO,
+                          only="No")
     if text == normalise_question(_WORKED_QUESTION) or (
             _WORKED.search(text) and _BEFORE.search(text) and _names(company, text)):
         return Shared(("shared.worked_before",), _WORKED_QUESTION,
@@ -245,6 +299,68 @@ def identify(question: Question, company: str = "") -> Shared | None:
 
 
 _WORKED_QUESTION = "Have you ever worked for any company you apply to here?"
+_COMPANY_QUESTION = "What is your current or most recent company?"
+_HEARD_QUESTION = "How did you hear about the jobs you apply for?"
+_EDUCATION_QUESTION = "What is your highest level of education?"
+_OFFICE_QUESTION = "Can you work from a job's office on the days it asks for, wherever it is?"
+_BOUND_QUESTION = "Are you subject to a non-compete or non-solicit restriction?"
+
+
+@dataclass(frozen=True)
+class Standard:
+    """A question the owner can answer before any form asks it."""
+    key: str
+    question: str
+    category: Category
+    value_type: str                  # as in Answer
+    options: tuple[str, ...] = ()
+    country: str | None = None
+
+
+def standard_questions(countries: Iterable[str] = ()) -> list[Standard]:
+    """Everything identify() can reuse, apart from profile fields; the right to work once
+    for each of `countries`."""
+    general = Category.GENERAL
+    found = []
+    for code in countries:
+        for name, question in (("work_authorization", _authorised_question(code)),
+                               ("requires_sponsorship", _sponsor_question(code))):
+            found.append(Standard(f"shared.{name}.{code}", question, Category.ELIGIBILITY,
+                                  "choice", _YES_NO, code))
+    found += [
+        Standard("shared.worked_before", _WORKED_QUESTION, general, "choice", _YES_NO),
+        Standard("shared.works_from_office", _OFFICE_QUESTION, general, "choice", _YES_NO),
+        Standard("shared.restrictive_agreement", _BOUND_QUESTION, general, "choice", _YES_NO),
+        Standard("shared.heard_from", _HEARD_QUESTION, general, "choice", tuple(_HEARD)),
+        Standard("shared.education_level", _EDUCATION_QUESTION, general, "choice",
+                 tuple(_EDUCATION)),
+        Standard("shared.current_company", _COMPANY_QUESTION, general, "text"),
+    ]
+    found += [Standard(key, question, general, "text")
+              for _, key, question in _TEXT_FACTS if question and key.startswith("shared.")]
+    found += [Standard(key, question, Category.DEMOGRAPHIC, "choice", tuple(choices))
+              for _, key, question, choices in _DEMOGRAPHIC]
+    return found
+
+
+_HOME_KEYS = ("work_authorization", "requires_sponsorship")
+
+
+def home_country(answers: Mapping[str, Answer]) -> str | None:
+    """Where the owner lives, by the stored profile."""
+    country = answers.get("profile.country")
+    return country_in(str(country.value)) if country else None
+
+
+def with_home(answers: dict[str, Answer]) -> dict[str, Answer]:
+    """`answers` by key, with the general answers about the right to work, which name no
+    country, standing for the country the owner lives in. One for that country goes first."""
+    home = home_country(answers)
+    if home:
+        for name in _HOME_KEYS:
+            if general := answers.get(f"standing.{name}"):
+                answers.setdefault(f"shared.{name}.{home}", general)
+    return answers
 
 
 def _names(company: str, text: str) -> bool:
@@ -272,6 +388,14 @@ def _choose(question: Question, patterns: tuple[str, ...]) -> Any:
     return None
 
 
+def _patterns(choices: Mapping[str, tuple[str, ...]], said: str) -> tuple[str, ...]:
+    """Those of the standard answer that `said` is or, in the owner's own words, means."""
+    text = normalise_question(said)
+    exact = [p for c, p in choices.items() if normalise_question(c) == text]
+    meant = exact or [p for p in choices.values() if any(re.search(x, text) for x in p)]
+    return meant[0] if len(meant) == 1 else ()
+
+
 def fill(shared: Shared, question: Question, answers: Mapping[str, Answer]) -> tuple[Any, int] | None:
     """(value for the form, id of the answer), or None if nothing stored fits for sure."""
     if shared.joined:
@@ -291,8 +415,9 @@ def fill(shared: Shared, question: Question, answers: Mapping[str, Answer]) -> t
             return None                          # true for one company: ask for each
         if question.field_type in _TEXTS:
             return said, answer.id
-        known = {normalise_question(c): p for c, p in (shared.choices or {}).items()}
-        value = _choose(question, known.get(normalise_question(said), ()))
+        value = _choose(question, (rf"^{re.escape(normalise_question(said))}$",))
+        if value is None:
+            value = _choose(question, _patterns(shared.choices or {}, said))
         return None if value is None else (value, answer.id)
     return None
 

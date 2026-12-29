@@ -49,17 +49,53 @@ const KEYS = [
   standing('demographic.veteran_status', 'choice', 'demographic', 'Veteran status'),
   standing('demographic.disability_status', 'choice', 'demographic', 'Disability status'),
 ];
-const KEY_DEFS = new Map(KEYS.map(def => [def.key, def]));
+let KEY_DEFS = new Map(KEYS.map(def => [def.key, def]));
 
 const ui = {};               // static elements built by init()
 const rows = new Map();      // row id -> <li>
 const signatures = new WeakMap(); // <li> -> what it was built from
 const revealed = new Set();  // answer ids whose value is shown
 let answers = [];
+let standard = { home: null, questions: [] };  // GET /api/answers/standard
 let editing = null;          // state of the open form, or null
 
 const tr = (key, params) => t(`stored-info.${key}`, params);
-const keyLabel = key => tr(`keys.${key.replace('.', '_')}`);
+const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const optionLabel = option => tr(`options.${slug(option)}`);
+const HOME_KEYS = ['standing.work_authorization', 'standing.requires_sponsorship'];
+const countryName = code =>
+  new Intl.DisplayNames([getLocale()], { type: 'region' }).of(code);
+
+function keyLabel(key) {
+  // The general answers about the right to work count for the owner's own country.
+  const country = HOME_KEYS.includes(key) ? standard.home : (key.match(/\.([A-Z]{2})$/) || [])[1];
+  const name = key.replace(/^standing\.(?=work_auth|requires_sp)|^shared\.|\.[A-Z]{2}$/g, '');
+  if (country) return tr(`standard.${name}`, { country: countryName(country) });
+  return tr(key.startsWith('shared.') ? `standard.${name}` : `keys.${key.replace('.', '_')}`);
+}
+
+/** Canonical keys and standard questions, which also give canonical keys their options. */
+function definitions() {
+  const extra = new Map(standard.questions.map(q => [q.key, {
+    key: q.key, kind: 'standing', type: q.value_type, category: q.category,
+    question: q.question, options: q.options,
+  }]));
+  const defs = KEYS.map(def => {
+    const options = extra.get(def.key)?.options;
+    extra.delete(def.key);
+    return options?.length ? { ...def, options } : def;
+  });
+  return [...defs, ...extra.values()];
+}
+
+/** Whether an unanswered row would only repeat another one. */
+function redundant(def) {
+  const answered = key => answers.some(a => a.key === key && !a.company);
+  if (!standard.home) return false;
+  if (HOME_KEYS.includes(def.key)) return true;        // asked by country instead
+  return HOME_KEYS.some(key => answered(key)
+    && def.key === `${key.replace('standing.', 'shared.')}.${standard.home}`);
+}
 
 /* ── DOM helpers ─────────────────────────────────────────────── */
 
@@ -102,8 +138,17 @@ function formatValue(value) {
 }
 
 /** The control for one value type, filled with `value`. */
-function valueControl(type, kind, value) {
-  const props = { id: 'stored-info-value', class: 'form-input' };
+function valueControl(type, kind, value, options = [], id = 'stored-info-value') {
+  const props = { id, class: 'form-input' };
+  if (options.length) {
+    const own = value && !options.includes(value) ? [value] : [];   // typed before there was a list
+    const select = el('select', props,
+      el('option', { value: '', i18n: 'choose' }),
+      ...own.map(o => el('option', { value: o, text: o })),
+      ...options.map(o => el('option', { value: o, i18n: `options.${slug(o)}` })));
+    select.value = value || '';
+    return select;
+  }
   if (type === 'boolean') {
     const select = el('select', props,
       el('option', { value: '', i18n: 'choose' }),
@@ -189,9 +234,10 @@ function renderValueSlot(value) {
       el('span', { class: 'stored-info-mask', 'aria-hidden': 'true', text: MASK }), show));
     return;
   }
-  editing.control = valueControl(editing.type, editing.kind, value);
+  const options = editing.def?.options || [];
+  editing.control = valueControl(editing.type, editing.kind, value, options);
   const hint = editing.type === 'multi_choice' ? 'one_per_line'
-    : editing.type === 'choice' ? 'choice_hint' : null;
+    : editing.type === 'choice' && !options.length ? 'choice_hint' : null;
   editing.slot.replaceChildren(field('stored-info-value', 'value', editing.control, hint));
 }
 
@@ -320,7 +366,8 @@ function answerRow(answer) {
       el('span', { class: 'stored-info-mask', 'aria-hidden': 'true', text: MASK }),
       el('span', { class: 'sr-only', i18n: 'hidden_value' }));
   } else {
-    value.textContent = formatValue(answer.value);
+    const listed = KEY_DEFS.get(answer.key)?.options?.includes(answer.value);
+    value.textContent = listed ? optionLabel(answer.value) : formatValue(answer.value);
   }
 
   const meta = [tr(`kinds.${answer.kind}`)];
@@ -353,7 +400,43 @@ function answerRow(answer) {
   ];
 }
 
+/** Choose and save in the row itself. */
+function chooseRow(def) {
+  const id = `stored-info-c-${slug(def.key)}`;
+  const control = valueControl(def.type, def.kind, '', def.options, id);
+  control.dataset.action = 'choose';
+  const error = el('span', { class: 'stored-info-error', role: 'alert' });
+  let busy = false;
+  const store = async () => {
+    if (busy) return;
+    if (!control.value) { error.textContent = tr('value_required'); control.focus(); return; }
+    busy = true;
+    error.textContent = '';
+    try {
+      const saved = await apiJson('/api/answers', { method: 'POST', body: {
+        kind: def.kind, key: def.key, question: def.question, value_type: def.type,
+        category: def.category, value: readValue(def.type, control) } });
+      announce(tr('saved'));
+      await refresh();
+      rows.get(`a${saved?.id}`)?.querySelector('button').focus();
+    } catch (e) {
+      error.textContent = e.message;
+    } finally {
+      busy = false;
+    }
+  };
+  const name = keyLabel(def.key);
+  return [
+    el('div', { class: 'stored-info-text' },
+      el('label', { class: 'stored-info-name', for: id, text: name }), error),
+    el('div', { class: 'stored-info-actions stored-info-choose' }, control,
+      button('save', 'btn-ghost', store,
+        { 'data-action': 'save', 'aria-label': tr('save_named', { name }) })),
+  ];
+}
+
 function unsetRow(def) {
+  if (def.options?.length || def.type === 'boolean') return chooseRow(def);
   const name = keyLabel(def.key);
   return [
     el('div', { class: 'stored-info-text' },
@@ -373,11 +456,11 @@ function entries(category) {
     used.add(a.id);
     out.push({ id: `a${a.id}`, data: a, build: () => answerRow(a) });
   };
-  for (const def of KEYS.filter(d => d.category === category)) {
+  for (const def of [...KEY_DEFS.values()].filter(d => d.category === category)) {
     const stored = answers.filter(a => a.key === def.key);
     stored.forEach(addAnswer);
-    if (!stored.some(a => !a.company)) {
-      out.push({ id: `k${def.key}`, data: def.key, build: () => unsetRow(def) });
+    if (!stored.some(a => !a.company) && !redundant(def)) {
+      out.push({ id: `k${def.key}`, data: def, build: () => unsetRow(def) });
     }
   }
   // A keyed answer is listed with its key above, whatever its category says.
@@ -404,7 +487,8 @@ function render() {
         row = el('li', { class: 'stored-info-row', 'data-row': entry.id });
         rows.set(entry.id, row);
       }
-      const signature = JSON.stringify([getLocale(), entry.data, revealed.has(entry.data.id)]);
+      const signature = JSON.stringify(
+        [getLocale(), standard.home, entry.data, revealed.has(entry.data.id)]);
       if (signatures.get(row) !== signature) {
         row.replaceChildren(...entry.build());
         // Kept off the element: the signature holds the value.
@@ -430,8 +514,11 @@ function render() {
 
 async function refresh() {
   try {
-    const list = await apiJson('/api/answers');
+    const [list, known] = await Promise.all(
+      [apiJson('/api/answers'), apiJson('/api/answers/standard')]);
     answers = Array.isArray(list) ? list : [];
+    standard = { home: known?.home || null, questions: known?.questions || [] };
+    KEY_DEFS = new Map(definitions().map(def => [def.key, def]));
   } catch (e) {
     ui.loadFailed = true;
     showError(e.message);

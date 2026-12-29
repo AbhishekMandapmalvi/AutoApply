@@ -156,7 +156,7 @@ def _by_key(answers, company: str) -> dict[str, Answer]:
         if answer.key and (answer.company is None or normalise_question(answer.company) == here):
             if answer.key not in found or answer.company:
                 found[answer.key] = answer
-    return found
+    return shared.with_home(found)
 
 
 def _is_current_company(stored: Mapping[str, Answer], company: str) -> bool:
