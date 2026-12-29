@@ -7,10 +7,13 @@ Implements: FR-004 (SQLite database), FR-005 (application storage),
 from __future__ import annotations
 
 import csv
+import logging
 import sqlite3
 from pathlib import Path
 
 from db.models import Application, FeedEvent
+
+logger = logging.getLogger(__name__)
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS applications (
@@ -137,23 +140,21 @@ CREATE TABLE IF NOT EXISTS custom_templates (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME
 );
-
-CREATE TABLE IF NOT EXISTS portal_credentials (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    domain TEXT NOT NULL UNIQUE,
-    portal_type TEXT NOT NULL,
-    username TEXT NOT NULL,
-    password_hash TEXT,
-    has_keyring_password INTEGER NOT NULL DEFAULT 0,
-    notes TEXT,
-    last_login_at DATETIME,
-    login_success_count INTEGER NOT NULL DEFAULT 0,
-    login_failure_count INTEGER NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME
-);
-CREATE INDEX IF NOT EXISTS idx_pc_domain ON portal_credentials(domain);
 """
+
+
+def _delete_portal_secret(domain: str) -> bool:
+    """Delete the keyring entry ``portal_<domain>``; True if none remains."""
+    try:
+        import keyring
+
+        name = f"portal_{domain}"
+        if keyring.get_password("autoapply", name) is not None:
+            keyring.delete_password("autoapply", name)
+        return True
+    except Exception as e:
+        logger.warning("Keyring entry for portal %s not removed: %s", domain, e)
+        return False
 
 
 class Database:
@@ -177,6 +178,52 @@ class Database:
         with self._connect() as conn:
             conn.executescript(SCHEMA_SQL)
             self._migrate(conn)
+        self._purge_portal_credentials()
+
+    def _purge_portal_credentials(self) -> None:
+        """Remove portal credentials saved by earlier versions. Safe to repeat.
+
+        If the keyring cannot be reached for an entry stored there, the row is
+        kept with its username and notes blanked so a later start can retry.
+        """
+        conn = self._connect()
+        try:
+            if not conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'portal_credentials'"
+            ).fetchone():
+                return
+            rows = conn.execute(
+                "SELECT domain, has_keyring_password FROM portal_credentials"
+            ).fetchall()
+            if not rows:
+                return
+            outcomes = [
+                (row["domain"], _delete_portal_secret(row["domain"]),
+                 row["has_keyring_password"])
+                for row in rows
+            ]
+            conn.execute("PRAGMA secure_delete = ON")  # overwrite, not just unlink
+            removed = 0
+            with conn:
+                for domain, secret_gone, in_keyring in outcomes:
+                    if secret_gone or not in_keyring:
+                        removed += conn.execute(
+                            "DELETE FROM portal_credentials WHERE domain = ?",
+                            (domain,),
+                        ).rowcount
+                    else:
+                        conn.execute(
+                            "UPDATE portal_credentials SET username = '', "
+                            "password_hash = NULL, notes = NULL WHERE domain = ?",
+                            (domain,),
+                        )
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            logger.info("Removed %d of %d stored portal credentials", removed, len(rows))
+        except sqlite3.Error as e:
+            logger.warning("Could not remove stored portal credentials: %s", e)
+        finally:
+            conn.close()
 
     @staticmethod
     def _migrate(conn: sqlite3.Connection) -> None:
@@ -1451,86 +1498,3 @@ class Database:
                 "DELETE FROM custom_templates WHERE id = ?", (template_id,)
             )
             return cursor.rowcount > 0
-
-    # ------------------------------------------------------------------
-    # Portal credential CRUD (FR-086)
-    # ------------------------------------------------------------------
-
-    def save_portal_credential(
-        self,
-        domain: str,
-        portal_type: str,
-        username: str,
-        password: str,
-        has_keyring: bool = False,
-        notes: str | None = None,
-    ) -> int:
-        """Insert or update a portal credential. Returns the credential ID."""
-        with self._connect() as conn:
-            cursor = conn.execute(
-                """
-                INSERT INTO portal_credentials
-                    (domain, portal_type, username, password_hash,
-                     has_keyring_password, notes)
-                VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(domain) DO UPDATE SET
-                    portal_type = excluded.portal_type,
-                    username = excluded.username,
-                    password_hash = excluded.password_hash,
-                    has_keyring_password = excluded.has_keyring_password,
-                    notes = excluded.notes,
-                    updated_at = CURRENT_TIMESTAMP
-                """,
-                (domain, portal_type, username, password,
-                 1 if has_keyring else 0, notes),
-            )
-            return cursor.lastrowid  # type: ignore[return-value]
-
-    def get_portal_credential_by_domain(self, domain: str) -> dict | None:
-        """Get a portal credential by domain. Returns dict or None."""
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT * FROM portal_credentials WHERE domain = ?",
-                (domain,),
-            ).fetchone()
-            if row is None:
-                return None
-            d = dict(row)
-            d["has_keyring_password"] = bool(d.get("has_keyring_password", 0))
-            return d
-
-    def get_all_portal_credentials(self) -> list[dict]:
-        """List all portal credentials (passwords masked)."""
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT id, domain, portal_type, username, has_keyring_password, "
-                "notes, last_login_at, login_success_count, login_failure_count, "
-                "created_at, updated_at "
-                "FROM portal_credentials ORDER BY domain"
-            ).fetchall()
-            result = []
-            for row in rows:
-                d = dict(row)
-                d["has_keyring_password"] = bool(d.get("has_keyring_password", 0))
-                result.append(d)
-            return result
-
-    def delete_portal_credential_by_domain(self, domain: str) -> bool:
-        """Delete a portal credential by domain. Returns True if deleted."""
-        with self._connect() as conn:
-            cursor = conn.execute(
-                "DELETE FROM portal_credentials WHERE domain = ?", (domain,),
-            )
-            return cursor.rowcount > 0
-
-    def record_login_attempt(self, domain: str, success: bool) -> None:
-        """Record a login attempt outcome for a portal credential."""
-        col = "login_success_count" if success else "login_failure_count"
-        with self._connect() as conn:
-            conn.execute(
-                f"UPDATE portal_credentials SET {col} = {col} + 1, "
-                "last_login_at = CURRENT_TIMESTAMP, "
-                "updated_at = CURRENT_TIMESTAMP "
-                "WHERE domain = ?",
-                (domain,),
-            )

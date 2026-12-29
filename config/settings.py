@@ -197,6 +197,10 @@ def load_config() -> AppConfig | None:
         return None
     with open(config_path, "r", encoding="utf-8") as f:
         data = json.load(f)
+    answers = (data.get("profile") or {}).get("screening_answers") or {}
+    if answers.pop("workday_password", None) is not None:  # no longer stored
+        with open(config_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
     _drop_retired_platforms(data)
     config = AppConfig(**data)
 

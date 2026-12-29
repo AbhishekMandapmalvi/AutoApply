@@ -1097,39 +1097,6 @@ class TestWorkdayClickApplyFallback:
         apply_el.click.assert_called_once()
 
 
-class TestWorkdayAuthPassword:
-    """FR-070: Auth page with password filling."""
-
-    @patch("bot.apply.base.time.sleep")
-    def test_fill_password_from_screening_answers(self, _sleep):
-        page = _make_page()
-        email_input = MagicMock()
-        email_input.input_value.return_value = ""
-        pw_input = MagicMock()
-        signin_btn = MagicMock()
-        signin_btn.is_visible.return_value = True
-
-        def qs(selector):
-            if "createAccountLink" in selector:
-                return MagicMock()
-            if 'data-automation-id="email"' in selector:
-                return email_input
-            if 'data-automation-id="password"' in selector or "password" in selector:
-                return pw_input
-            if "signInSubmitButton" in selector or "createAccountSubmitButton" in selector:
-                return signin_btn
-            return None
-
-        page.query_selector.side_effect = qs
-        profile = _make_profile(
-            email="test@corp.com",
-            screening_answers={"workday_password": "Secret123!"},
-        )
-        applier = WorkdayApplier(page)
-        applier._handle_auth_page(profile)
-        pw_input.fill.assert_called_once_with("Secret123!")
-
-
 class TestWorkdayFillMyInformationDropdowns:
     """FR-070: Country and state dropdown calls."""
 

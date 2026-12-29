@@ -1,17 +1,24 @@
 """Unit tests for core.portal_auth and bot.state login gate.
 
-Tests: FR-086 (credential vault), FR-087 (login detection),
-       FR-088 (auto-login), FR-089 (browser handoff login gate).
+Tests: FR-087 (login detection), FR-089 (browser handoff login gate),
+       removal of stored portal credentials (#122).
 """
 
 from __future__ import annotations
 
+import json
+import sqlite3
+import sys
 import threading
 import time
-from unittest.mock import MagicMock, patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
 
 from bot.state import BotState
 from core.portal_auth import PortalAuthManager
+from db.database import Database
 
 # ---------------------------------------------------------------------------
 # Domain extraction (FR-086)
@@ -106,6 +113,12 @@ class TestDetectLoginWall:
         result = PortalAuthManager.detect_login_wall(page)
         assert result is True
 
+    def test_login_word_inside_a_segment_is_not_a_wall(self):
+        page = MagicMock()
+        page.url = "https://example.com/job/author-of-authentic-docs"
+        page.query_selector.return_value = None
+        assert PortalAuthManager.detect_login_wall(page) is False
+
     def test_url_error_handled_gracefully(self):
         page = MagicMock()
         page.url = None  # Will cause urlparse to fail
@@ -116,157 +129,162 @@ class TestDetectLoginWall:
 
 
 # ---------------------------------------------------------------------------
-# Credential vault (FR-086)
+# Purge of credentials stored by earlier versions
+# ---------------------------------------------------------------------------
+
+OLD_TABLE = """
+CREATE TABLE portal_credentials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    domain TEXT NOT NULL UNIQUE,
+    portal_type TEXT NOT NULL,
+    username TEXT NOT NULL,
+    password_hash TEXT,
+    has_keyring_password INTEGER NOT NULL DEFAULT 0,
+    notes TEXT
+)
+"""
+
+
+class FakeKeyring:
+    """In-memory stand-in for the ``keyring`` module."""
+
+    def __init__(self, entries, broken=False):
+        self.entries = dict(entries)
+        self.broken = broken
+
+    def get_password(self, service, name):
+        if self.broken:
+            raise RuntimeError("keyring locked")
+        return self.entries.get((service, name))
+
+    def delete_password(self, service, name):
+        del self.entries[(service, name)]
+
+
+def _old_database(tmp_path):
+    """A database as the previous version left it, holding credentials."""
+    path = tmp_path / "old.db"
+    Database(path).save_feed_event("FOUND", "Engineer", "Acme", "lever", "kept")
+    conn = sqlite3.connect(path)
+    with conn:
+        conn.execute(OLD_TABLE)
+        conn.executemany(
+            "INSERT INTO portal_credentials (domain, portal_type, username, "
+            "password_hash, has_keyring_password) VALUES (?, 'generic', ?, ?, ?)",
+            [("a.example", "user-a", "", 1),
+             ("b.example", "user-b", "plaintext-secret-b", 0)],
+        )
+    conn.close()
+    return path
+
+
+def _query(path, sql):
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute(sql).fetchall()
+    finally:
+        conn.close()
+
+
+ENTRIES = {
+    ("autoapply", "llm_api_key"): "key",
+    ("autoapply", "portal_a.example"): "secret-a",
+    ("autoapply", "portal_unrelated.example"): "not in the table",
+    ("other", "portal_a.example"): "other service",
+}
+
+
+class TestPurgePortalCredentials:
+    def test_removes_rows_and_only_their_keyring_entries(self, tmp_path, monkeypatch):
+        path = _old_database(tmp_path)
+        fake = FakeKeyring(ENTRIES)
+        monkeypatch.setitem(sys.modules, "keyring", fake)
+
+        Database(path)
+        Database(path)  # safe to run twice
+
+        assert _query(path, "SELECT * FROM portal_credentials") == []
+        assert _query(path, "SELECT message FROM feed_events") == [("kept",)]
+        expected = dict(ENTRIES)
+        del expected[("autoapply", "portal_a.example")]
+        assert fake.entries == expected
+        for file in tmp_path.glob("old.db*"):
+            assert b"plaintext-secret-b" not in file.read_bytes()
+
+    def test_keyring_unavailable_logs_and_retries_later(
+        self, tmp_path, monkeypatch, caplog,
+    ):
+        path = _old_database(tmp_path)
+        fake = FakeKeyring(ENTRIES, broken=True)
+        monkeypatch.setitem(sys.modules, "keyring", fake)
+
+        Database(path)
+
+        assert "not removed" in caplog.text
+        assert _query(
+            path,
+            "SELECT domain, username, password_hash FROM portal_credentials",
+        ) == [("a.example", "", None)]
+        assert fake.entries == ENTRIES
+
+        fake.broken = False
+        Database(path)
+        assert _query(path, "SELECT * FROM portal_credentials") == []
+        assert ("autoapply", "portal_a.example") not in fake.entries
+
+    def test_new_database_has_no_credential_table(self, tmp_path):
+        Database(tmp_path / "new.db")
+        assert _query(
+            tmp_path / "new.db",
+            "SELECT name FROM sqlite_master WHERE name = 'portal_credentials'",
+        ) == []
+
+
+def test_load_config_drops_workday_password(tmp_path, monkeypatch):
+    from config import settings
+
+    monkeypatch.setattr(settings, "get_data_dir", lambda: tmp_path)
+    monkeypatch.setattr(settings, "_keyring_available", False)
+    profile = dict.fromkeys(
+        ["first_name", "last_name", "email", "phone", "city", "state", "bio"], "x",
+    )
+    profile["screening_answers"] = {"workday_password": "old", "gender": "x"}
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps({
+        "profile": profile,
+        "search_criteria": {"job_titles": [], "locations": []},
+    }), encoding="utf-8")
+
+    config = settings.load_config()
+
+    assert config.profile.screening_answers == {"gender": "x"}
+    saved = json.loads(config_path.read_text(encoding="utf-8"))
+    assert saved["profile"]["screening_answers"] == {"gender": "x"}
+
+
+# ---------------------------------------------------------------------------
+# Sign-in is reported, never attempted
 # ---------------------------------------------------------------------------
 
 
-class TestCredentialVault:
-    def test_store_and_retrieve_db_fallback(self, tmp_path):
-        """Store credential without keyring — password goes to DB."""
-        from db.database import Database
+@pytest.mark.parametrize("platform", ["lever", "workday"])
+def test_login_wall_reports_sign_in_needed_without_typing(platform):
+    from bot.bot import _apply_to_job
 
-        db = Database(tmp_path / "test.db")
-        auth = PortalAuthManager(db)
+    page = MagicMock()
+    page.url = f"https://portal.example/{platform}/login"
+    scored = SimpleNamespace(raw=SimpleNamespace(
+        apply_url=page.url, platform=platform,
+    ))
 
-        with patch("core.portal_auth._check_keyring", return_value=False):
-            cred_id = auth.store_credential(
-                domain="example.com",
-                username="user@test.com",
-                password="secret123",
-                portal_type="generic",
-            )
+    result = _apply_to_job(scored, None, "", MagicMock(), page)
 
-        assert cred_id is not None
-        assert cred_id > 0
-
-        cred = auth.get_credential("example.com")
-        assert cred is not None
-        assert cred == ("user@test.com", "secret123")
-
-    def test_get_credential_not_found(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        auth = PortalAuthManager(db)
-
-        result = auth.get_credential("nonexistent.com")
-        assert result is None
-
-    def test_delete_credential(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        auth = PortalAuthManager(db)
-
-        with patch("core.portal_auth._check_keyring", return_value=False):
-            auth.store_credential("example.com", "user", "pass")
-
-        result = auth.delete_credential("example.com")
-        assert result is True
-
-        result = auth.delete_credential("nonexistent.com")
-        assert result is False
-
-    def test_list_credentials(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        auth = PortalAuthManager(db)
-
-        with patch("core.portal_auth._check_keyring", return_value=False):
-            auth.store_credential("a.com", "user1", "pass1")
-            auth.store_credential("b.com", "user2", "pass2")
-
-        creds = auth.list_credentials()
-        assert len(creds) == 2
-        domains = [c["domain"] for c in creds]
-        assert "a.com" in domains
-        assert "b.com" in domains
-        # Passwords should NOT be in the list
-        for c in creds:
-            assert "password_hash" not in c
-
-    def test_store_with_keyring(self, tmp_path):
-        """Store credential with keyring — password goes to OS keyring."""
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        auth = PortalAuthManager(db)
-
-        mock_keyring = MagicMock()
-        with (
-            patch("core.portal_auth._check_keyring", return_value=True),
-            patch("core.portal_auth.keyring", mock_keyring, create=True),
-            patch.dict("sys.modules", {"keyring": mock_keyring}),
-        ):
-            # Store — password should go to keyring
-            auth.store_credential("example.com", "user", "secret")
-            mock_keyring.set_password.assert_called_once_with(
-                "autoapply", "portal_example.com", "secret",
-            )
-
-    def test_upsert_credential(self, tmp_path):
-        """Storing twice for the same domain updates the credential."""
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        auth = PortalAuthManager(db)
-
-        with patch("core.portal_auth._check_keyring", return_value=False):
-            auth.store_credential("example.com", "user1", "pass1")
-            auth.store_credential("example.com", "user2", "pass2")
-
-        cred = auth.get_credential("example.com")
-        assert cred == ("user2", "pass2")
-
-
-# ---------------------------------------------------------------------------
-# Auto-login (FR-088)
-# ---------------------------------------------------------------------------
-
-
-class TestAutoLogin:
-    def test_auto_login_no_credentials(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        auth = PortalAuthManager(db)
-        page = MagicMock()
-
-        result = auth.try_auto_login(page, "example.com", "generic")
-        assert result is False
-
-    def test_generic_login_no_email_field(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        auth = PortalAuthManager(db)
-
-        with patch("core.portal_auth._check_keyring", return_value=False):
-            auth.store_credential("example.com", "user", "pass")
-
-        page = MagicMock()
-        page.query_selector.return_value = None
-
-        result = auth.try_auto_login(page, "example.com", "generic")
-        assert result is False
-
-    def test_workday_login_fallback_to_generic(self, tmp_path):
-        """Workday login falls back to generic when data-automation selectors missing."""
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        auth = PortalAuthManager(db)
-
-        with patch("core.portal_auth._check_keyring", return_value=False):
-            auth.store_credential("company.wd5.myworkdayjobs.com", "u", "p")
-
-        page = MagicMock()
-        page.query_selector.return_value = None
-
-        # All selectors return None — falls back to generic, which also fails
-        result = auth.try_auto_login(page, "company.wd5.myworkdayjobs.com", "workday")
-        assert result is False
+    assert result.success is False
+    assert result.login_required is True
+    assert result.manual_required is True
+    assert "Sign-in needed at portal.example" in result.error_message
+    page.query_selector.return_value.type.assert_not_called()
+    page.query_selector.return_value.fill.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -368,93 +386,6 @@ class TestApplyResultLoginFields:
         assert result.login_required is True
         assert result.login_domain == "example.com"
         assert result.login_portal_type == "workday"
-
-
-# ---------------------------------------------------------------------------
-# DB portal_credentials CRUD
-# ---------------------------------------------------------------------------
-
-
-class TestDatabasePortalCredentials:
-    def test_save_and_get(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        cred_id = db.save_portal_credential(
-            domain="test.com",
-            portal_type="generic",
-            username="user@test.com",
-            password="pass123",
-        )
-        assert cred_id > 0
-
-        cred = db.get_portal_credential_by_domain("test.com")
-        assert cred is not None
-        assert cred["username"] == "user@test.com"
-        assert cred["password_hash"] == "pass123"
-        assert cred["has_keyring_password"] is False
-
-    def test_upsert(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        db.save_portal_credential("test.com", "generic", "user1", "pass1")
-        db.save_portal_credential("test.com", "generic", "user2", "pass2")
-
-        cred = db.get_portal_credential_by_domain("test.com")
-        assert cred["username"] == "user2"
-
-    def test_delete(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        db.save_portal_credential("test.com", "generic", "user", "pass")
-        assert db.delete_portal_credential_by_domain("test.com") is True
-        assert db.delete_portal_credential_by_domain("test.com") is False
-
-    def test_list_all(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        db.save_portal_credential("a.com", "generic", "u1", "p1")
-        db.save_portal_credential("b.com", "workday", "u2", "p2")
-
-        creds = db.get_all_portal_credentials()
-        assert len(creds) == 2
-        # Passwords are NOT in list view
-        for c in creds:
-            assert "password_hash" not in c
-
-    def test_record_login_attempt(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        db.save_portal_credential("test.com", "generic", "user", "pass")
-
-        db.record_login_attempt("test.com", success=True)
-        db.record_login_attempt("test.com", success=True)
-        db.record_login_attempt("test.com", success=False)
-
-        cred = db.get_portal_credential_by_domain("test.com")
-        assert cred["login_success_count"] == 2
-        assert cred["login_failure_count"] == 1
-        assert cred["last_login_at"] is not None
-
-    def test_get_nonexistent(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        assert db.get_portal_credential_by_domain("nope.com") is None
-
-    def test_keyring_flag(self, tmp_path):
-        from db.database import Database
-
-        db = Database(tmp_path / "test.db")
-        db.save_portal_credential(
-            "test.com", "generic", "user", "", has_keyring=True,
-        )
-        cred = db.get_portal_credential_by_domain("test.com")
-        assert cred["has_keyring_password"] is True
 
 
 # ---------------------------------------------------------------------------

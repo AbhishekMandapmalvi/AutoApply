@@ -13,6 +13,8 @@ from __future__ import annotations
 import logging
 
 from bot.apply.base import ApplyResult, BaseApplier
+from core.i18n import t
+from core.portal_auth import PortalAuthManager
 
 logger = logging.getLogger(__name__)
 
@@ -59,9 +61,6 @@ class WorkdayApplier(BaseApplier):
             '[data-automation-id="bottom-navigation-next-button"]'
         )
 
-        # Handle account creation / sign-in page if present
-        self._handle_auth_page(profile)
-
         # Process the multi-step application form
         max_steps = 12
         for step in range(max_steps):
@@ -76,6 +75,10 @@ class WorkdayApplier(BaseApplier):
                     success=False, captcha_detected=True,
                     error_message="CAPTCHA detected in application form",
                 )
+
+            # Signing in or creating an account is left to the user
+            if self._needs_sign_in():
+                return self._sign_in_needed(job.raw.apply_url)
 
             # Check for submission confirmation
             if self._is_submitted():
@@ -147,51 +150,32 @@ class WorkdayApplier(BaseApplier):
         return False
 
     # ------------------------------------------------------------------
-    # Auth handling
+    # Sign-in detection
     # ------------------------------------------------------------------
 
-    def _handle_auth_page(self, profile) -> None:
-        """Handle Workday sign-in or create-account page.
-
-        If the user is already signed in (session cookie), this is a no-op.
-        Otherwise, attempt to create an account with email/password or sign in.
-        """
-        page = self.page
-
-        # Check if we're on a sign-in page
-        create_link = page.query_selector(
-            '[data-automation-id="createAccountLink"]'
-        )
-        email_input = page.query_selector(
-            '[data-automation-id="email"], '
-            '[data-automation-id="signIn-email"]'
-        )
-
-        if not create_link and not email_input:
-            # Already authenticated or no auth step
-            return
-
-        # Fill email
-        if email_input and not email_input.input_value():
-            email_input.fill(profile.email)
-
-        # Fill password from screening_answers if available
-        password = profile.screening_answers.get("workday_password", "")
-        if password:
-            pw_input = page.query_selector(
-                '[data-automation-id="password"], '
-                '[data-automation-id="signIn-password"]'
-            )
-            if pw_input:
-                pw_input.fill(password)
-
-        # Try sign in
-        signin_btn = page.query_selector(
+    def _needs_sign_in(self) -> bool:
+        """Return True on a Workday sign-in or create-account page."""
+        return bool(self.page.query_selector(
+            '[data-automation-id="createAccountLink"], '
+            '[data-automation-id="signIn-email"], '
             '[data-automation-id="signInSubmitButton"], '
-            '[data-automation-id="createAccountSubmitButton"]'
+            '[data-automation-id="createAccountSubmitButton"], '
+            'input[type="password"]:visible'
+        ))
+
+    def _sign_in_needed(self, url: str) -> ApplyResult:
+        """Build the result that hands sign-in over to the user."""
+        domain = PortalAuthManager.extract_domain(url)
+        logger.info("Workday: sign-in needed at %s", domain)
+        return ApplyResult(
+            success=False,
+            # manual_required stops BaseApplier.apply from retrying
+            manual_required=True,
+            login_required=True,
+            login_domain=domain,
+            login_portal_type="workday",
+            error_message=t("portal_auth.sign_in_needed", domain=domain),
         )
-        if signin_btn and signin_btn.is_visible():
-            signin_btn.click()
 
     # ------------------------------------------------------------------
     # My Information
