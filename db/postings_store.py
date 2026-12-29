@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -196,6 +196,45 @@ class PostingsStore:
              for row_id in ids],
         )
         return max(cursor.rowcount, 0)
+
+    # -- scoring ------------------------------------------------------------
+
+    def rescore(self, scorer: Callable[[PostingRecord, str], ScoreResult],
+                company_id: int | None = None) -> int:
+        """Score the open postings again, of one company or of all. Only score,
+        matches and skip_reason are written: states and decisions stay. Returns
+        the number of rows that changed.
+
+        Scoring happens outside the write transaction, a chunk at a time. A row
+        whose feed content changed meanwhile is left to the poll that wrote it.
+        """
+        where = " WHERE p.state<>'closed' AND p.id>?"
+        if company_id is not None:
+            where += " AND p.company_id=?"
+        unchanged = " AND ".join(f"{column} IS ?" for column in _FEED_COLUMNS)
+        changed = last = 0
+        while True:
+            params = [last] if company_id is None else [last, company_id]
+            with connect(self.db_path) as conn:
+                rows = conn.execute(
+                    f"{_SELECT}{where} ORDER BY p.id LIMIT ?", [*params, _ID_CHUNK]
+                ).fetchall()
+            if not rows:
+                return changed
+            last = rows[-1]["id"]
+            updates = []
+            for row in rows:
+                score = scorer(_posting(row).record, row["company_name"])
+                new = (score.score, int(score.matches), score.skip_reason)
+                if new != tuple(row[c] for c in _SCORE_COLUMNS):
+                    updates.append((*new, row["id"], *(row[c] for c in _FEED_COLUMNS)))
+            if updates:
+                with self._write() as conn:
+                    changed += conn.executemany(
+                        "UPDATE postings SET score=?, matches=?, skip_reason=?"
+                        f" WHERE id=? AND {unchanged}",
+                        updates,
+                    ).rowcount
 
     # -- reading ------------------------------------------------------------
 

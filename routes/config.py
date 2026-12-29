@@ -23,6 +23,7 @@ from config.settings import (
 from core.ai_engine import check_ai_available as _check_ai_available
 from core.ai_engine import validate_api_key as _validate_api_key
 from core.i18n import t
+from routes.common import services
 
 logger = logging.getLogger(__name__)
 
@@ -73,8 +74,22 @@ def update_config():
             config = AppConfig(**data)
     except ValidationError as e:
         return jsonify({"error": t("errors.invalid_config", count=e.error_count())}), 400
+    if not 0 <= config.bot.min_match_score <= 100:
+        return jsonify({"error": t("errors.min_score_range")}), 400
     save_config(config)
+    _apply_changes(existing, config)
     return jsonify({"success": True})
+
+
+def _apply_changes(old: AppConfig | None, new: AppConfig) -> None:
+    """Let running services act on saved settings without waiting for a poll."""
+    def matching(c: AppConfig) -> tuple:
+        return (c.search_criteria, c.bot.min_match_score, c.company_blacklist)
+
+    if old is None or matching(old) != matching(new):
+        services().rescorer.request()
+    if old is None or old.monitor != new.monitor:
+        services().monitor.wake()
 
 
 # ---------------------------------------------------------------------------

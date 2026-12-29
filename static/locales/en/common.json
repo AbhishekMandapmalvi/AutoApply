@@ -80,6 +80,7 @@
     "page_closed": "The page was closed.",
     "restarted": "The app restarted before the result was known.",
     "posting_closed": "The posting has closed.",
+    "posting_unmatched": "The posting no longer matches your settings.",
     "posting_dismissed": "You dismissed this posting.",
     "applied_by_hand": "You applied by hand.",
     "validation_error": "The form reported an error.",
