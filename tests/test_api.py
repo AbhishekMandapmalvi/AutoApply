@@ -100,7 +100,7 @@ def app_client(tmp_path, monkeypatch):
             "locations": ["Remote"],
         },
         "bot": {
-            "enabled_platforms": ["linkedin"],
+            "enabled_platforms": ["test-source"],
         },
     }
     (tmp_path / "config.json").write_text(json.dumps(minimal_config), encoding="utf-8")

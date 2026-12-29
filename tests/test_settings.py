@@ -99,7 +99,7 @@ class TestBotConfig:
         # Act
         bot = BotConfig()
         # Assert
-        assert bot.enabled_platforms == ["linkedin", "indeed"]
+        assert bot.enabled_platforms == []
         assert bot.min_match_score == 75
         assert bot.max_applications_per_day == 50
         assert bot.delay_between_applications_seconds == 45
@@ -248,3 +248,54 @@ class TestIsFirstRun:
         result = is_first_run()
         # Assert
         assert result is False
+
+
+class TestRetiredPlatforms:
+    """Retired job sources are dropped when a saved config is loaded."""
+
+    def _write(self, data_dir, valid_profile_data, bot):
+        data = {
+            "profile": valid_profile_data,
+            "search_criteria": {"job_titles": ["Dev"], "locations": ["Remote"]},
+            "company_blacklist": ["Acme"],
+        }
+        if bot is not None:
+            data["bot"] = bot
+        (data_dir / "config.json").write_text(json.dumps(data), encoding="utf-8")
+
+    def test_existing_config_loses_only_retired_sources(
+        self, mock_data_dir, valid_profile_data
+    ):
+        self._write(mock_data_dir, valid_profile_data, {
+            "enabled_platforms": ["linkedin", " Indeed ", "other"],
+            "min_match_score": 61,
+            "apply_mode": "review",
+            "schedule": {"enabled": True, "start_time": "07:30"},
+        })
+
+        config = load_config()
+
+        assert config.bot.enabled_platforms == ["other"]
+        assert config.bot.min_match_score == 61
+        assert config.bot.apply_mode == "review"
+        assert config.bot.schedule.enabled is True
+        assert config.bot.schedule.start_time == "07:30"
+        assert config.company_blacklist == ["Acme"]
+        assert config.profile.first_name == valid_profile_data["first_name"]
+
+    def test_config_without_bot_section_has_no_sources(
+        self, mock_data_dir, valid_profile_data
+    ):
+        self._write(mock_data_dir, valid_profile_data, None)
+
+        assert load_config().bot.enabled_platforms == []
+
+    def test_migrated_list_is_saved(self, mock_data_dir, valid_profile_data):
+        self._write(mock_data_dir, valid_profile_data, {
+            "enabled_platforms": ["linkedin", "indeed"],
+        })
+
+        save_config(load_config())
+
+        saved = json.loads((mock_data_dir / "config.json").read_text(encoding="utf-8"))
+        assert saved["bot"]["enabled_platforms"] == []
