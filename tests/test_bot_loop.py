@@ -1015,3 +1015,31 @@ class TestRunBotEdgeCases:
             with patch("bot.bot.score_job") as mock_score:
                 mock_score.return_value = _make_scored(raw=raw, pass_filter=False, skip_reason="low")
                 run_bot(state, config, db)
+
+
+class TestAlreadyApplied:
+    """The bot skips jobs it applied to before (scoring no longer checks)."""
+
+    @patch("bot.bot.score_job")
+    @patch("bot.bot.BrowserManager")
+    def test_known_job_is_not_scored(self, mock_browser, mock_score):
+        from bot.bot import run_bot
+
+        state = BotState()
+        state.start()
+        db = MagicMock()
+        db.exists.return_value = True
+        events = []
+
+        def emit(_name, data):
+            events.append(data["type"])
+            if data["type"] == "FILTERED":
+                state.stop()
+
+        searcher = MagicMock()
+        searcher.return_value.search.return_value = [FakeRawJob()]
+        with patch.dict("bot.bot.SEARCHERS", {"linkedin": searcher}):
+            run_bot(state, _make_config(), db, emit)
+
+        mock_score.assert_not_called()
+        assert "FILTERED" in events

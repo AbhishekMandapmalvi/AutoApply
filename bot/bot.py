@@ -141,6 +141,17 @@ def run_bot(
                             )
                             break
 
+                        # Never apply twice (scoring does not check this)
+                        if db.exists(raw_job.external_id, raw_job.platform) is True:
+                            emit(
+                                "FILTERED",
+                                job_title=raw_job.title,
+                                company=raw_job.company,
+                                platform=raw_job.platform,
+                                message=f"Filtered: {t('common.errors.already_applied')}",
+                            )
+                            continue
+
                         # Score and filter
                         scored = score_job(raw_job, config, db)
                         if not scored.pass_filter:
