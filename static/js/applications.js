@@ -18,8 +18,8 @@ export async function loadApplications() {
   const platform = document.getElementById('filter-platform').value;
   const search   = document.getElementById('filter-search').value;
   const params = new URLSearchParams({
-    page: state.appPage,
-    per_page: state.appPageSize,
+    limit: state.appPageSize,
+    offset: (state.appPage - 1) * state.appPageSize,
     ...(status && { status }),
     ...(platform && { platform }),
     ...(search && { search }),
@@ -29,8 +29,10 @@ export async function loadApplications() {
   try {
     const res = await fetch('/api/applications?' + params);
     const data = await res.json();
-    const apps = data.applications || [];
-    const total = data.total || 0;
+    const apps = Array.isArray(data) ? data : data.applications || [];
+    // The list carries no total: offer a next page while pages come back full.
+    const seen = (state.appPage - 1) * state.appPageSize + apps.length;
+    const total = data.total || seen + (apps.length === state.appPageSize ? 1 : 0);
 
     if (!apps.length) {
       body.innerHTML = `<tr><td colspan="9" class="text-center text-dim" style="padding:40px 0;">${t('applications.no_results')}</td></tr>`;
@@ -46,7 +48,7 @@ export async function loadApplications() {
         <td><span class="match-pct" style="color:${matchColor(a.match_score)}">${a.match_score != null ? a.match_score + '%' : '--'}</span></td>
         <td class="no-row-click">
           <select data-status-id="${a.id}" aria-label="Status for ${escAttr(a.job_title || '')}">
-            ${['applied','interview','rejected','offer','withdrawn','error','manual_required'].map(s =>
+            ${['applied','interview','rejected','offer','withdrawn','error','manual_required','failed','unknown'].map(s =>
               `<option value="${s}" ${a.status === s ? 'selected' : ''}>${t('status.' + s)}</option>`
             ).join('')}
           </select>
@@ -114,7 +116,7 @@ export async function viewApplicationDetail(id) {
     const events = await eventsRes.json();
     if (app.error) { content.innerHTML = `<div class="text-dim">${escHtml(app.error)}</div>`; return; }
 
-    const statusOptions = ['applied','interview','rejected','offer','withdrawn','error','manual_required'];
+    const statusOptions = ['applied','interview','rejected','offer','withdrawn','error','manual_required','failed','unknown'];
     const fmtDate = d => d ? new Date(d).toLocaleString() : '--';
 
     let timeline = '';

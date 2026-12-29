@@ -7,6 +7,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.4/socket.io.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link rel="stylesheet" href="/static/css/main.css">
+<link rel="stylesheet" href="/static/css/watchlist.css">
+<link rel="stylesheet" href="/static/css/postings.css">
+<link rel="stylesheet" href="/static/css/needs-answer.css">
+<link rel="stylesheet" href="/static/css/stored-info.css">
+<link rel="stylesheet" href="/static/css/ready-queue.css">
+<link rel="stylesheet" href="/static/css/signin-panel.css">
 </head>
 <body>
 
@@ -320,6 +326,12 @@
   <div class="logo" aria-hidden="true">Auto<span>Apply</span></div>
   <ul class="nav-tabs" role="tablist">
     <li role="presentation"><a role="tab" class="active" data-screen="dashboard" aria-selected="true" tabindex="0" data-i18n="nav.dashboard">Dashboard</a></li>
+    <li role="presentation"><a role="tab" data-screen="watchlist" aria-selected="false" tabindex="-1" data-i18n="common.nav.watchlist">Companies</a></li>
+    <li role="presentation"><a role="tab" data-screen="postings" aria-selected="false" tabindex="-1" data-i18n="common.nav.postings">Postings</a></li>
+    <li role="presentation"><a role="tab" data-screen="needs-answer" aria-selected="false" tabindex="-1" data-i18n="common.nav.needs_answer">Needs answers</a></li>
+    <li role="presentation"><a role="tab" data-screen="stored-info" aria-selected="false" tabindex="-1" data-i18n="common.nav.stored_info">Stored info</a></li>
+    <li role="presentation"><a role="tab" data-screen="queue" aria-selected="false" tabindex="-1" data-i18n="common.nav.queue">Apply queue</a></li>
+    <li role="presentation"><a role="tab" data-screen="signin" aria-selected="false" tabindex="-1" data-i18n="common.nav.signin">Sign-ins</a></li>
     <li role="presentation"><a role="tab" data-screen="applications" aria-selected="false" tabindex="-1" data-i18n="nav.applications">Applications</a></li>
     <li role="presentation"><a role="tab" data-screen="profile" aria-selected="false" tabindex="-1" data-i18n="nav.profile">Profile</a></li>
     <li role="presentation"><a role="tab" data-screen="analytics" aria-selected="false" tabindex="-1" data-i18n="nav.analytics">Analytics</a></li>
@@ -342,19 +354,21 @@
 
   <!-- DASHBOARD -->
   <div class="screen" id="screen-dashboard">
+    <p class="sr-only" id="screen-dashboard-status" role="status" aria-live="polite"></p>
+    <div id="monitor-control-root"></div>
     <div class="card" style="margin-bottom:24px">
       <div class="bot-control">
-        <div class="bot-status-text" role="status" aria-live="polite" aria-atomic="true">
+        <div class="hidden bot-status-text" role="status" aria-live="polite" aria-atomic="true">
           <span class="dot dot-gray dot-pulse" id="bot-dot" aria-hidden="true"></span>
           <span id="bot-status-label">Stopped</span>
         </div>
-        <div class="bot-stats" role="group" aria-label="Bot statistics">
+        <div class="hidden bot-stats" role="group" aria-label="Bot statistics">
           <div class="bot-stat"><div class="num" id="stat-found" aria-label="Jobs found">0</div><div class="label" aria-hidden="true" data-i18n="dashboard.stat_found">Found</div></div>
           <div class="bot-stat"><div class="num" id="stat-applied" aria-label="Jobs applied">0</div><div class="label" aria-hidden="true" data-i18n="dashboard.stat_applied">Applied</div></div>
           <div class="bot-stat"><div class="num" id="stat-errors" aria-label="Errors">0</div><div class="label" aria-hidden="true" data-i18n="dashboard.stat_errors">Errors</div></div>
           <div class="bot-stat"><div class="num" id="stat-uptime" aria-label="Uptime">--:--</div><div class="label" aria-hidden="true" data-i18n="dashboard.stat_uptime">Uptime</div></div>
         </div>
-        <div class="mode-selector">
+        <div class="hidden mode-selector">
           <label for="apply-mode-select" data-i18n="dashboard.mode_label">Mode:</label>
           <select id="apply-mode-select" onchange="changeApplyMode(this.value)">
             <option value="full_auto">Full Auto</option>
@@ -362,7 +376,7 @@
             <option value="watch">Watch</option>
           </select>
         </div>
-        <div class="bot-buttons">
+        <div class="hidden bot-buttons">
           <button class="btn btn-success btn-sm" id="btn-start" onclick="botControl('start')" data-i18n="button.start">Start</button>
           <button class="btn btn-warning btn-sm" id="btn-pause" onclick="botControl('pause')" disabled data-i18n="button.pause">Pause</button>
           <button class="btn btn-danger btn-sm"  id="btn-stop"  onclick="botControl('stop')"  disabled data-i18n="button.stop">Stop</button>
@@ -453,6 +467,52 @@
     </div>
   </div>
 
+  <!-- COMPANIES -->
+  <div class="screen hidden" id="screen-watchlist" role="tabpanel" aria-labelledby="screen-watchlist-title">
+    <h2 id="screen-watchlist-title" data-i18n="common.nav.watchlist">Companies</h2>
+    <p class="sr-only" id="screen-watchlist-status" role="status" aria-live="polite"></p>
+    <div id="watchlist-root"></div>
+    <div id="platform-split-root"></div>
+  </div>
+
+  <!-- POSTINGS -->
+  <div class="screen hidden" id="screen-postings" role="tabpanel" aria-labelledby="screen-postings-title">
+    <h2 id="screen-postings-title" data-i18n="common.nav.postings">Postings</h2>
+    <p class="sr-only" id="screen-postings-status" role="status" aria-live="polite"></p>
+    <div id="postings-root"></div>
+  </div>
+
+  <!-- NEEDS ANSWERS -->
+  <div class="screen hidden" id="screen-needs-answer" role="tabpanel" aria-labelledby="screen-needs-answer-title">
+    <h2 id="screen-needs-answer-title" data-i18n="common.nav.needs_answer">Needs answers</h2>
+    <p class="sr-only" id="screen-needs-answer-status" role="status" aria-live="polite"></p>
+    <div id="needs-answer-root"></div>
+    <div id="legal-approvals-root"></div>
+  </div>
+
+  <!-- STORED INFO -->
+  <div class="screen hidden" id="screen-stored-info" role="tabpanel" aria-labelledby="screen-stored-info-title">
+    <h2 id="screen-stored-info-title" data-i18n="common.nav.stored_info">Stored info</h2>
+    <p class="sr-only" id="screen-stored-info-status" role="status" aria-live="polite"></p>
+    <div id="stored-info-root"></div>
+  </div>
+
+  <!-- APPLY QUEUE -->
+  <div class="screen hidden" id="screen-queue" role="tabpanel" aria-labelledby="screen-queue-title">
+    <h2 id="screen-queue-title" data-i18n="common.nav.queue">Apply queue</h2>
+    <p class="sr-only" id="screen-queue-status" role="status" aria-live="polite"></p>
+    <button type="button" class="btn btn-primary btn-sm" id="approve-all-btn" disabled data-i18n="common.approve_all">Approve all</button>
+    <div id="ready-queue-root"></div>
+    <div id="needs-signin-root"></div>
+  </div>
+
+  <!-- SIGN-INS -->
+  <div class="screen hidden" id="screen-signin" role="tabpanel" aria-labelledby="screen-signin-title">
+    <h2 id="screen-signin-title" data-i18n="common.nav.signin">Sign-ins</h2>
+    <p class="sr-only" id="screen-signin-status" role="status" aria-live="polite"></p>
+    <div id="signin-panel-root"></div>
+  </div>
+
   <!-- APPLICATIONS -->
   <div class="screen hidden" id="screen-applications">
     <div class="card" style="margin-bottom:20px">
@@ -466,6 +526,8 @@
           <option value="withdrawn">Withdrawn</option>
           <option value="error">Error</option>
           <option value="manual_required">Manual Required</option>
+          <option value="failed" data-i18n="status.failed">Failed</option>
+          <option value="unknown" data-i18n="status.unknown">Unknown</option>
         </select>
         <select class="form-control" id="filter-platform" onchange="loadApplications()" aria-label="Filter by platform">
           <option value="">All Platforms</option>

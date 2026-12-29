@@ -10,7 +10,7 @@ import { state } from './state.js';
 import { initSocket } from './socket.js';
 import { initTagInputs, addTag, addTagFromInput, removeTag } from './tag-input.js';
 import { initFileUpload } from './file-upload.js';
-import { initNavTabs, showApp, switchScreen } from './navigation.js';
+import { initNavTabs, showApp, switchScreen, initScreens } from './navigation.js';
 import { showWizard, setWizardStep, wizardNext, wizardPrev, wizardFinish, wizardRefreshFiles } from './wizard.js';
 import { botControl } from './bot-control.js';
 import { clearFeed } from './feed.js';
@@ -190,6 +190,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   initResumePreview();
   initResumeBuilder();
   initBotToggles();
+
+  // Screen modules build translated markup, so wait for the locale (bounded, in
+  // case no locale file can be loaded at all).
+  await new Promise(resolve => { onReady(resolve); setTimeout(resolve, 3000); });
+  initScreens();
 
   try {
     const res = await fetch('/api/setup/status');
