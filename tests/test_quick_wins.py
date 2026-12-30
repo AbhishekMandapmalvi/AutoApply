@@ -14,8 +14,6 @@ import logging
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import pytest
-
 from config.settings import (
     AppConfig,
     _save_config_raw,
@@ -221,7 +219,6 @@ class TestNoSwallowedExceptions:
         "core/ai_engine.py",
         "core/chrome.py",
         "applyflow/browser_session.py",
-        "routes/login.py",
     ]
 
     def test_no_bare_except_pass(self):
@@ -753,30 +750,8 @@ class TestPathTraversalProtection:
         assert not _is_safe_path(str(tmp_path / "does_not_exist.pdf"))
 
 
-# ═══════════════════════════════════════════════════════════════════════════
-# NFR-SEC3: URL Validation in Login
-# ═══════════════════════════════════════════════════════════════════════════
-
-
-class TestLoginURLValidation:
-    """NFR-SEC3: Login open endpoint validates URLs properly."""
-
-    @pytest.mark.parametrize("url", [
-        "file:///etc/passwd", "javascript:alert(1)", "chrome://settings",
-        "--remote-debugging-port=9222", "https://", "",
-    ])
-    def test_rejects_non_web_addresses(self, tmp_path, monkeypatch, url):
-        """AC-SEC3.1: only http(s) addresses reach the browser command line."""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.login.find_browser", lambda: pytest.fail("browser"))
-
-        from app import app
-
-        app.config["TESTING"] = True
-
-        resp = app.test_client().post("/api/login/open", json={"url": url})
-
-        assert resp.status_code == 400
+class TestCIWorkflow:
+    """The CI workflow runs the checks the project relies on."""
 
     def test_ci_workflow_runs_pytest(self):
         """AC-ME1.1: CI workflow runs pytest."""

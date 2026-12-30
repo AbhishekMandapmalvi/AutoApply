@@ -184,25 +184,14 @@ def graceful_shutdown() -> None:
 
     logger.info("Graceful shutdown initiated")
 
-    # 1. Kill login browser process
-    with app_state.login_lock:
-        proc = app_state.login_proc
-        app_state.login_proc = None
-    if proc is not None:
-        try:
-            proc.terminate()
-            proc.wait(timeout=5)
-        except Exception as e:
-            logger.debug("Error terminating login browser: %s", e)
-
-    # 2. Stop monitoring, queue and browser services
+    # 1. Stop monitoring, queue and browser services
     if app_state.services is not None:
         try:
             app_state.services.stop()
         except Exception as e:
             logger.warning("Error stopping services: %s", e)
 
-    # 3. Close database
+    # 2. Close database
     db = app_state.db
     if db is not None:
         try:
@@ -281,7 +270,6 @@ def create_app() -> tuple[Flask, SocketIO]:
     from routes.knowledge_base import kb_bp
     from routes.legal import legal_bp
     from routes.lifecycle import lifecycle_bp, register_socketio_handlers
-    from routes.login import login_bp
     from routes.monitor import monitor_bp
     from routes.needs_answer import needs_answer_bp
     from routes.postings import postings_bp
@@ -296,7 +284,6 @@ def create_app() -> tuple[Flask, SocketIO]:
     flask_app.register_blueprint(applications_bp)
     flask_app.register_blueprint(config_bp)
     flask_app.register_blueprint(profile_bp)
-    flask_app.register_blueprint(login_bp)
     flask_app.register_blueprint(analytics_bp)
     flask_app.register_blueprint(resumes_bp)
     flask_app.register_blueprint(kb_bp)
@@ -337,8 +324,6 @@ app, socketio = create_app()
 # These reference the shared state in app_state so monkeypatching works correctly.
 db = app_state.db
 _api_token = app_state.api_token
-_login_proc = app_state.login_proc
-_login_lock = app_state.login_lock
 
 # Re-export functions that tests reference via app module
 from routes.applications import export_applications  # noqa: E402, F401
