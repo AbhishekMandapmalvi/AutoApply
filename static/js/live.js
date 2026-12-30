@@ -43,6 +43,13 @@ export function onServerEvent(name, handler) {
   bind(name);
 }
 
+/** Send to the server over the live connection. False if there is none. */
+export function sendServer(name, payload) {
+  if (!socket) return false;
+  socket.emit(name, payload);
+  return true;
+}
+
 /** True while the owner can see this screen. */
 export function isVisible(screen) {
   const el = document.getElementById('screen-' + screen);

@@ -164,12 +164,23 @@ its form is gone), `options` (labels). Change or delete it with `/api/answers/<i
 | POST `/api/queue/<id>/outcome` | `outcome` (`applied`, `failed`, `unknown`), `note?` | Item; 400 `invalid_outcome` |
 | GET `/api/queue/<id>/evidence` | | `{"items": [{"id", "kind" (confirmation or owner_statement), "confirmation_text", "url", "note", "captured_at", "has_screenshot"}]}` |
 | GET `/api/queue/<id>/evidence/<evidence_id>/screenshot` | | PNG |
+| POST `/api/queue/window` | `shown` (bool) | `{"shown"}`; puts the app's browser window on the screen or out of sight; 400 `invalid_value` |
 | GET `/api/queue/approval-preview` | | `{"unattended": [id], "one_click": [id]}` |
 | POST `/api/queue/approve-all` | `{"confirm": true}` | 202, same shape. `unattended` is always empty in this version. |
 
 Errors: 404 `not_found`; 409 `queue_empty`, `queue_busy`, `item_awaiting_owner`,
 `unsupported_platform`, `employer_hosted`, `invalid_transition`, `evidence_required`,
 `resume_not_set`, `resume_invalid`.
+
+Live view of the open form, over the Socket.IO connection (refused without the token):
+
+| Event | From | Data |
+|---|---|---|
+| `live_watch` | page | `w`, `h`: room for the picture; repeated every 5 s, ends after 15 s of silence |
+| `live_leave` | page | |
+| `live_frame` | server | `seq`, `image` (JPEG), `width`, `height` (CSS pixels), `links`, `file_asked`, `window` |
+| `live_seen` | page | `seq`; the next picture follows |
+| `live_input` | page | up to 200 events: `{t: move/down/up/wheel, x, y, …}`, `{t: key, key, ctrl, shift}`, `{t: text, text}`; ignored unless a filled form waits for the owner |
 
 ## Own browser
 

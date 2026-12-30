@@ -218,6 +218,16 @@ def get_screenshot(item_id: int, evidence_id: int):
     return send_file(path, mimetype="image/png")
 
 
+@queue_bp.route("/api/queue/window", methods=["POST"])
+def show_window():
+    """Bring the app's browser window onto the screen, or put it out of sight again."""
+    shown = (json_body() or {}).get("shown")
+    if not isinstance(shown, bool):
+        return api_error("invalid_value", 400)
+    services().browser.live.show_window(shown)
+    return jsonify({"shown": shown})
+
+
 @queue_bp.route("/api/queue/approval-preview", methods=["GET"])
 def approval_preview():
     unattended, one_click = services().queue.approval_preview()

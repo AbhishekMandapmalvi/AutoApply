@@ -6,6 +6,7 @@
 import { t, getLocale } from './i18n.js';
 import { apiJson, subscribe } from './live.js';
 import * as sheet from './answer-sheet.js';
+import * as liveView from './live-view.js';
 
 const WAITING_STATES = ['preparing', 'ready', 'submitted', 'prepared', 'failed', 'unknown'];
 const LIMIT = 200;
@@ -91,7 +92,7 @@ export function init() {
 
   const error = el('p', 'ready-queue-error alert-warning hidden');
   root.replaceChildren(toolbar, error,
-    sheet.init({ announce, showError, reload: load }));
+    sheet.init({ announce, showError, reload: load }), liveView.init({ showError }));
 
   for (const { name } of SECTIONS) {
     const section = el('section', 'ready-queue-section hidden');
@@ -179,6 +180,7 @@ function render(items, counts) {
   sheet.prune(items);
   root.querySelector('.ready-queue-empty').classList.toggle('hidden', items.length > 0);
   restoreFocus(focus);
+  liveView.show(items.find(liveView.isOpen) || null);      // last: it may scroll
 }
 
 function newRow(id) {

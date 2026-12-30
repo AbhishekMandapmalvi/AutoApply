@@ -11,6 +11,8 @@ been submitted with this version yet. Greenhouse filling was checked on one real
 and nothing sent. Confirmation recognition is unverified.
 
 ### Added
+- The application form is shown inside the Apply page: check it, correct it and press Submit without leaving
+  the tab. **Show as a window** brings up the browser window. (#252)
 - Watch companies on Greenhouse, Ashby, Lever and Workday, with scoring, postings screen and
   platform report.
 - Filters on the postings screen: role, country, state, city, level, visa sponsorship, company and

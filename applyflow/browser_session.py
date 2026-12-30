@@ -1,8 +1,9 @@
-"""The visible browser used to prepare applications (SAD-TASK-032 5.7).
+"""The browser used to prepare applications (SAD-TASK-032 5.7).
 
 One persistent context on the app's own profile. Playwright's sync API is bound to
 the thread that started it, so one native thread owns the browser and every page
-operation is handed to it through :meth:`BrowserSession.run`.
+operation is handed to it through :meth:`BrowserSession.run`. Its window stays out of
+sight: the Apply page shows it through :attr:`BrowserSession.live` (#252).
 
 The browser runs with Playwright's default automation flags. Nothing here hides
 that it is automated.
@@ -13,11 +14,13 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import Future, InvalidStateError, wait
 from pathlib import Path
 from typing import Any, TypeVar, cast
 
+from applyflow.live_view import LiveView
 from applyflow.models import Page
 from config import settings
 from core.chrome import find_system_chrome
@@ -52,6 +55,7 @@ class BrowserSession:
         resolved at first use. Default automation flags; no hiding."""
         self.profile_dir = profile_dir
         self.headless = headless
+        self.live = LiveView(headless=headless)
         self._lock = threading.Lock()
         self._jobs: queue.Queue[_Job | None] = queue.Queue()
         self._thread: threading.Thread | None = None
@@ -113,17 +117,31 @@ class BrowserSession:
 
     def _loop(self) -> None:
         try:
+            checked = time.monotonic()
             while True:
+                live = self.live.wants_attention
                 try:
-                    job = self._jobs.get(timeout=_IDLE_CHECK_SECONDS)
+                    job = (self._jobs.get_nowait() if live
+                           else self._jobs.get(timeout=_IDLE_CHECK_SECONDS))
                 except queue.Empty:
-                    self._check_alive()
+                    if live:
+                        self._show()
+                    if not live or time.monotonic() - checked >= _IDLE_CHECK_SECONDS:
+                        checked = time.monotonic()
+                        self._check_alive()
                     continue
                 if job is None:
                     break
                 self._execute(*job)
         finally:
             self._shutdown()
+
+    def _show(self) -> None:
+        try:
+            self.live.tick()
+        except Exception as e:
+            logger.info("The live view was interrupted: %s", type(e).__name__)
+            self._check_alive()
 
     def _execute(self, fn: Callable[[Any], Any], reopen: bool,
                  future: Future[Any]) -> None:
@@ -164,7 +182,8 @@ class BrowserSession:
             profile.mkdir(parents=True, exist_ok=True)
             if self._playwright is None:
                 self._playwright = sync_playwright().start()
-            options: dict[str, Any] = {"headless": self.headless}
+            options: dict[str, Any] = {
+                "headless": self.headless, "args": self.live.launch_args()}
             if not self.headless:
                 options["no_viewport"] = True  # the page follows the window size
             chrome = find_system_chrome()
@@ -174,6 +193,7 @@ class BrowserSession:
                 str(profile), **options)
             self._context = context
             context.on("close", lambda *_: self._forget_context(context))
+            context.on("page", self._on_page)
             pages = context.pages
             page = self._adopt(pages[0] if pages else context.new_page())
         except Exception as e:
@@ -188,17 +208,24 @@ class BrowserSession:
         page.on("close", lambda *_: self._forget_page(page))
         page.on("crash", lambda *_: self._forget_page(page))
         self._page = page
+        self.live.attach(page)
         return page
+
+    def _on_page(self, page: Any) -> None:
+        if self._page is not None and page is not self._page:
+            self.live.on_popup(page)
 
     def _forget_page(self, page: Any) -> None:
         if self._page is page:
             self._page = None
+            self.live.detach()
             logger.info("Browser page closed")
 
     def _forget_context(self, context: Any) -> None:
         if self._context is context:
             self._context = None
             self._page = None
+            self.live.detach()
             logger.info("Browser closed")
 
     def _check_alive(self) -> None:
@@ -213,6 +240,7 @@ class BrowserSession:
             return
         if self._page is not None and self._page.is_closed():
             self._page = None
+            self.live.detach()
 
     def _translate(self, error: BaseException) -> BaseException:
         """Errors caused by a closed or crashed page become BrowserClosed."""
@@ -234,6 +262,7 @@ class BrowserSession:
 
     def _discard_context(self) -> None:
         context, self._context, self._page = self._context, None, None
+        self.live.detach()
         if context is not None:
             try:
                 context.close()

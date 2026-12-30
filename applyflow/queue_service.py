@@ -424,6 +424,10 @@ class QueueService:
         if self._approved:
             self._open_approved()
 
+    def awaits_owner(self) -> bool:
+        """True while the open form is filled and only the owner's input is missing."""
+        return self._watch is not None
+
     def _loop(self) -> None:
         while not self._stop.is_set():
             try:

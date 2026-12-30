@@ -61,12 +61,23 @@ The app cannot see your browser. It records only what you say.
 
 ## Apply in the app's browser
 
-1. Choose **Open**, or **Open next**. A browser window opens and the form is filled.
+1. Choose **Open**, or **Open next**. The company's form appears on this page and is filled in.
 2. Check **every** field. Fields listed under **Still to fill in** are yours to complete, and any
    human check is yours to solve.
 3. Press the site's Submit button. The app never presses it.
 4. The app watches the page. If it recognises a confirmation, it saves its text and a screenshot
    and marks the entry **Applied**.
+
+What you see is a live picture of the app's own browser, which runs out of sight. Click, scroll, type and
+paste in it as usual; a click may show with a short delay. Pictures and typed text are not stored, except
+the proof of a confirmation and the answers described above.
+
+- **Keyboard:** choose **Type in the form** to enter the form, and press F6 to leave it.
+- **Show as a window** puts the real browser window on the screen: for a screen reader, to choose another
+  file, or to sign in through a pop-up. The same button hides it again.
+- A page the form wants to open in a new tab is offered as a link above the form.
+
+Sites still see an automated browser, and may ask for a code sent to your email. Type it into the form.
 
 Only one application is open at a time. **Put back** returns it to the queue. With **Open the
 next one after a submission** ticked, the next one opens after a recognised confirmation.
