@@ -3,8 +3,7 @@
 From an empty install to your first application. Allow time to read what you send.
 
 The **Dashboard** counts what is waiting: new matching postings, unanswered questions, legal
-texts to read, applications ready to open, applications waiting for sign-in and those sent in the
-last 7 days. Each number opens its screen. Above them it names your next step.
+texts to read, applications ready to open and those sent in the last 7 days. Each number opens its screen. Above them it names your next step.
 
 ## 1. Set up your profile
 
@@ -54,10 +53,10 @@ Open **Apply queue**. Each entry has:
 
 - **Apply in my browser**: opens the employer's page in your normal browser and shows your answers
   to copy. Submit there, then tell the app **Yes, I applied**.
-- **Open** or **Open in the app's browser** (where offered): fills the form in the app's browser window. Check every field and
-  press the site's own Submit button yourself.
+- **Open** or **Open in the app's browser** (Greenhouse only): fills the form in the app's browser
+  window. Check every field and press the site's own Submit button yourself.
 
-Which of the two is the default depends on the platform. See [Platforms](platforms.md) for why,
+See [Platforms](platforms.md) for why,
 and [Ready queue](ready-queue.md) for what happens next.
 
 An application is recorded as applied only if the app sees a confirmation page or you say you

@@ -8,8 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Career-site monitoring replaces the LinkedIn and Indeed bot (TASK-032). No real application has
 been submitted with this version yet. Greenhouse filling was checked on one real form with made-up data
-and nothing sent. Form filling on Ashby, Lever and Workday and all confirmation recognition are
-unverified.
+and nothing sent. Confirmation recognition is unverified.
 
 ### Added
 - Watch companies on Greenhouse, Ashby, Lever and Workday, with scoring, postings screen and
@@ -43,11 +42,10 @@ unverified.
 - Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
   the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or
   your own statement.
-- Sign-in status for employer accounts; you sign in yourself.
 - A limit on applications per company (5 in 30 days unless you change it), because some employers
   set one.
 - A request guard: site rules, pacing and no working around human checks.
-- Guides: first day, monitoring, stored information, ready queue, platforms, signing in,
+- Guides: first day, monitoring, stored information, ready queue, platforms,
   outbound requests; a new API reference.
 - A Resume screen for the one file attached to every application, sent unchanged under its own name, with
   a preview. Damaged files are refused, and each application keeps the file it was sent with. The AI resume
@@ -56,6 +54,10 @@ unverified.
 ### Removed
 - LinkedIn and Indeed search and apply, the old bot loop, scheduling, apply modes and
   unattended submission.
+- Form filling on Ashby, Lever and Workday, which was never tried on a real form, and with it the
+  Sign-ins screen. Apply there in your own browser with the answer sheet; monitoring is unchanged. The
+  app's browser is offered for Greenhouse only, with one setting instead of one per platform. Choices
+  saved for other platforms are ignored, and items that waited for a sign-in return to the queue. (#242)
 
 ### Changed
 - The resume builder and desktop packaging are frozen.
@@ -64,7 +66,7 @@ unverified.
 ### Security
 - A posting's description page can no longer be taken for a confirmation on Ashby, Lever or Workday, which marked an application as applied without it being sent. (#186)
 - The dashboard answers only to this computer's own names, and its live connection needs the access token. (#132)
-- **Stored portal passwords removed (TASK-032)**: AutoApply no longer stores or types job-portal passwords and no longer creates portal accounts. On first start, saved portal credentials are deleted from the database and the OS keyring, and `workday_password` is dropped from screening answers. If the keyring cannot be reached, removal is retried on the next start. When a portal needs a sign-in, you sign in yourself. (#122)
+- **Stored portal passwords removed (TASK-032)**: AutoApply no longer stores or types job-portal passwords and no longer creates portal accounts. On first start, saved portal credentials are deleted from the database and the OS keyring, and `workday_password` is dropped from screening answers. If the keyring cannot be reached, removal is retried on the next start. (#122)
 - The portal credential API and the password fields in the dashboard are gone. Passwords may still exist in your own backups of the data folder; change any password you reused.
 
 ## [2.4.1] - 2026-03-13

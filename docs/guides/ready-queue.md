@@ -9,9 +9,7 @@ check your email for the employer's confirmation.
 
 A matching, open job you have not dismissed or applied to, from a board you have confirmed, when:
 
-- you apply to that platform in the **app's browser** and the questions are all answered (for
-  Ashby, Lever and Workday, whose questions are not known in advance, they are queued anyway);
-  or
+- the **app's browser** fills the form (Greenhouse) and the questions are all answered; or
 - you apply in **your own browser** and the questions are all answered or not known in advance.
 
 A job with unanswered questions waits on **Needs answers**. **Check for new** looks again at once.
@@ -37,11 +35,14 @@ The queue lists the most recently published jobs first, and **Open next** takes 
 
 ## Choosing where to apply
 
-**Where to apply, per platform** sets **My own browser** or **The app's browser**. The defaults
-are the app's browser for Greenhouse and your own browser for the rest. The first time you choose
-the app's browser for a platform, you are told the risk: the browser window is controlled by
-software, some sites check for that, and your application may be marked as spam or rejected even
-though you press Submit. The app does not hide this.
+The app fills only forms hosted by Greenhouse. **Greenhouse forms**, at the top of the queue, sets who
+fills them: **The app's browser** (the default) or **My own browser**. All other forms, on Ashby, Lever
+and Workday too, always open in your own browser, with an answer sheet to copy from.
+
+Filling has not yet been proven with a real submission: check every field. The first time you use the
+app's browser, you are told the risk: the window is controlled by software, some sites check for that,
+and your application may be marked as spam or rejected even though you press Submit. The app does not
+hide this. Your choice of a browser for other platforms in an older version is ignored.
 
 A job whose form is on the employer's own site always uses your browser.
 
@@ -63,8 +64,7 @@ The app cannot see your browser. It records only what you say.
 1. Choose **Open**, or **Open next**. A browser window opens and the form is filled.
 2. Check **every** field. Fields listed under **Still to fill in** are yours to complete, and any
    human check is yours to solve.
-3. Press the site's Submit button. The app never presses it. (On Workday the app does press the
-   buttons that move between steps; see [Platforms](platforms.md#workday).)
+3. Press the site's Submit button. The app never presses it.
 4. The app watches the page. If it recognises a confirmation, it saves its text and a screenshot
    and marks the entry **Applied**.
 

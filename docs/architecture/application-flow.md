@@ -23,8 +23,7 @@ flowchart TD
   O --> Y{You say you applied?}
   Y -- yes --> A[Applied: your statement is the proof]
   Y -- no --> Q
-  B -- app browser --> F[Preparer fills the form and stops before Submit]
-  F -- needs sign-in --> I[Waiting for sign-in] --> Q
+  B -- app browser, Greenhouse only --> F[Preparer fills the form and stops before Submit]
   F --> R[Waiting for you]
   R --> U[You press Submit]
   U --> D{Page shows?}
@@ -44,7 +43,7 @@ The app never presses Submit. States and transitions are in
 | `core/request_guard.py` | The only way out for monitoring requests |
 | `core/filter.py` | Scoring |
 | `answers/` | Stored answers, matching, legal approvals, coverage |
-| `applyflow/` | Queue, browser, preparers, confirmation and evidence, sign-in status |
+| `applyflow/` | Queue, browser, Greenhouse preparer, answer sheet, confirmation and evidence |
 | `routes/` | HTTP API ([reference](../api/endpoints.md)) |
 | `db/` | SQLite stores |
 | `shell/` | Desktop window and tray (frozen) |
