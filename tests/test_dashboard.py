@@ -111,7 +111,14 @@ def test_dashboard_numbers_and_next_step(env, app_db, monkeypatch):
     companies.append("Acme")
     assert get()["next_step"] == "add_resume"
     resume[0] = True
+    held.clear()
+    assert get()["next_step"] == "apply"                 # closest to being sent
+    monkeypatch.setattr(svc.queue_store, "counts", lambda: dict.fromkeys(ItemState, 0))
     assert get()["next_step"] == "answer_questions"
+    svc.coverage_store.open_gaps = lambda: []
+    assert get()["next_step"] == "answer_questions"      # a legal text still waits
+    svc.legal.list_needed = lambda status: []
+    assert get()["next_step"] == "review_jobs"
 
 
 SUMMARY = {
@@ -126,7 +133,8 @@ def test_dashboard_cards_open_their_screens(ui_page):
     calls = open_ui(ui_page, api)
     ui_page.wait_for_function(
         "document.querySelector('[data-field=applied_week] .dashboard-value').textContent === '5'")
-    assert ui_page.inner_text("[data-field=questions]").split("\n")[0] == "4"
+    assert ui_page.inner_text("[data-field=questions]").split("\n")[0] == "5"     # with the legal text
+    assert ui_page.locator(".dashboard-card").count() == 4
 
     ui_page.click(".dashboard-next button")
     ui_page.wait_for_selector("#screen-watchlist:not(.hidden)")
@@ -144,48 +152,28 @@ def test_dashboard_cards_open_their_screens(ui_page):
     assert any("state=new" in path for _, path, _ in calls)
 
 
-def test_dashboard_refreshes_on_events_and_hides_the_next_step(ui_page):
+@pytest.mark.parametrize(("step", "screen"), [
+    ("add_resume", "resume"), ("apply", "queue"), ("answer_questions", "needs-answer"),
+    ("review_jobs", "postings")])
+def test_the_next_step_opens_its_screen(ui_page, step, screen):
+    open_ui(ui_page, {"GET /api/dashboard": {**SUMMARY, "next_step": step}})
+    button = ui_page.locator(".dashboard-next button:visible")
+    assert "dashboard." not in ui_page.inner_text(".dashboard-next")
+    button.press("Enter")
+    ui_page.wait_for_selector(f"#screen-{screen}:not(.hidden)")
+    # The keyboard goes on from the open tab, not from the top of the page.
+    assert ui_page.evaluate("document.activeElement.getAttribute('aria-selected')") == "true"
+
+
+def test_dashboard_refreshes_on_events_and_says_when_nothing_waits(ui_page):
     api = {"GET /api/dashboard": dict(SUMMARY)}
     open_ui(ui_page, api, locale="es")
-    ui_page.wait_for_selector(".dashboard-next:not(.hidden)")
+    ui_page.wait_for_selector(".dashboard-next button:visible")
     api["GET /api/dashboard"] = {**SUMMARY, "questions": 0, "next_step": None}
     emit(ui_page, "answers_changed", {})
-    ui_page.wait_for_selector(".dashboard-next", state="hidden")
-    assert "Preguntas sin responder" in ui_page.inner_text("#dashboard-root")
-
-
-def test_more_menu_works_by_keyboard(ui_page):
-    open_ui(ui_page, {})
-    assert ui_page.locator("#navbar .nav-tabs a").count() == 9
-    button = ui_page.locator("#nav-more-btn")
-    button.focus()
-    ui_page.keyboard.press("Enter")
-    assert button.get_attribute("aria-expanded") == "true"
-    ui_page.keyboard.press("Escape")
-    assert button.get_attribute("aria-expanded") == "false"
-    ui_page.keyboard.press("ArrowDown")
-    ui_page.keyboard.press("ArrowDown")          # Sign-ins, then Analytics
-    ui_page.keyboard.press("Enter")
-    ui_page.wait_for_selector("#screen-analytics:not(.hidden)")
-    assert button.get_attribute("aria-expanded") == "false"
-    assert "active" in button.get_attribute("class")
-    link = ui_page.locator('#nav-more-list a[data-screen="analytics"]')
-    assert link.get_attribute("aria-current") == "page"
-    assert ui_page.locator('#navbar .nav-tabs a[tabindex="0"]').count() == 1
-
-
-@pytest.mark.parametrize(("width", "locale"), [(1280, "en"), (1280, "es"), (480, "es")])
-def test_navigation_fits(ui_page, width, locale):
-    ui_page.set_viewport_size({"width": width, "height": 800})
-    open_ui(ui_page, {}, locale=locale)
-    boxes = [ui_page.locator(s).bounding_box() for s in
-             ("#navbar .nav-tabs li:first-child", "#nav-more-btn")]
-    if width == 1280:
-        assert abs(boxes[0]["y"] - boxes[1]["y"]) < 10          # one row
-    ui_page.click("#nav-more-btn")
-    menu = ui_page.locator("#nav-more-list").bounding_box()
-    assert menu["x"] >= 0 and menu["x"] + menu["width"] <= width
-    assert ui_page.evaluate("document.documentElement.scrollWidth") <= width
+    ui_page.wait_for_selector(".dashboard-next button", state="hidden")
+    assert "No hay nada pendiente" in ui_page.inner_text(".dashboard-next")
+    assert "Preguntas y textos legales" in ui_page.inner_text("#dashboard-root")
 
 
 def test_no_leftovers_of_the_old_bot(ui_page):

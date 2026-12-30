@@ -1,18 +1,22 @@
 {
-  "new_postings": "New matching postings",
-  "questions": "Questions waiting for an answer",
-  "legal_texts": "Legal texts to read",
-  "ready": "Applications ready to open",
-  "needs_signin": "Waiting for sign-in",
+  "intro": "What to do next, and what is waiting for you.",
+  "new_postings": "New jobs that match",
+  "questions": "Questions and legal texts to answer",
+  "ready": "Ready to apply",
   "applied_week": "Applied in the last 7 days",
   "next": {
     "title": "Next step",
-    "add_company": "Add a company whose career page you want watched.",
+    "nothing": "Nothing is waiting for you. New jobs show up here after the next check.",
+    "add_company": "Add a company whose career site you want watched.",
     "add_company_action": "Add a company",
     "add_resume": "Add a resume. Without one no application can be prepared.",
     "add_resume_action": "Upload a resume",
     "answer_questions": "Applications are waiting for your answers.",
-    "answer_questions_action": "Answer questions"
+    "answer_questions_action": "Answer questions",
+    "review_jobs": "New jobs match what you are looking for.",
+    "review_jobs_action": "See new jobs",
+    "apply": "Applications are ready. Check each one and send it.",
+    "apply_action": "Apply now"
   },
   "period": {
     "label": "Filter by date",
