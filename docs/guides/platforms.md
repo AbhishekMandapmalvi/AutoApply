@@ -1,7 +1,8 @@
 # Platforms
 
-**No real application has been submitted with this version, on any platform.** The patterns that
-recognise a confirmation are unverified. "Tested on saved pages" means a copy of a real
+**Little of this has been proven on real applications.** Submitting has worked with the app's browser on
+Greenhouse, where the confirmation was recognised. Nothing has been sent with the helper extension yet, and its
+recognition of a confirmation is unverified. "Tested on saved pages" means a copy of a real
 response kept with the code, not the live site.
 
 ## Summary
@@ -13,8 +14,8 @@ response kept with the code, not the live site.
 | Lever | The public job feed | Your own browser, with the answer sheet |
 | Workday | The employer's sitemap | Your own browser, with the answer sheet |
 
-The app's browser fills Greenhouse forms only; the helper extension also fills Ashby's. Greenhouse filling was checked on one real form with made-up data and nothing
-sent; **it has not yet been proven with a real submission**, so check every field.
+The app's browser fills Greenhouse forms only; the helper extension also fills Ashby's. Employers' forms differ
+and few real ones have been tried, so check every field.
 
 Any other system (and LinkedIn or Indeed) is not supported.
 
@@ -27,9 +28,10 @@ Submit. An application sent from your own browser is an ordinary one.
 ## Greenhouse
 
 - **Monitoring:** feed reading and question lists are tested on saved real responses.
-- **Applying:** the hosted form on `greenhouse.io` is filled in the app's browser. The two forms
-  inspected on real sites load an invisible reCAPTCHA, so flagging is possible; switch to your own
-  browser under **Filling in forms** in the apply queue if that worries you.
+- **Applying:** the hosted form on `greenhouse.io` is filled in the app's browser, or by the helper extension
+  in your own. The two forms inspected on real sites load an invisible reCAPTCHA, so flagging is possible in
+  the app's browser; choose the helper or your own browser under **Filling in forms** on **Apply** if that
+  worries you. Greenhouse may ask for a code from your email after Submit; type it into the form.
 - Your resume is uploaded to Greenhouse as soon as it is attached to the form, before you press
   Submit. To avoid that, apply in your own browser and attach it yourself.
 - Some employers limit applications. Figma's postings, for example, allow 5 in 30 days. Read the
@@ -64,7 +66,7 @@ Submit. An application sent from your own browser is an ordinary one.
 ## Employers' application limits
 
 Some employers take only so many applications, for example 5 in 30 days. The app uses that
-figure for every company unless you change it (**Watched companies**, **Edit**).
+figure for every company unless you change it (**Jobs → Companies**, **Edit**).
 
 - Everything recorded for the company counts: from the app's browser, your own browser, entries
   you type in and **Mark applied**. Failed attempts do not count; one with an unknown result does,
@@ -82,8 +84,8 @@ months after a rejection; the app cannot know that.
 
 ## Resumes are uploaded before Submit
 
-In the app's browser, a resume is sent to the job board **as soon as it is attached to the form**,
-before anyone presses Submit. Closing the form does not take it back.
+In the app's browser and with the helper, a resume is sent to the job board **as soon as it is attached to the
+form**, before anyone presses Submit. Closing the form does not take it back.
 
 ## Human checks
 

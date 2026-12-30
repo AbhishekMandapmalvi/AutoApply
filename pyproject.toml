@@ -1,7 +1,7 @@
 [project]
 name = "autoapply"
-version = "2.4.1"
-description = "Smart job application automation bot with desktop dashboard"
+version = "3.0.0"
+description = "Watches company career sites and prepares job applications for you to send"
 requires-python = ">=3.11"
 dependencies = [
     "flask==3.1.3",

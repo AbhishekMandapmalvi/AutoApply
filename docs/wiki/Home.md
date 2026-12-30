@@ -1,7 +1,7 @@
 # AutoApply Wiki
 
 AutoApply watches the career sites of companies you choose and prepares applications for you to
-send. No real application has been submitted with this version yet.
+send. This version is new and has been tried on few real forms.
 
 - [Getting Started](Getting-Started)
 - [Configuration](Configuration-Guide)

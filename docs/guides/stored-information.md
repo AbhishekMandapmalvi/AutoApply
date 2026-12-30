@@ -29,8 +29,8 @@ Answer the short list at the top first. Most answers that forms ask for are work
 The app copies what you entered in the setup wizard, or in Settings of an earlier version, into the
 store. It skips empty fields and anything that looks like a password.
 
-- An answer you edited here is never overwritten. Your changes to contact details also go into the profile
-  that resume writing uses.
+- An answer you edited here is never overwritten. Your changes to contact details also go into the
+  profile in `config.json`.
 - An answer you deleted is not copied again. **Import existing answers** brings it back.
 
 ## Adding answers

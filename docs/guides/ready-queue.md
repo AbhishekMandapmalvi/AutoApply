@@ -2,8 +2,7 @@
 
 **Apply** lists the applications you can send now. Nothing is sent without you.
 
-No real application has been submitted with this version yet. Treat the first ones with care and
-check your email for the employer's confirmation.
+This version has been tried on few real forms. Treat your first applications with care and check your email for the employer's confirmation.
 
 ## What gets queued
 
@@ -77,7 +76,7 @@ hosted by Greenhouse only), **My own browser, filled in by the helper** (Greenho
 browser**. All other forms, on Lever and Workday too, always open in your own browser, with an answer sheet to
 copy from.
 
-Filling has not yet been proven with a real submission: check every field. The first time you use the
+Few real forms have been tried: check every field. The first time you use the
 app's browser, you are told the risk: the window is controlled by software, some sites check for that,
 and your application may be marked as spam or rejected even though you press Submit. The app does not
 hide this. Your choice of a browser for other platforms in an older version is ignored.
@@ -152,8 +151,8 @@ If the app cannot use the page, it suggests applying in your own browser.
 
 Only one of these:
 
-- **A confirmation page** the app or the helper recognised. The recognition patterns have not been checked on
-  any real submission, so it may well miss yours.
+- **A confirmation page** the app or the helper recognised. Recognition has worked on a real
+  Greenhouse form in the app's browser; elsewhere it is unverified, so it may miss yours.
 - **Your statement**: **Mark as applied**, **Yes, I applied**, **Mark applied** on Jobs, or
   setting the status to Applied on **Applied**.
 

@@ -151,7 +151,7 @@ Before opening a PR, verify:
 
 - [ ] Branch created from latest `develop` using naming convention (§1)
 - [ ] `ruff check .` passes (lint)
-- [ ] `mypy app.py app_state.py run.py config/ core/ db/ bot/ routes/` passes (type check)
+- [ ] `mypy app.py app_state.py run.py config/ core/ db/ routes/` passes (type check)
 - [ ] `python -m pytest tests/ -v` passes (all tests)
 - [ ] New code has unit tests (coverage target: >=90% line, >=85% branch)
 - [ ] `CHANGELOG.md` updated under `[Unreleased]` if user-facing change

@@ -15,6 +15,8 @@ Every request the app makes to a job site for monitoring goes through one "reque
 the app checks the address against the site's rules, but the page then loads its own resources,
 and redirects are checked only after they happen.
 
-**Your own browser** is yours; the app only opens an address in it.
+**Your own browser** is yours; the app only opens an address in it. With the helper extension, the employer's
+form is loaded inside the Apply page by your browser, as if you had opened it. The helper fills that form in and
+contacts no other site. The LinkedIn search links open only when you click them.
 
 Other traffic: the dashboard loads one script from a public CDN.
