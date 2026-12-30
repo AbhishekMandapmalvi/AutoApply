@@ -77,6 +77,7 @@ and nothing sent. Confirmation recognition is unverified.
   says so instead of opening the app. (#243)
 
 ### Security
+- A one-time security code that Greenhouse asks for on submission is no longer saved as an answer. (#250)
 - A posting's description page can no longer be taken for a confirmation on Ashby, Lever or Workday, which marked an application as applied without it being sent. (#186)
 - The dashboard answers only to this computer's own names, and its live connection needs the access token. (#132)
 - **Stored portal passwords removed (TASK-032)**: AutoApply no longer stores or types job-portal passwords and no longer creates portal accounts. On first start, saved portal credentials are deleted from the database and the OS keyring, and `workday_password` is dropped from screening answers. If the keyring cannot be reached, removal is retried on the next start. (#122)

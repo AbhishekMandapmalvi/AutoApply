@@ -540,6 +540,9 @@ def test_what_was_filled_in_serves_the_company_once_it_was_sent(world, caplog):
         (Question("q7", "Too long?", FieldType.TEXT, True), "x" * 10_001),
         (Question("q8", "Are you legally authorized to work in this country?",
                   FieldType.SINGLE_SELECT, True, options=_YES_NO), "Yes"),
+        (Question("q9", "Security code", FieldType.TEXT, True), "A"),
+        (Question("security-input-1", "security-input-1", FieldType.TEXT, True), "B"),
+        (Question("q10", "Enter the one-time passcode", FieldType.TEXT, True), "C"),
     ]
     answer(world, "Known already?", "old")
     answer(world, "Kept already?", "old", company="figma")
