@@ -43,7 +43,8 @@ export function onServerEvent(name, handler) {
   bind(name);
 }
 
-function isVisible(screen) {
+/** True while the owner can see this screen. */
+export function isVisible(screen) {
   const el = document.getElementById('screen-' + screen);
   const app = document.getElementById('app-screens');
   return !!el && !el.classList.contains('hidden') && !!app && !app.classList.contains('hidden');

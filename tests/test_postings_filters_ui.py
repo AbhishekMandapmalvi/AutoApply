@@ -404,3 +404,20 @@ def test_a_saved_sponsorship_choice_carries_over_or_is_cleared(ui_page, saved, t
         box.uncheck()
         ui_page.wait_for_timeout(300)
         assert puts(calls) == [US]
+
+
+def test_a_saved_filter_does_not_mark_jobs_seen_from_another_screen(ui_page):
+    saved = {"role": ["Engineer"], "country": [], "region": [], "city": [], "level": [],
+             "sponsorship": "", "company_id": [], "remote": False, "limited_to": []}
+    job = {"id": 1, "title": "Engineer", "company_name": "Example", "state": "new",
+           "decision": "none", "score": 90, "first_seen_at": "2026-01-01T00:00:00Z"}
+    calls = open_ui(ui_page, {
+        "GET /api/postings/saved-filter": {"filter": saved},
+        "GET /api/postings": {"items": [job], "total": 1, "new_count": 1},
+        "POST /api/postings/seen": {"updated": 1}})
+    ui_page.wait_for_timeout(800)
+    paths = [c[1].split("?")[0] for c in calls]
+    assert "/api/postings/saved-filter" in paths
+    assert "/api/postings" not in paths and "/api/postings/seen" not in paths
+    with ui_page.expect_request("**/api/postings/seen"):
+        show_screen(ui_page, "postings")

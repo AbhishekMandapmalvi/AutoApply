@@ -2,7 +2,7 @@
    Lists open matching postings the owner has not decided on yet. Rows are keyed
    by posting id and updated in place, so refreshes keep keyboard focus. */
 import { t, getLocale } from './i18n.js';
-import { apiJson, subscribe } from './live.js';
+import { apiJson, isVisible, subscribe } from './live.js';
 import * as filters from './postings-filters.js';
 
 const PAGE = 50;
@@ -60,7 +60,12 @@ function showNotice(message, { error = false, undo = null } = {}) {
 export function init() {
   root = document.getElementById('postings-root');
   if (!root) return;
-  filters.init(root, () => { wanted = PAGE; load(); });
+  filters.init(root, () => {
+    wanted = PAGE;
+    // The saved filter arrives while another screen is open. Loading then would mark
+    // jobs as seen that the owner has not seen; opening the screen loads them.
+    if (isVisible('postings')) load();
+  });
   summary = el('p', 'postings-summary', root);
   const filter = el('label', 'postings-new-only', root);
   newOnlyBox = el('input', '', filter);
