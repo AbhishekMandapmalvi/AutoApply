@@ -193,3 +193,25 @@ def test_the_app_requires_a_token_and_limits_the_rate(tmp_path):
         app.graceful_shutdown()
     """, tmp_path)
     assert result.returncode == 0, result.stderr[-3000:]
+
+
+def test_the_browser_window_can_be_shown_and_hidden(client):
+    asked = []
+    client.application.extensions["autoapply"].browser = SimpleNamespace(
+        live=SimpleNamespace(show_window=asked.append))
+    assert client.post("/api/queue/window", json={"shown": True}).get_json() == {"shown": True}
+    assert client.post("/api/queue/window", json={"shown": False}).status_code == 200
+    assert error(client.post("/api/queue/window", json={"shown": "yes"})) == (400, "invalid_value")
+    assert error(client.post("/api/queue/window")) == (400, "invalid_value")
+    assert asked == [True, False]
+
+
+def test_input_is_wanted_only_between_filling_and_the_result(svc):
+    assert not svc.awaits_owner()
+    svc.open_next(auto_advance=False)
+    assert not svc.awaits_owner()
+    svc.run_once()
+    assert svc.awaits_owner()
+    svc.detector.signal, svc.detector.text = PageSignal.CONFIRMED, "Thank you"
+    svc.run_once()
+    assert svc.store.get(1).state == "applied" and not svc.awaits_owner()

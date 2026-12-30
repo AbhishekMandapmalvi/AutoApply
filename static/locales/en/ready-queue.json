@@ -6,7 +6,7 @@
   "empty": "Nothing is ready to apply to yet. Answer what is open under Questions, then choose Check for new.",
   "more": "Showing {shown} of {total}.",
   "posting_link": "View posting",
-  "hint_ready": "The form is open in the browser window. Check it and press Submit there.",
+  "hint_ready": "The form is filled in above. Check it and press Submit in it.",
   "hint_submitted": "Waiting for the site to confirm.",
   "human_check": "Human check on the page: {name}",
   "unfilled": "Still to fill in:",
@@ -113,5 +113,19 @@
     "ranked": "{company} takes {count} applications in {days} days. The places left go to higher-scoring or newer postings. Earliest for this one: {when}.",
     "overridden": "You chose to go ahead despite the company's limit.",
     "stated": "The posting says:"
+  },
+  "live": {
+    "title": "{title} at {company}",
+    "filling": "Opening the form and filling it in…",
+    "waiting": "Waiting for the picture of the form…",
+    "label": "Live picture of the application form. What you type goes to the form. Press F6 to leave it.",
+    "help": "Click, scroll and type in the form as usual. F6 leaves the form.",
+    "show_window": "Show as a window",
+    "hide_window": "Show it here again",
+    "in_window": "The form is in its own window now.",
+    "link": "The form wants to open this page: {url}",
+    "file": "To choose another file, press Show as a window.",
+    "lost": "The connection to the app was lost. The form is still open.",
+    "enter": "Type in the form"
   }
 }

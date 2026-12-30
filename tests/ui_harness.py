@@ -47,7 +47,8 @@ window.io = () => {
   const fire = (name, data) => (handlers[name] || []).forEach(f => f(data));
   window.__uiSocket = { fire };
   setTimeout(() => fire('connect'), 0);
-  return { on(name, f) { (handlers[name] = handlers[name] || []).push(f); }, emit() {} };
+  return { on(name, f) { (handlers[name] = handlers[name] || []).push(f); },
+    emit(name, data) { (window.__uiSent = window.__uiSent || []).push([name, data]); } };
 };
 """
 

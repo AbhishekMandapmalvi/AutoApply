@@ -268,6 +268,7 @@ def create_app() -> tuple[Flask, SocketIO]:
     from routes.dashboard import dashboard_bp
     from routes.legal import legal_bp
     from routes.lifecycle import lifecycle_bp, register_socketio_handlers
+    from routes.live_view import register_live_view
     from routes.monitor import monitor_bp
     from routes.needs_answer import needs_answer_bp
     from routes.postings import postings_bp
@@ -280,6 +281,7 @@ def create_app() -> tuple[Flask, SocketIO]:
     flask_app.register_blueprint(config_bp)
     flask_app.register_blueprint(lifecycle_bp)
     register_socketio_handlers(sio)
+    register_live_view(sio, app_state.services)
     for blueprint in (
         watchlist_bp, postings_bp, monitor_bp, reports_bp, answers_bp,
         needs_answer_bp, legal_bp, queue_bp, answer_sheet_bp, dashboard_bp,

@@ -6,7 +6,7 @@
   "empty": "Todavía no hay nada listo para enviar. Responde lo pendiente en Preguntas y elige Buscar nuevas.",
   "more": "Mostrando {shown} de {total}.",
   "posting_link": "Ver oferta",
-  "hint_ready": "El formulario está abierto en la ventana del navegador. Revísalo y pulsa Enviar allí.",
+  "hint_ready": "El formulario está rellenado arriba. Revísalo y pulsa Enviar en él.",
   "hint_submitted": "Esperando la confirmación del sitio.",
   "human_check": "Verificación humana en la página: {name}",
   "unfilled": "Falta por rellenar:",
@@ -113,5 +113,19 @@
     "ranked": "{company} admite {count} solicitudes en {days} días. Las plazas que quedan son para ofertas con más puntuación o más recientes. Lo antes para esta: {when}.",
     "overridden": "Decidiste continuar a pesar del límite de la empresa.",
     "stated": "La oferta dice:"
+  },
+  "live": {
+    "title": "{title} en {company}",
+    "filling": "Abriendo y rellenando el formulario…",
+    "waiting": "Esperando la imagen del formulario…",
+    "label": "Imagen en vivo del formulario de solicitud. Lo que escribes va al formulario. Pulsa F6 para salir.",
+    "help": "Haz clic, desplázate y escribe en el formulario como siempre. F6 sale del formulario.",
+    "show_window": "Mostrar en una ventana",
+    "hide_window": "Volver a mostrarlo aquí",
+    "in_window": "El formulario está ahora en su propia ventana.",
+    "link": "El formulario quiere abrir esta página: {url}",
+    "file": "Para elegir otro archivo, pulsa Mostrar en una ventana.",
+    "lost": "Se perdió la conexión con la app. El formulario sigue abierto.",
+    "enter": "Escribir en el formulario"
   }
 }
