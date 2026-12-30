@@ -132,6 +132,15 @@ class EvidenceStore:
         logger.info("Confirmation evidence %d saved for queue item %d", evidence.id, queue_id)
         return evidence
 
+    def add_confirmation(self, queue_id: int, text: str, url: str) -> Evidence:
+        """A confirmation page seen in the owner's own browser: there is no screenshot."""
+        text = text.strip()[:MAX_TEXT]
+        if not text:
+            raise ValueError("confirmation evidence needs text")
+        with connect(self.db_path) as conn:
+            return _insert(conn, queue_id=queue_id, kind=EvidenceKind.CONFIRMATION,
+                           confirmation_text=text, url=url)
+
     def add_owner_statement(self, *, queue_id: int | None = None,
                             application_id: int | None = None, note: str | None = None,
                             conn: sqlite3.Connection | None = None) -> Evidence:

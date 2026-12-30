@@ -37,6 +37,7 @@ a = Analysis(
     datas=[
         (str(project_root / "templates"), "templates"),
         (str(project_root / "static"), "static"),
+        (str(project_root / "extension"), "extension"),
         *plugin_data,
     ],
     hiddenimports=[

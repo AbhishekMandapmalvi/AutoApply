@@ -98,7 +98,7 @@ class MonitorConfig(BaseModel):
 
 # How the owner applies on a hosted Greenhouse form, the only one the app fills (#242).
 # Every other form is applied to in the owner's own browser.
-ApplyMethod = Literal["own_browser", "app_browser"]
+ApplyMethod = Literal["own_browser", "app_browser", "helper"]
 APP_FILLED_PLATFORM = "greenhouse"
 
 

@@ -7,6 +7,7 @@ import { t, getLocale } from './i18n.js';
 import { apiJson, subscribe } from './live.js';
 import * as sheet from './answer-sheet.js';
 import * as liveView from './live-view.js';
+import * as helperView from './helper-view.js';
 
 const WAITING_STATES = ['preparing', 'ready', 'submitted', 'prepared', 'failed', 'unknown'];
 const LIMIT = 200;
@@ -92,7 +93,12 @@ export function init() {
 
   const error = el('p', 'ready-queue-error alert-warning hidden');
   root.replaceChildren(toolbar, error,
-    sheet.init({ announce, showError, reload: load }), liveView.init({ showError }));
+    sheet.init({ announce, showError, reload: load, methodChanged }), liveView.init({ showError }),
+    helperView.init({
+      announce, showError, applied: afterApplied,
+      ask: (id, open) => { sheet.remember(id, open ? 'ask' : null); load(); },
+      own: item => runOwn('own', item),
+    }));
 
   for (const { name } of SECTIONS) {
     const section = el('section', 'ready-queue-section hidden');
@@ -107,6 +113,30 @@ export function init() {
 
   root.addEventListener('click', onClick);
   subscribe('queue', ['queue_updated'], load);
+}
+
+/** Choosing the helper before it is there shows how to add it. */
+async function methodChanged(method) {
+  if (method !== 'helper') helperView.close();
+  else if (!(await helperView.installed())) await helperView.explain(null);
+}
+
+async function runOwn(action, item) {
+  pending = true;
+  try {
+    await sheet.run(action, item);
+  } finally {
+    pending = false;
+  }
+}
+
+/** The helper saw the confirmation: show it briefly, then open the next form if wanted. */
+async function afterApplied(stillOpen, wait) {
+  await load();
+  if (!root.querySelector('#ready-queue-auto').checked) return;
+  await new Promise(done => setTimeout(done, wait));
+  const next = shown.find(item => item.state === 'prepared' && !item.hold && sheet.helper(item));
+  if (next && stillOpen()) await helperView.open(next);
 }
 
 export async function load() {
@@ -295,9 +325,17 @@ async function onClick(event) {
   if (pending) return;
 
   if (sheet.OWN_ACTIONS.has(action)) {
+    await runOwn(action, shown.find(item => item.id === id));
+    return;
+  }
+  const inPage = shown.filter(item => item.state === 'prepared' && !item.hold && sheet.helper(item));
+  if (action === 'helper' || (action === 'open-next' && inPage.length)) {
+    const item = action === 'helper' ? inPage.find(entry => entry.id === id) : inPage[0];
+    if (!item) return;
     pending = true;
+    showError('');
     try {
-      await sheet.run(action, shown.find(item => item.id === id));
+      await helperView.open(item);
     } finally {
       pending = false;
     }

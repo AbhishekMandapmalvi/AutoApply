@@ -1,0 +1,8 @@
+/* The employer's form inside the Apply page (#254). */
+.helper-view { margin: 16px 0 24px; scroll-margin-top: 80px; }
+.helper-view-status { color: var(--text-bright); margin-bottom: 6px; }
+.helper-view-left, .helper-view-steps { margin: 0 0 10px 22px; color: var(--text); }
+.helper-view-left { columns: 340px; }
+.helper-view-left li, .helper-view-steps li { margin-bottom: 4px; overflow-wrap: anywhere; }
+.helper-view-folder { display: block; margin-top: 4px; color: var(--text-bright); user-select: all; }
+.helper-view-frame { display: block; width: 100%; height: clamp(480px, 82vh, 1200px); margin-top: 10px; border: 1px solid var(--border); background: #fff; }

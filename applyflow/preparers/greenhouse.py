@@ -317,13 +317,49 @@ class GreenhousePreparer(BasePreparer):
         elif kind == "checkbox":
             self._fill_checkbox(frame, item, request, listed)
         elif kind in ("text", "long_text"):
-            match = request.resolve(item.question)
-            value = as_text(match.value)
-            if match.status == MatchStatus.FILLED and value:
+            value = self.wanted_text(item, request)
+            if value:
                 frame.locator(item.dom["selector"]).first.fill(
                     value, timeout=self.action_timeout_ms,
                 )
                 item.expected = value
+
+    # -- decisions, shared with the helper extension (applyflow/helper.py) --------
+
+    @staticmethod
+    def wanted_text(item: _Field, request: PrepareRequest) -> str:
+        if item.question.field_type not in (FieldType.TEXT, FieldType.LONG_TEXT):
+            item.question = replace(item.question, field_type=FieldType.TEXT)
+        match = request.resolve(item.question)
+        return as_text(match.value) if match.status == MatchStatus.FILLED else ""
+
+    def wanted_tick(self, item: _Field, request: PrepareRequest,
+                    listed: Question | None) -> bool:
+        if item.question.category == Category.LEGAL:
+            return self._approved_legal(item, request, listed, [])
+        match = request.resolve(item.question)
+        return match.status == MatchStatus.FILLED and match.value in (True, "yes", "Yes")
+
+    def wanted_boxes(self, item: _Field, request: PrepareRequest, listed: Question | None,
+                     labels: list[str]) -> list[str]:
+        item.question = self._with_options(item.question, labels, listed)
+        if len(labels) == 1 and item.question.category == Category.LEGAL:
+            return labels if self._approved_legal(item, request, listed, labels) else []
+        return self._chosen(item, request, labels)
+
+    def wanted_options(self, item: _Field, request: PrepareRequest, listed: Question | None,
+                       labels: list[str], multi: bool) -> list[str]:
+        item.question = self._with_options(item.question, labels, listed)
+        if multi:
+            item.question = replace(item.question, field_type=FieldType.MULTI_SELECT)
+        if len(labels) == 1:
+            # A select with one option is an attestation, whatever its label says.
+            wanted = labels if self._approved_legal(item, request, listed, labels) else []
+        else:
+            wanted = self._chosen(item, request, labels)
+        return wanted if multi or len(wanted) < 2 else []
+
+    # -- acting on the page ---------------------------------------------------
 
     def _upload(self, frame: Any, item: _Field, request: PrepareRequest) -> None:
         frame.locator(item.dom["selector"]).first.set_input_files(
@@ -333,12 +369,7 @@ class GreenhousePreparer(BasePreparer):
 
     def _fill_checkbox(self, frame: Any, item: _Field, request: PrepareRequest,
                        listed: Question | None) -> None:
-        if item.question.category == Category.LEGAL:
-            tick = self._approved_legal(item, request, listed, [])
-        else:
-            match = request.resolve(item.question)
-            tick = match.status == MatchStatus.FILLED and match.value in (True, "yes", "Yes")
-        if tick:
+        if self.wanted_tick(item, request, listed):
             frame.locator(item.dom["selector"]).first.check(timeout=self.action_timeout_ms)
             item.expected = True
 
@@ -346,11 +377,7 @@ class GreenhousePreparer(BasePreparer):
                              listed: Question | None) -> None:
         options = item.dom["options"]
         labels = [o["label"] for o in options]
-        item.question = self._with_options(item.question, labels, listed)
-        if len(labels) == 1 and item.question.category == Category.LEGAL:
-            wanted = labels if self._approved_legal(item, request, listed, labels) else []
-        else:
-            wanted = self._chosen(item, request, labels)
+        wanted = self.wanted_boxes(item, request, listed, labels)
         if not wanted:
             return
         for option in options:
@@ -407,16 +434,9 @@ class GreenhousePreparer(BasePreparer):
         if not labels:
             return
         multi = self._is_multi(frame, item)
-        item.question = self._with_options(item.question, labels, listed)
-        if multi:
-            item.question = replace(item.question, field_type=FieldType.MULTI_SELECT)
         self._close_menu(frame, item)
-        if len(labels) == 1:
-            # A select with one option is an attestation, whatever its label says.
-            wanted = labels if self._approved_legal(item, request, listed, labels) else []
-        else:
-            wanted = self._chosen(item, request, labels)
-        if not wanted or (len(wanted) > 1 and not multi):
+        wanted = self.wanted_options(item, request, listed, labels, multi)
+        if not wanted:
             return
         for label in wanted:
             current = self._open_menu(frame, item)
@@ -427,10 +447,8 @@ class GreenhousePreparer(BasePreparer):
 
     def _fill_location(self, frame: Any, item: _Field, request: PrepareRequest) -> None:
         """Type the stored place and take the one suggestion that matches it."""
-        item.question = replace(item.question, field_type=FieldType.TEXT)
-        match = request.resolve(item.question)
-        value = as_text(match.value)
-        if match.status != MatchStatus.FILLED or not value:
+        value = self.wanted_text(item, request)
+        if not value:
             return
         combobox = frame.locator(item.dom["selector"]).first
         # The lookup knows full names only: "Austin, TX" finds nothing, "Austin" does.

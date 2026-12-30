@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 answer_sheet_bp = Blueprint("answer_sheet", __name__)
 
-_METHODS = ("own_browser", "app_browser")
+_METHODS = ("own_browser", "app_browser", "helper")
 
 
 @answer_sheet_bp.errorhandler(NotFound)

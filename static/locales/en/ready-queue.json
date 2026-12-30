@@ -68,11 +68,12 @@
     "show": "Answer sheet",
     "title": "Answer sheet",
     "settings": "Greenhouse forms",
-    "settings_hint": "App's browser: the app fills the form and you press Submit. Your own browser: you copy the answers from the answer sheet. Every other form always opens in your own browser.",
+    "settings_hint": "App's browser: the app fills the form and you press Submit. Helper: the form is filled in on this page, in your own browser. Your own browser: you copy the answers from the answer sheet. Every other form always opens in your own browser.",
     "unproven": "Filling Greenhouse forms has not yet been proven with a real submission. Check every field before you press Submit.",
     "method": {
       "own_browser": "My own browser",
-      "app_browser": "The app's browser"
+      "app_browser": "The app's browser",
+      "helper": "My own browser, filled in by the helper"
     },
     "risk": "The app would control the browser window. Some sites check for automated browsers and may mark your application as spam or reject it, even though you press Submit yourself. The app does not hide this. Applying in your own browser avoids it. Use the app's browser?",
     "unknown_questions": "The questions of this form could not be read ahead. These are your stored profile and standing answers; check the form for anything else.",
@@ -127,5 +128,29 @@
     "file": "To choose another file, press Show as a window.",
     "lost": "The connection to the app was lost. The form is still open.",
     "enter": "Type in the form"
+  },
+  "helper": {
+    "open": "Open the form here",
+    "note": "The helper is an extension for your own browser. It fills in the employer's form on this page and you press Submit. It is new: no real application has been sent with it yet, so check every field.",
+    "install": "Add the AutoApply helper to your browser",
+    "install_why": "You do this once, in Chrome or Edge. The helper works only on Greenhouse forms shown on this page. It stores nothing and never presses Submit.",
+    "step_page": "Open chrome://extensions in a new tab (edge://extensions in Edge).",
+    "step_mode": "Turn on Developer mode.",
+    "step_load": "Press \"Load unpacked\" and choose this folder:",
+    "step_reload": "Come back and reload this page.",
+    "copy_folder": "Copy the folder",
+    "close": "Close",
+    "frame": "Application form: {title} at {company}",
+    "loading": "Opening the form…",
+    "filling": "Filling in the form…",
+    "filled": "Filled in {count} answers. Check them, then press Submit on the form.",
+    "filled_left": "Filled in {count} answers. {left} left for you:",
+    "failed": "The form could not be filled in completely. Check every field, or apply in your browser.",
+    "not_here": "The form did not appear. The employer may not allow it on this page. Use \"Apply in my browser\".",
+    "no_form": "There is no application form on this page. The job may be closed.",
+    "sent": "You pressed Submit. Waiting for the confirmation. If the form asks for a code or shows an error, continue there.",
+    "unsure": "No confirmation was recognised. Look at the page below and answer \"Did you apply?\" in the list.",
+    "applied": "The employer confirmed your application. It is recorded.",
+    "leave": "You pressed Submit but no confirmation was seen yet. Leave this form?"
   }
 }

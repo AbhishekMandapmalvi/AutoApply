@@ -18,6 +18,7 @@ from applyflow.answer_sheet import AnswerSheetService
 from applyflow.browser_session import BrowserSession
 from applyflow.evidence import ConfirmationDetector, EvidenceStore
 from applyflow.gate import create_gate
+from applyflow.helper import HelperService
 from applyflow.limits import ApplicationLimits
 from applyflow.queue_service import QueueService
 from config import settings
@@ -78,6 +79,7 @@ class Services:
     queue_store: QueueStore
     queue: QueueService
     answer_sheet: AnswerSheetService
+    helper: HelperService
     resolve_worker: Worker
     coverage_worker: Worker
     queue_worker: Worker
@@ -172,6 +174,7 @@ def build_services() -> Services:
         limits=ApplicationLimits(db_path),
         learn=FirstAnswers(answers, coverage, bus).save,
     )
+    helper = HelperService(queue, FirstAnswers(answers, coverage, bus).save)
     answer_sheet = AnswerSheetService(
         store=queue_store, postings=postings, coverage_store=coverage_store,
         coverage=coverage, legal=legal, resume=resume, answers=answers,
@@ -207,6 +210,6 @@ def build_services() -> Services:
         coverage_store=coverage_store, coverage=coverage, resume=resume,
         importer=AnswersImporter(answers, load), resolver=resolver, poller=poller,
         monitor=monitor, browser=browser, evidence=evidence, queue_store=queue_store,
-        queue=queue, answer_sheet=answer_sheet, resolve_worker=resolve_worker,
+        queue=queue, answer_sheet=answer_sheet, helper=helper, resolve_worker=resolve_worker,
         coverage_worker=coverage_worker, queue_worker=queue_worker, rescorer=rescorer,
     )
