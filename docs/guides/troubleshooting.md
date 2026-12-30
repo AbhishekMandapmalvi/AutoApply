@@ -38,17 +38,17 @@ watched. "Not monitored (site rules)" is final: the app will not work around it.
 
 ## The form was not filled, or filled wrongly
 
-Fix it on the form before you submit. Filling is not yet proven (see
+Fix it on the form before you submit. Few real forms have been tried (see
 [Platforms](platforms.md)). Use **Apply in my browser** instead.
 
 ## "Result unknown" after submitting
 
-Common, because confirmation recognition is unverified. Check your email, then **Mark as applied**
+The app did not recognise the page after Submit; few real ones have been checked. Check your email, then **Mark as applied**
 or **Mark as failed**. Do not retry until you know.
 
 ## The site says the application looks like spam
 
-Set **Filling in forms** to **My own browser** in the apply queue. Do not expect the app to get around the check.
+Set **Filling in forms** on **Apply** to **My own browser**. Do not expect the app to get around the check.
 
 ## Where is my data?
 
@@ -62,7 +62,7 @@ In `.autoapply` in your home directory:
 | `default_resume.pdf` / `.docx` | Your resume, if uploaded with an older version |
 | `evidence/` | Confirmation screenshots |
 | `browser_profile/` | The app's browser |
-| `profile/`, `uploads/` | Frozen features |
+| `profile/`, `uploads/` | Left from the resume features of older versions; no longer used |
 | `backend.log` | Log |
 
 To back up, stop the app and copy the folder. It contains personal data.

@@ -71,7 +71,7 @@
     "title": "Answer sheet",
     "settings": "Filling in forms",
     "settings_hint": "Helper: Greenhouse and Ashby forms are filled in on this page, in your own browser, and you press Submit. App's browser: the app fills Greenhouse forms only. Your own browser: you copy the answers from the answer sheet. Every other form always opens in your own browser.",
-    "unproven": "Filling Greenhouse forms has not yet been proven with a real submission. Check every field before you press Submit.",
+    "unproven": "Filling Greenhouse forms has been tried on few real applications. Check every field before you press Submit.",
     "method": {
       "own_browser": "My own browser",
       "app_browser": "The app's browser (Greenhouse only)",

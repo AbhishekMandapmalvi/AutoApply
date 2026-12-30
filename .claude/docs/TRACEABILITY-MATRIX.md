@@ -669,8 +669,8 @@ FR-027 and FR-029 marked N/A (deprecated). See rows above.
 ### TASK-032 — Career-site monitoring (M0-M4, M6)
 
 Requirements are in `SRS-TASK-032-career-site-monitoring.md`, design in the SAD. ✅ means source
-and automated tests exist; it does not mean proven on live sites. No real application has been
-submitted. Exit checks (#133, #185, #190, #193, #196-#198) are open.
+and automated tests exist; it does not mean proven on live sites. Submitting has
+worked on a real Greenhouse form from the app's browser; the helper extension is unproven. Exit checks (#133, #185, #190, #193, #196-#198) are open.
 
 | Req ID | User Story | Design Ref | Source Files | Tests (`tests/`) | Docs (`docs/guides/`) | Security | Status |
 |--------|------------|------------|--------------|------------------|-----------------------|----------|--------|
@@ -691,3 +691,21 @@ submitted. Exit checks (#133, #185, #190, #193, #196-#198) are open.
 | FR-032-102..112 | US-021, 022 | SAD §13 | `applyflow/session_status.py`, `applyflow/needs_signin.py`, `routes/signin.py` | `test_session_status.py`, `test_needs_signin.py`, `test_signin_panel_ui.py`, `test_session_report.py` | `signing-in.md` | SEC m6 | ⚠️ detection unverified |
 | FR-032-113, 114 | US-021 | SAD §13 | `applyflow/preparers/workday.py` | `test_preparer_workday.py` | `platforms.md` | SEC m6 | ⚠️ synthetic pages only |
 | NFR-032-01..09 | — | SAD | all of the above | suite | — | SEC m0-m3 | ✅ |
+
+Removed again before the release: the Ashby, Lever and Workday preparers, the sign-in screens
+(FR-032-102..114) and their tests (#242).
+
+### TASK-032 to TASK-037 — Work after the first milestones, up to v3.0.0
+
+| Issue | What | Source Files | Tests (`tests/`) | Docs (`docs/guides/`) | Status |
+|-------|------|--------------|------------------|-----------------------|--------|
+| #210, #212, #214, #216, #218 | Job filters, used everywhere | `core/job_facets.py`, `db/postings_search.py`, `routes/postings.py` | `test_job_facets.py`, `test_postings_filters_ui.py`, `test_postings_search.py`, `test_shared_questions.py` | `monitoring.md` | ✅ |
+| #220, #222, #227, #229, #233 | Standard and worked-out answers | `answers/shared.py`, `answers/derived.py`, `answers/matching.py` | `test_answer_sheet.py`, `test_coverage.py`, `test_derived_answers.py`, `test_reworded_questions.py` | `stored-information.md` | ✅ |
+| #235, #236 | Answers per company, learned from the first application | `answers/learning.py`, `routes/needs_answer.py` | `test_needs_answer.py`, `test_answer_sheet.py`, `test_preparer_greenhouse.py` | `stored-information.md`, `ready-queue.md` | ✅ |
+| #239 | One resume, sent unchanged | `answers/resume_file.py`, `routes/resume.py` | `test_resume_file.py`, `test_resume_page.py` | `resume.md` | ✅ |
+| #241 to #244 | Simplified to the reliable core | `config/settings.py`, `routes/dashboard.py`, `templates/index.html` | `test_old_data.py`, `test_dashboard.py`, `test_wizard_ui.py`, `test_scaffold.py` | `first-day.md`, `configuration.md` | ✅ |
+| #250 | One-time codes are never stored | `answers/learning.py` | `test_answer_sheet.py`, `test_helper_extension.py`, `test_preparer_greenhouse.py` | `stored-information.md` | ⚠️ not seen again on a real form |
+| #252 | Live view of the form | `applyflow/live_view.py`, `routes/live_view.py`, `static/js/live-view.js` | `test_live_view.py`, `test_live_view_ui.py` | `ready-queue.md` | ✅ |
+| #254 | Helper extension, Greenhouse | `extension/`, `applyflow/helper.py`, `routes/helper.py` | `test_helper_api.py`, `test_helper_extension.py`, `test_helper_ui.py` | `ready-queue.md`, `platforms.md` | ⚠️ no real submission |
+| #256 | Ranking and referrals | `core/resume_fit.py`, `applyflow/ranking.py`, `applyflow/referrals.py`, `db/referrals_store.py` | `test_referrals.py`, `test_referrals_ui.py`, `test_resume_fit.py` | `ready-queue.md` | ✅ |
+| #258 | Helper extension, Ashby | `applyflow/ashby_form.py`, `extension/ashby.js` | `test_helper_ashby.py` | `ready-queue.md`, `platforms.md` | ⚠️ no real submission |

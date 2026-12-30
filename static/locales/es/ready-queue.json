@@ -71,7 +71,7 @@
     "title": "Hoja de respuestas",
     "settings": "Rellenar formularios",
     "settings_hint": "Ayudante: los formularios de Greenhouse y Ashby se rellenan en esta página, en tu propio navegador, y tú pulsas Enviar. Navegador de la app: la app solo rellena formularios de Greenhouse. Tu navegador: copias las respuestas de la hoja de respuestas. Los demás formularios siempre se abren en tu navegador.",
-    "unproven": "El relleno de formularios de Greenhouse aún no se ha comprobado con un envío real. Revisa cada campo antes de pulsar Enviar.",
+    "unproven": "El relleno de formularios de Greenhouse se ha probado en pocas solicitudes reales. Revisa cada campo antes de pulsar Enviar.",
     "method": {
       "own_browser": "Mi propio navegador",
       "app_browser": "El navegador de la app (solo Greenhouse)",

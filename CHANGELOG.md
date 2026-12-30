@@ -6,11 +6,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Career-site monitoring replaces the LinkedIn and Indeed bot (TASK-032). No real application has
-been submitted with this version yet. Greenhouse filling was checked on one real form with made-up data
-and nothing sent. Confirmation recognition is unverified.
+## [3.0.0] - 2026-12-30
+
+Career-site monitoring replaces the LinkedIn and Indeed bot (TASK-032). Submitting a real Greenhouse form from
+the app's browser has worked, confirmation included; few forms have been tried. Nothing has been sent with the
+helper extension yet.
+
+**Before you update:** the bot, scheduling, AI resume writing and the desktop downloads as a supported way to
+install are gone or frozen, see Removed. Back up the `.autoapply` folder first.
 
 ### Added
+- A helper extension for Chrome and Edge fills in Greenhouse forms in your own browser, inside the Apply page.
+  You press Submit. (#254)
 - The helper extension also fills Ashby forms, inside the Apply page. A refusal by the site is shown and never
   recorded as applied. (#258)
 - The Apply queue puts the jobs that fit your resume best first and says why: skills, years asked, age and visa

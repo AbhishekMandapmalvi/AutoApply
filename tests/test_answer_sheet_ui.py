@@ -127,7 +127,7 @@ def test_changing_the_setting(ui_page):
     queue.api["PUT /api/apply-method"] = change
     calls = open_queue(ui_page, queue)
     control = ui_page.get_by_label("Filling in forms")
-    warning = ui_page.get_by_text("not yet been proven with a real submission")
+    warning = ui_page.get_by_text("been tried on few real applications")
     assert control.input_value() == "app_browser" and warning.count() == 1
     assert warning.is_visible()
     assert warning.get_attribute("id") in control.get_attribute("aria-describedby")
@@ -161,7 +161,7 @@ def test_spanish(ui_page):
     ui_page.wait_for_selector(".answer-sheet")
     text = ui_page.inner_text("#ready-queue-root")
     assert "Hoja de respuestas" in text and "ready-queue." not in text
-    assert "aún no se ha comprobado con un envío real" in text
+    assert "se ha probado en pocas solicitudes reales" in text
 
 
 def test_an_employer_hosted_or_failed_item_offers_the_own_browser(ui_page):

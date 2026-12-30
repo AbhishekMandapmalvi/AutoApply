@@ -25,8 +25,8 @@ Use the format `type/short-description`:
 | Type | When | Example |
 |------|------|---------|
 | `feature/` | New functionality | `feature/locale-switcher` |
-| `fix/` | Bug fix | `fix/login-timeout` |
-| `refactor/` | Code restructuring (no behavior change) | `refactor/split-bot-loop` |
+| `fix/` | Bug fix | `fix/feed-timeout` |
+| `refactor/` | Code restructuring (no behavior change) | `refactor/split-poller` |
 | `docs/` | Documentation only | `docs/update-api-reference` |
 | `test/` | Test additions or fixes | `test/applier-edge-cases` |
 | `chore/` | CI, deps, tooling | `chore/upgrade-playwright` |
@@ -50,7 +50,7 @@ Co-Authored-By: Name <email>   (if applicable)
 **Examples**:
 ```
 feat: add Spanish locale translation
-fix: prevent duplicate bot thread on rapid start clicks
+fix: prevent two checks of one company at once
 refactor: extract scoring logic from filter.py
 test: add boundary tests for salary scoring
 docs: document screening answers configuration
@@ -106,7 +106,7 @@ chore: pin playwright to 1.58.0
 2. CI runs automatically (lint, test, security)
 3. Codeowner (`@AbhishekMandapmalvi`) is auto-assigned for review
 4. Address any review feedback with new commits (don't force-push during review)
-5. Once approved and CI is green, squash-merge
+5. Once approved and CI is green, it is merged into `develop`
 
 ---
 
@@ -130,7 +130,7 @@ chore: pin playwright to 1.58.0
 ### Tests
 
 - **Framework**: pytest
-- **Coverage target**: 80%+ line coverage on new code
+- **Coverage target**: at least 90% of lines and 85% of branches in new code
 - **Fixtures**: Use `tmp_path` for filesystem tests
 - **Auth**: Tests use `AUTOAPPLY_DEV=1` to bypass auth (via conftest.py autouse fixture)
 - **Error paths**: Test both happy paths and error cases

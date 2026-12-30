@@ -50,15 +50,19 @@ may be short or empty.
 
 ## 6. Apply
 
-Open **Apply**. Each entry has:
+Open **Apply**. The jobs that fit your resume best come first. For the best of them the page suggests
+[asking for a referral](ready-queue.md#ask-for-a-referral-first) before you apply.
 
-- **Apply in my browser**: opens the employer's page in your normal browser and shows your answers
-  to copy. Submit there, then tell the app **Yes, I applied**.
-- **Open** or **Open in the app's browser** (Greenhouse only): fills the form in the app's browser
-  window. Check every field and press the site's own Submit button yourself.
+**Filling in forms** at the top sets who fills in the form:
 
-See [Platforms](platforms.md) for why,
-and [Apply](ready-queue.md) for what happens next.
+- **The app's browser** (Greenhouse only): choose **Open**. The form appears on the page, filled in.
+- **My own browser, filled in by the helper** (Greenhouse and Ashby): add the small extension once, as the
+  page shows, then choose **Open the form here**.
+- **My own browser** (every platform): **Apply in my browser** opens the employer's page and shows your
+  answers to copy. Submit there, then tell the app **Yes, I applied**.
+
+Check every field and press the form's own Submit button yourself. See [Platforms](platforms.md) for the
+differences, and [Apply](ready-queue.md) for what happens next.
 
 An application is recorded as applied only if the app sees a confirmation page or you say you
 applied. If in doubt, check your email before trying again.

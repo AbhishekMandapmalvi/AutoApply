@@ -9,9 +9,9 @@ AutoApply runs on your own computer. It reads the job feeds of the companies on 
 each posting against your preferences, matches the application questions to answers you have
 stored, and helps you apply. **You press Submit.** Nothing is sent by the app on its own.
 
-> **Status.** This version is new. No real job application has been submitted with it yet.
-> Form filling and the detection of a successful submission have not been proven on live sites.
-> Read [Platforms](docs/guides/platforms.md) before you rely on any of it.
+> **Status.** This version is new. On Greenhouse, filling a real form in the app's browser, submitting it
+> and recognising the confirmation has worked, but it has been tried very little. No real application has been
+> sent with the helper extension yet. Read [Platforms](docs/guides/platforms.md) before you rely on any of it.
 
 ## What it does
 
@@ -19,8 +19,12 @@ stored, and helps you apply. **You press Submit.** Nothing is sent by the app on
 - **Scores postings** from 0 to 100 against your titles, locations, salary and keywords.
 - **Remembers your answers** and asks you about a new question once. It does not guess
   work-authorization or legal answers.
-- **Prepares applications** in one of two ways: in your own browser, with every answer ready to
-  copy, or in the app's browser window, filled in for you to check and submit.
+- **Puts the best fits first**: compares each job with your resume, on your computer, and says why.
+- **Helps you ask for a referral**: LinkedIn search links that you open yourself, your own message and
+  reminders. It never signs in to LinkedIn, reads it or sends anything.
+- **Prepares applications** for you to check and submit: filled in on the Apply page, by the app's browser
+  (Greenhouse) or by a helper extension in your own browser (Greenhouse and Ashby), or, for every
+  platform, with an answer sheet to copy from.
 - **Records what you applied to**, with the confirmation page or your own statement as proof.
 
 It does not search job boards such as LinkedIn or Indeed, does not store job-site passwords,
@@ -54,8 +58,8 @@ See [docs/README.md](docs/README.md).
 
 ## Your data
 
-Everything is stored in the `.autoapply` folder of your home directory and stays on your
-computer. The app contacts the job sites you add (see
+Everything is stored in the `.autoapply` folder of your home directory. It leaves your computer only when a
+form you open is filled in or sent; some forms save entries and the resume before you press Submit. The app contacts the job sites you add (see
 [Outbound requests](docs/guides/outbound-requests.md)). The dashboard loads one script from a
 public CDN.
 
