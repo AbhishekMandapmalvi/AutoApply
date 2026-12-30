@@ -124,7 +124,6 @@ def test_load_config_drops_workday_password(tmp_path, monkeypatch):
     from config import settings
 
     monkeypatch.setattr(settings, "get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr(settings, "_keyring_available", False)
     profile = dict.fromkeys(
         ["first_name", "last_name", "email", "phone", "city", "state", "bio"], "x",
     )

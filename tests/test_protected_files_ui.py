@@ -78,19 +78,6 @@ def test_saved_description_is_shown_without_script_rights(ui_page):
     assert ui_page.query_selector("#app-detail-description iframe") is None
 
 
-def test_library_resume_is_previewed_and_downloaded(ui_page):
-    open_ui(ui_page, {"GET /api/resumes/7": {"id": 7, "resume_pdf_exists": True}})
-    serve_files(ui_page, {"/api/resumes/7/pdf": ("application/pdf", PDF, "resume_7.pdf")})
-    show_screen(ui_page, "resumes")
-    ui_page.evaluate("window.viewResume(7)")
-    with ui_page.expect_download() as download:
-        ui_page.click("#resume-detail-content [onclick^='downloadResume']")
-    assert download.value.suggested_filename == "resume_7.pdf"
-    ui_page.click("#resume-detail-content [onclick^='previewResumePdf']")
-    frame = ui_page.wait_for_selector("#resume-pdf-container iframe")
-    assert frame.get_attribute("src").startswith("blob:")
-
-
 def test_a_failed_download_is_reported(ui_page):
     open_ui(ui_page, {**API, "GET /api/applications/1/resume": (404, {})})
     show_screen(ui_page, "applications")

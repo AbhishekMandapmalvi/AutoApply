@@ -86,35 +86,10 @@ def _setup_data_dirs() -> Path:
     data_dir = get_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
 
-    (data_dir / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
-    (data_dir / "profile" / "jobs").mkdir(parents=True, exist_ok=True)
     (data_dir / "profile" / "resumes").mkdir(parents=True, exist_ok=True)
-    (data_dir / "profile" / "cover_letters").mkdir(parents=True, exist_ok=True)
     (data_dir / "profile" / "job_descriptions").mkdir(parents=True, exist_ok=True)
     (data_dir / "browser_profile").mkdir(parents=True, exist_ok=True)
     (data_dir / "backups").mkdir(parents=True, exist_ok=True)
-
-    readme_path = data_dir / "profile" / "experiences" / "README.txt"
-    if not readme_path.exists():
-        readme_path.write_text(
-            "HOW TO USE THIS FOLDER\n"
-            "=====================\n\n"
-            "Add .txt files describing your work experience, skills, and achievements.\n"
-            "Write in plain language — the AI will read these to generate tailored\n"
-            "resumes and cover letters for each job application.\n\n"
-            "Tips:\n"
-            "- One file per job/role works well, but any organization is fine\n"
-            "- Include specific achievements with numbers where possible\n"
-            "- Mention technologies, tools, and methodologies you've used\n"
-            "- Describe projects you've led or contributed to\n"
-            "- Include education, certifications, and relevant training\n\n"
-            "Example files:\n"
-            "  senior_engineer_acme.txt\n"
-            "  skills_and_tools.txt\n"
-            "  education.txt\n"
-            "  projects_and_achievements.txt\n",
-            encoding="utf-8",
-        )
 
     return data_dir
 

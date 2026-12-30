@@ -29,10 +29,8 @@ def app_client(tmp_path, monkeypatch):
     """Create Flask test client with database."""
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("routes.applications.get_data_dir", lambda: tmp_path)
 
-    (tmp_path / "profile" / "experiences").mkdir(parents=True)
     minimal_config = {
         "profile": {"first_name": "Test", "last_name": "User", "email": "t@e.com",
                      "phone": "555", "city": "Remote", "state": "", "bio": "Test"},

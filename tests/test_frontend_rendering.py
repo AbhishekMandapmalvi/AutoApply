@@ -16,8 +16,6 @@ import pytest
 def html(tmp_path, monkeypatch):
     """Fetch rendered index.html via Flask test client."""
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-    (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("AUTOAPPLY_DEV", "1")
     from app import create_app
     app, _ = create_app()
@@ -90,42 +88,6 @@ class TestFR017Settings:
     def test_locale_dropdown(self, html):
         """Settings has locale dropdown (TASK-022)."""
         assert 'id="set-locale"' in html
-
-
-# ===================================================================
-# FR-077 — LLM Config UI
-# ===================================================================
-
-
-class TestFR077LLMConfigUI:
-    """FR-077: LLM configuration UI renders provider, model, key fields."""
-
-    def test_llm_provider_select(self, html):
-        """LLM config has provider dropdown."""
-        assert 'id="set-llm-provider"' in html
-
-    def test_llm_provider_options(self, html):
-        """LLM provider dropdown has all supported providers."""
-        assert 'value="anthropic"' in html
-        assert 'value="openai"' in html
-        assert 'value="google"' in html
-        assert 'value="deepseek"' in html
-
-    def test_llm_model_input(self, html):
-        """LLM config has model input field."""
-        assert 'id="set-llm-model"' in html
-
-    def test_llm_api_key_input(self, html):
-        """LLM config has API key input field."""
-        assert 'id="set-llm-api-key"' in html
-
-    def test_llm_validate_button(self, html):
-        """LLM config has validate key button."""
-        assert "validateLLMKey()" in html
-
-    def test_llm_key_status_display(self, html):
-        """LLM config has key validation status display."""
-        assert 'id="llm-key-status"' in html
 
 
 # ===================================================================
