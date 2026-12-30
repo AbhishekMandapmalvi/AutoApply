@@ -19,7 +19,7 @@ ITEM_KEYS = {
     "app_can_fill", "employer_hosted", "own_browser_suggested",
     "state", "reason_code", "reason", "unfilled", "human_check", "submitted_by",
     "application_id", "attempts", "created_at", "updated_at",
-    "hold", "limit_override", "limit_statement",
+    "hold", "limit_override", "limit_statement", "fit", "referral",
 }
 
 
