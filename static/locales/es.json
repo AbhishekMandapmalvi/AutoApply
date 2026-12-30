@@ -6,8 +6,8 @@
   },
 
   "nav": {
-    "dashboard": "Panel",
-    "applications": "Solicitudes",
+    "dashboard": "Inicio",
+    "applications": "Enviadas",
     "settings": "Configuración"
   },
 
@@ -20,7 +20,7 @@
     "preferences_title": "Empleos que buscas",
     "preferences_subtitle": "Cada oferta nueva de tus empresas se compara con esto.",
     "resume_title": "Tu currículum",
-    "resume_failed": "No se guardó tu currículum: {reason} Puedes añadirlo en Currículum.",
+    "resume_failed": "No se guardó tu currículum: {reason} Puedes añadirlo en Mis datos, Currículum.",
     "resume_subtitle": "Sube el currículum que se adjuntará a tus candidaturas. También puedes añadirlo más tarde.",
     "back": "Atrás",
     "next": "Siguiente",
@@ -106,7 +106,8 @@
   "applications": {
     "download_resume_for": "Descargar el currículum de {title}",
     "at": "en",
-    "no_results": "No se encontraron solicitudes.",
+    "intro": "Tus solicitudes. Cambia el estado cuando responda una empresa; pulsa una fila para ver los detalles.",
+    "no_results": "Aún no hay solicitudes aquí. Envía una desde Solicitar o elige Marcar como enviada en una oferta.",
     "load_error": "No se pudieron cargar las solicitudes.",
     "loading": "Cargando...",
     "detail_load_error": "No se pudieron cargar los detalles de la solicitud.",
@@ -144,7 +145,7 @@
     "screen_title": "Configuración",
     "section_language": "Idioma",
     "label_language": "Idioma",
-    "moved": "Sus datos y respuestas están en Datos guardados. Qué empleos coinciden se elige en Ofertas.",
+    "moved": "Sus datos y respuestas están en Mis datos. Qué empleos coinciden se elige en Ofertas.",
     "section_monitoring": "Búsqueda de empleos",
     "company_blacklist": "Empresas a Omitir",
     "hint_company_blacklist": "Las ofertas de empresas con estos nombres nunca coinciden. Pulsa Intro para añadir un nombre.",

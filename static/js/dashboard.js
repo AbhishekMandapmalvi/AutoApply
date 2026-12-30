@@ -14,20 +14,22 @@ const scrollTo = id => document.getElementById(id)?.scrollIntoView({ block: 'sta
 // field of /api/dashboard -> [screen, what to do on the way]
 const CARDS = {
   new_postings: ['postings', () => showNewOnly()],
-  questions: ['needs-answer'],
-  legal_texts: ['needs-answer', null, () => scrollTo('legal-approvals-root')],
+  questions: ['needs-answer', null, () => { if (legalOnly) scrollTo('legal-approvals-root'); }],
   ready: ['queue'],
   applied_week: ['applications', () => showThisWeek()],
 };
 const STEPS = {
   add_company: () => switchScreen('watchlist'),
   add_resume: () => switchScreen('resume'),
+  apply: () => switchScreen('queue'),
   answer_questions: () => switchScreen('needs-answer'),
+  review_jobs: () => { showNewOnly(); switchScreen('postings'); },
 };
 
 let root = null;
 let step = null;       // the next-step box
 let stepKey = null;
+let legalOnly = false; // legal texts wait, but no questions
 let request = 0;       // drops answers that arrive out of order
 
 function el(tag, className, parent, key) {
@@ -41,6 +43,11 @@ function el(tag, className, parent, key) {
   return node;
 }
 
+// The pressed button is hidden now: keep the keyboard on the page that opened.
+function focusTab() {
+  document.querySelector('#navbar .nav-tabs [aria-selected="true"]')?.focus();
+}
+
 export function init() {
   root = document.getElementById('dashboard-root');
   if (!root) return;
@@ -52,7 +59,7 @@ export function init() {
   el('p', 'dashboard-next-text', step);
   const go = el('button', 'btn btn-primary btn-sm', step);
   go.type = 'button';
-  go.addEventListener('click', () => STEPS[stepKey]?.());
+  go.addEventListener('click', () => { STEPS[stepKey]?.(); focusTab(); });
 
   const list = el('ul', 'dashboard-cards', root);
   for (const [field, [screen, before, after]] of Object.entries(CARDS)) {
@@ -64,6 +71,7 @@ export function init() {
     card.addEventListener('click', () => {
       before?.();
       switchScreen(screen);
+      focusTab();
       after?.();
     });
   }
@@ -92,15 +100,17 @@ export async function load() {
   }
   if (mine !== request) return;
   error.classList.add('hidden');
+  legalOnly = !data.questions && data.legal_texts > 0;
+  // Both are answered on Questions.
+  if (data.legal_texts) data.questions += data.legal_texts;
   for (const card of root.querySelectorAll('.dashboard-card')) {
     const value = String(data[card.dataset.field] ?? '–');
     const node = card.querySelector('.dashboard-value');
     if (node.textContent !== value) node.textContent = value;
   }
   stepKey = data.next_step in STEPS ? data.next_step : null;
-  step.classList.toggle('hidden', !stepKey);
-  if (stepKey) {
-    translate(step.querySelector('.dashboard-next-text'), `dashboard.next.${stepKey}`);
-    translate(step.querySelector('button'), `dashboard.next.${stepKey}_action`);
-  }
+  step.classList.remove('hidden');
+  step.querySelector('button').classList.toggle('hidden', !stepKey);
+  translate(step.querySelector('.dashboard-next-text'), `dashboard.next.${stepKey || 'nothing'}`);
+  if (stepKey) translate(step.querySelector('button'), `dashboard.next.${stepKey}_action`);
 }

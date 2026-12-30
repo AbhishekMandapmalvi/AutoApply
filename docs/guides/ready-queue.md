@@ -1,6 +1,6 @@
-# Ready queue
+# Apply
 
-**Apply queue** lists the applications you can send now. Nothing is sent without you.
+**Apply** lists the applications you can send now. Nothing is sent without you.
 
 No real application has been submitted with this version yet. Treat the first ones with care and
 check your email for the employer's confirmation.
@@ -12,12 +12,12 @@ A matching, open job you have not dismissed or applied to, from a board you have
 - the **app's browser** fills the form (Greenhouse) and the questions are all answered; or
 - you apply in **your own browser** and the questions are all answered or not known in advance.
 
-A job with unanswered questions waits on **Needs answers**. **Check for new** looks again at once.
+A job with unanswered questions waits on **Questions**. **Check for new** looks again at once.
 You also need a [resume](resume.md).
 
 ## The first application at a company
 
-On **Needs answers**, **Fill in the rest on one application** puts one job of that company in the
+On **Questions**, **Fill in the rest on one application** puts one job of that company in the
 queue although questions are open. Complete the form yourself and submit it. The company's other jobs
 then use the same answers:
 
@@ -29,7 +29,7 @@ then use the same answers:
 
 Boxes that accept a legal text, cover letters, contact details and a job's own code are never saved this
 way. An existing answer is never replaced by what a form contained. Change or delete saved answers under
-the company on **Needs answers**.
+the company on **Questions**.
 
 The queue lists the most recently published jobs first, and **Open next** takes the top one.
 
@@ -79,8 +79,8 @@ Only one of these:
 
 - **A confirmation page** the app recognised. The recognition patterns have not been checked on
   any real submission, so it may well miss yours.
-- **Your statement**: **Mark as applied**, **Yes, I applied**, **Mark applied** on Postings, or
-  setting the status to Applied on **Applications**.
+- **Your statement**: **Mark as applied**, **Yes, I applied**, **Mark applied** on Jobs, or
+  setting the status to Applied on **Applied**.
 
 The **Proof** button shows which it was.
 

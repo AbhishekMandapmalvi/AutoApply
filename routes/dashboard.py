@@ -15,13 +15,17 @@ from routes.common import services
 dashboard_bp = Blueprint("dashboard", __name__)
 
 
-def _next_step(svc, waiting: int) -> str | None:
-    """What a new owner should do next, or None."""
+def _next_step(svc, waiting: int, ready: int, new: int) -> str | None:
+    """The one thing to do next, or None: set up first, then whatever is closest to being sent."""
     if not svc.watchlist.list_all():
         return "add_company"
     if not svc.resume.available():
         return "add_resume"
-    return "answer_questions" if waiting else None
+    if ready:
+        return "apply"
+    if waiting:
+        return "answer_questions"
+    return "review_jobs" if new else None
 
 
 @dashboard_bp.route("/api/dashboard", methods=["GET"])
@@ -35,11 +39,12 @@ def dashboard():
     # Applications held by a company's limit have their own section on the queue screen.
     limits = svc.queue.limits
     held = svc.queue_store.prepared_ids() & set(limits.holds()) if limits else set()
+    ready = queue[ItemState.PREPARED.value] - len(held)
     return jsonify({
         "new_postings": new,
         "questions": questions,
         "legal_texts": legal,
-        "ready": queue[ItemState.PREPARED.value] - len(held),
+        "ready": ready,
         "applied_week": app_state.db.count_applications_this_week() if app_state.db else 0,
-        "next_step": _next_step(svc, questions + legal),
+        "next_step": _next_step(svc, questions + legal, ready, new),
     })

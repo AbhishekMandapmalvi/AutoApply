@@ -1,12 +1,13 @@
 {
   "nav": {
-    "more": "More",
     "watchlist": "Companies",
-    "postings": "Postings",
-    "needs_answer": "Needs answers",
-    "stored_info": "Stored info",
+    "postings": "Jobs",
+    "needs_answer": "Questions",
+    "stored_info": "My info",
     "resume": "Resume",
-    "queue": "Apply queue"
+    "queue": "Apply",
+    "label": "Main navigation",
+    "details": "My details",
   },
   "errors": {
     "employer_hosted": "This employer hosts the form on its own site. Apply in your own browser.",
@@ -47,7 +48,7 @@
     "protected_question": "This question must be answered directly.",
     "text_changed": "The text has changed. Read it again before approving.",
     "resume_not_set": "Upload your resume first.",
-    "resume_invalid": "The resume file cannot be used. Upload it again on Resume.",
+    "resume_invalid": "The resume file cannot be used. Upload it again under My info, Resume.",
     "resume_type": "Choose a PDF or DOCX file.",
     "resume_empty": "The file is empty.",
     "resume_too_large": "The file is larger than 5 MB.",
@@ -64,7 +65,7 @@
     "page_closed": "The application page was closed.",
     "internal_error": "Internal server error.",
     "not_implemented": "This feature is not available yet.",
-    "company_limit": "This company's application limit is reached. Go ahead for one posting from the Apply queue.",
+    "company_limit": "This company's application limit is reached. Go ahead for one job under Apply.",
     "no_job_to_add": "No job of this company can be added to the queue."
   },
   "reason": {

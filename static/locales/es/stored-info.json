@@ -4,6 +4,7 @@
   "import": "Importar respuestas existentes",
   "export": "Exportar",
   "delete_all": "Eliminar todo",
+  "more": "Importar, exportar o eliminar todo",
   "add": "Añadir",
   "edit": "Editar",
   "delete": "Eliminar",

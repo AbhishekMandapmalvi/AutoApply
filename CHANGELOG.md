@@ -47,6 +47,10 @@ and nothing sent. Confirmation recognition is unverified.
 - A request guard: site rules, pacing and no working around human checks.
 - Guides: first day, monitoring, stored information, ready queue, platforms,
   outbound requests; a new API reference.
+- Six tabs in the order of work: Home, Jobs, Questions, Apply, Applied and My info, with Settings behind one
+  button and no More menu. Companies is a view inside Jobs, the resume one inside My info. Home names one next
+  step, applying first when something is ready, and shows what is waiting. Filters, the platform report and
+  import, export and delete are folded away until needed. (#244)
 - A Resume screen for the one file attached to every application, sent unchanged under its own name, with
   a preview. Damaged files are refused, and each application keeps the file it was sent with. (#239)
 

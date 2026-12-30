@@ -31,7 +31,7 @@ export function init() {
 
   const state = el('p', { id: 'monitor-state' });
   const error = el('p', { className: 'alert-warning hidden', id: 'monitor-error' });
-  const toggle = el('button', { type: 'button', className: 'btn btn-sm', id: 'monitor-toggle' });
+  const toggle = el('button', { type: 'button', className: 'btn btn-ghost btn-sm', id: 'monitor-toggle' });
   const runNow = label('button', 'monitor.run_now',
     { type: 'button', className: 'btn btn-ghost btn-sm', id: 'monitor-run-now' });
   toggle.addEventListener('click', () => act(status && status.paused ? 'resume' : 'pause'));

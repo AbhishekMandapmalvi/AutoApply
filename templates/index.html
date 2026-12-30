@@ -99,7 +99,7 @@
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-titles-tags','UX Designer')">UX Designer</button>
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-titles-tags','DevOps Engineer')">DevOps Engineer</button>
             </div>
-            <div class="form-hint" id="wiz-titles-hint" data-i18n="form.hint_titles">Add each job title you want. Postings are matched against all of them.</div>
+            <div class="form-hint" id="wiz-titles-hint" data-i18n="form.hint_titles">Add each job title you want. Jobs are matched against all of them.</div>
           </div>
         </div>
         <div class="form-group">
@@ -117,7 +117,7 @@
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-locations-tags','Austin, TX')">Austin, TX</button>
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-locations-tags','Seattle, WA')">Seattle, WA</button>
             </div>
-            <div class="form-hint" id="wiz-locations-hint" data-i18n="form.hint_locations">Add cities or "Remote". Postings are matched against all locations.</div>
+            <div class="form-hint" id="wiz-locations-hint" data-i18n="form.hint_locations">Add cities or "Remote". Jobs are matched against all locations.</div>
           </div>
         </div>
         <div class="flex items-center gap-md">
@@ -173,27 +173,20 @@
 <!-- ════════════════════════════════════════════════════════════════
      NAVBAR
      ════════════════════════════════════════════════════════════════ -->
-<nav id="navbar" class="hidden" aria-label="Main navigation">
+<nav id="navbar" class="hidden" data-i18n-aria-label="common.nav.label" aria-label="Main navigation">
   <div class="logo" aria-hidden="true">Auto<span>Apply</span></div>
   <div class="nav-menu">
-    <ul class="nav-tabs" role="tablist">
-      <li role="presentation"><a role="tab" class="active" data-screen="dashboard" aria-selected="true" tabindex="0" data-i18n="nav.dashboard">Dashboard</a></li>
-      <li role="presentation"><a role="tab" data-screen="watchlist" aria-selected="false" tabindex="-1" data-i18n="common.nav.watchlist">Companies</a></li>
-      <li role="presentation"><a role="tab" data-screen="postings" aria-selected="false" tabindex="-1" data-i18n="common.nav.postings">Postings</a></li>
-      <li role="presentation"><a role="tab" data-screen="needs-answer" aria-selected="false" tabindex="-1" data-i18n="common.nav.needs_answer">Needs answers</a></li>
-      <li role="presentation"><a role="tab" data-screen="stored-info" aria-selected="false" tabindex="-1" data-i18n="common.nav.stored_info">Stored info</a></li>
-      <li role="presentation"><a role="tab" data-screen="resume" aria-selected="false" tabindex="-1" data-i18n="common.nav.resume">Resume</a></li>
-      <li role="presentation"><a role="tab" data-screen="queue" aria-selected="false" tabindex="-1" data-i18n="common.nav.queue">Apply queue</a></li>
-      <li role="presentation"><a role="tab" data-screen="applications" aria-selected="false" tabindex="-1" data-i18n="nav.applications">Applications</a></li>
-      <li role="presentation"><a role="tab" data-screen="settings" aria-selected="false" tabindex="-1" data-i18n="nav.settings">Settings</a></li>
+    <ul class="nav-tabs" role="tablist" data-i18n-aria-label="common.nav.label" aria-label="Main navigation">
+      <li role="presentation"><a role="tab" class="active" data-screen="dashboard" aria-selected="true" tabindex="0" data-i18n="nav.dashboard">Home</a></li>
+      <li role="presentation"><a role="tab" data-screen="postings" aria-selected="false" tabindex="-1" data-i18n="common.nav.postings">Jobs</a></li>
+      <li role="presentation"><a role="tab" data-screen="needs-answer" aria-selected="false" tabindex="-1" data-i18n="common.nav.needs_answer">Questions</a></li>
+      <li role="presentation"><a role="tab" data-screen="queue" aria-selected="false" tabindex="-1" data-i18n="common.nav.queue">Apply</a></li>
+      <li role="presentation"><a role="tab" data-screen="applications" aria-selected="false" tabindex="-1" data-i18n="nav.applications">Applied</a></li>
+      <li role="presentation"><a role="tab" data-screen="stored-info" aria-selected="false" tabindex="-1" data-i18n="common.nav.stored_info">My info</a></li>
     </ul>
-    <div class="nav-more">
-      <button type="button" id="nav-more-btn" aria-expanded="false" aria-controls="nav-more-list"><span data-i18n="common.nav.more">More</span> <span aria-hidden="true">&#9662;</span></button>
-      <ul id="nav-more-list" class="nav-more-list hidden">
-      </ul>
-    </div>
   </div>
   <div class="nav-right">
+    <button type="button" id="nav-settings" data-screen="settings"><span aria-hidden="true">&#9881;&#xFE0E;</span> <span data-i18n="nav.settings">Settings</span></button>
   </div>
 </nav>
 
@@ -202,9 +195,14 @@
      ════════════════════════════════════════════════════════════════ -->
 <main class="main-content hidden" id="app-screens" role="main">
 
+  <!-- The two views of a tab, filled by navigation.js -->
+  <div class="view-switch hidden" id="view-switch" role="tablist"></div>
+
   <!-- DASHBOARD -->
-  <div class="screen" id="screen-dashboard">
+  <div class="screen" id="screen-dashboard" role="tabpanel" aria-labelledby="screen-dashboard-title">
+    <h2 id="screen-dashboard-title" data-i18n="nav.dashboard">Home</h2>
     <p class="sr-only" id="screen-dashboard-status" role="status" aria-live="polite"></p>
+    <p class="screen-intro" data-i18n="dashboard.intro">What to do next, and what is waiting for you.</p>
     <div id="dashboard-root"></div>
     <div id="monitor-control-root"></div>
   </div>
@@ -213,7 +211,7 @@
   <div class="screen hidden" id="screen-resume" role="tabpanel" aria-labelledby="screen-resume-title">
     <h2 id="screen-resume-title" data-i18n="common.nav.resume">Resume</h2>
     <p class="sr-only" id="screen-resume-status" role="status" aria-live="polite"></p>
-    <p class="text-muted" data-i18n="resume.intro">This file is attached to every application, exactly as you upload it. The app never writes or changes it.</p>
+    <p class="screen-intro" data-i18n="resume.intro">This file is attached to every application, exactly as you upload it. The app never writes or changes it.</p>
     <div id="resume-root"></div>
   </div>
 
@@ -221,14 +219,16 @@
   <div class="screen hidden" id="screen-watchlist" role="tabpanel" aria-labelledby="screen-watchlist-title">
     <h2 id="screen-watchlist-title" data-i18n="common.nav.watchlist">Companies</h2>
     <p class="sr-only" id="screen-watchlist-status" role="status" aria-live="polite"></p>
+    <p class="screen-intro" data-i18n="watchlist.intro">The app checks these companies' career sites for new jobs.</p>
     <div id="watchlist-root"></div>
     <div id="platform-split-root"></div>
   </div>
 
   <!-- POSTINGS -->
   <div class="screen hidden" id="screen-postings" role="tabpanel" aria-labelledby="screen-postings-title">
-    <h2 id="screen-postings-title" data-i18n="common.nav.postings">Postings</h2>
+    <h2 id="screen-postings-title" data-i18n="common.nav.postings">Jobs</h2>
     <p class="sr-only" id="screen-postings-status" role="status" aria-live="polite"></p>
+    <p class="screen-intro" data-i18n="postings.intro">Open jobs at the companies you watch, newest first.</p>
     <details class="card job-preferences" id="job-preferences">
       <summary data-i18n="postings.prefs.title">Which jobs match</summary>
       <p class="form-hint" data-i18n="postings.prefs.intro">Every job is scored against these. The filters below then narrow the matching jobs.</p>
@@ -248,7 +248,7 @@
               <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','UX Designer')">UX Designer</button>
               <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','DevOps Engineer')">DevOps Engineer</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_titles">Add each job title you want. Postings are matched against all of them.</div>
+            <div class="form-hint" data-i18n="form.hint_titles">Add each job title you want. Jobs are matched against all of them.</div>
           </div>
         </div>
         <div class="form-group">
@@ -266,7 +266,7 @@
               <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','Austin, TX')">Austin, TX</button>
               <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','Seattle, WA')">Seattle, WA</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_locations">Add cities or "Remote". Postings are matched against all locations.</div>
+            <div class="form-hint" data-i18n="form.hint_locations">Add cities or "Remote". Jobs are matched against all locations.</div>
           </div>
         </div>
         <div class="flex items-center gap-md">
@@ -307,13 +307,13 @@
               <div class="tag-input-wrap" id="set-blacklist-tags" data-keep-commas data-placeholder="e.g. Example Corp"></div>
               <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-blacklist-tags')" data-i18n="button.add_tag">Add</button>
             </div>
-            <div class="form-hint" id="set-blacklist-hint" data-i18n="settings.hint_company_blacklist">Postings from companies with these names are never matched. Press Enter to add a name.</div>
+            <div class="form-hint" id="set-blacklist-hint" data-i18n="settings.hint_company_blacklist">Jobs at companies with these names are never matched. Press Enter to add a name.</div>
           </div>
         </div>
         <div class="form-group">
           <label for="set-min-score" data-i18n="settings.min_score">Minimum Match Score</label>
           <input type="number" class="form-control" id="set-min-score" min="0" max="100" step="1" aria-describedby="set-min-score-hint" style="max-width:220px">
-          <div class="form-hint" id="set-min-score-hint" data-i18n="settings.hint_min_score">From 0 to 100. Only postings that score at least this are listed and queued.</div>
+          <div class="form-hint" id="set-min-score-hint" data-i18n="settings.hint_min_score">From 0 to 100. Only jobs that score at least this are listed and queued.</div>
         </div>
         <div>
           <button type="button" class="btn btn-success" id="job-preferences-save" data-i18n="postings.prefs.save">Save</button>
@@ -326,7 +326,7 @@
 
   <!-- NEEDS ANSWERS -->
   <div class="screen hidden" id="screen-needs-answer" role="tabpanel" aria-labelledby="screen-needs-answer-title">
-    <h2 id="screen-needs-answer-title" data-i18n="common.nav.needs_answer">Needs answers</h2>
+    <h2 id="screen-needs-answer-title" data-i18n="common.nav.needs_answer">Questions</h2>
     <p class="sr-only" id="screen-needs-answer-status" role="status" aria-live="polite"></p>
     <div id="needs-answer-root"></div>
     <div id="legal-approvals-root"></div>
@@ -334,31 +334,34 @@
 
   <!-- STORED INFO -->
   <div class="screen hidden" id="screen-stored-info" role="tabpanel" aria-labelledby="screen-stored-info-title">
-    <h2 id="screen-stored-info-title" data-i18n="common.nav.stored_info">Stored info</h2>
+    <h2 id="screen-stored-info-title" data-i18n="common.nav.stored_info">My info</h2>
     <p class="sr-only" id="screen-stored-info-status" role="status" aria-live="polite"></p>
     <div id="stored-info-root"></div>
   </div>
 
   <!-- APPLY QUEUE -->
   <div class="screen hidden" id="screen-queue" role="tabpanel" aria-labelledby="screen-queue-title">
-    <h2 id="screen-queue-title" data-i18n="common.nav.queue">Apply queue</h2>
+    <h2 id="screen-queue-title" data-i18n="common.nav.queue">Apply</h2>
     <p class="sr-only" id="screen-queue-status" role="status" aria-live="polite"></p>
+    <p class="screen-intro" data-i18n="ready-queue.intro">Jobs with all questions answered. Open one, check the form and submit it yourself. Nothing is sent without you.</p>
     <div id="ready-queue-root"></div>
   </div>
 
   <!-- APPLICATIONS -->
-  <div class="screen hidden" id="screen-applications">
+  <div class="screen hidden" id="screen-applications" role="tabpanel" aria-labelledby="screen-applications-title">
+    <h2 id="screen-applications-title" data-i18n="nav.applications">Applied</h2>
+    <p class="screen-intro" data-i18n="applications.intro">Your applications. Change the status when an employer answers; click a row for details.</p>
     <div class="card" style="margin-bottom:20px">
       <div class="filter-bar">
         <select class="form-control" id="filter-status" onchange="loadApplications()" aria-label="Filter by status">
           <option value="" data-i18n="dashboard.all_statuses">All Statuses</option>
-          <option value="applied">Applied</option>
-          <option value="interview">Interview</option>
-          <option value="rejected">Rejected</option>
-          <option value="offer">Offer</option>
-          <option value="withdrawn">Withdrawn</option>
-          <option value="error">Error</option>
-          <option value="manual_required">Manual Required</option>
+          <option value="applied" data-i18n="status.applied">Applied</option>
+          <option value="interview" data-i18n="status.interview">Interview</option>
+          <option value="rejected" data-i18n="status.rejected">Rejected</option>
+          <option value="offer" data-i18n="status.offer">Offer</option>
+          <option value="withdrawn" data-i18n="status.withdrawn">Withdrawn</option>
+          <option value="error" data-i18n="status.error">Error</option>
+          <option value="manual_required" data-i18n="status.manual_required">Manual Required</option>
           <option value="failed" data-i18n="status.failed">Failed</option>
           <option value="unknown" data-i18n="status.unknown">Unknown</option>
         </select>
@@ -407,7 +410,7 @@
   <!-- SETTINGS -->
   <div class="screen hidden" id="screen-settings">
     <h2 data-i18n="settings.screen_title">Settings</h2>
-    <p class="form-hint" style="margin:0 0 12px;" data-i18n="settings.moved">Your details and answers are on Stored info. Which jobs match is set on Postings.</p>
+    <p class="form-hint" style="margin:0 0 12px;" data-i18n="settings.moved">Your details and answers are under My info. Which jobs match is set under Jobs.</p>
     <div class="card">
       <div class="flex-col gap-lg">
         <h3 data-i18n="settings.section_language">Language</h3>
@@ -423,7 +426,7 @@
         <div class="form-group">
           <label for="set-polls-per-day" data-i18n="settings.polls_per_day">Checks per Day</label>
           <input type="number" class="form-control" id="set-polls-per-day" min="1" max="24" step="1" aria-describedby="set-polls-hint" style="max-width:220px">
-          <div class="form-hint" id="set-polls-hint" data-i18n="settings.hint_polls_per_day">How often each watched company is checked for postings, from 1 to 24.</div>
+          <div class="form-hint" id="set-polls-hint" data-i18n="settings.hint_polls_per_day">How often each watched company is checked for jobs, from 1 to 24.</div>
         </div>
 
         <div style="margin-top:12px;">

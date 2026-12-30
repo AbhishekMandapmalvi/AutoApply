@@ -236,7 +236,7 @@ def test_proof_with_screenshot(ui_page):
 
 def test_empty_queue_in_spanish(ui_page):
     open_queue(ui_page, FakeQueue(), locale="es")
-    assert ui_page.inner_text(".ready-queue-empty") == "Todavía no hay nada en la cola."
+    assert ui_page.inner_text(".ready-queue-empty") .startswith("Todavía no hay nada listo")
     assert ui_page.inner_text('[data-action="open-next"]') == "Abrir la siguiente"
 
 

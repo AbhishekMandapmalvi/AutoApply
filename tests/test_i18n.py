@@ -79,7 +79,7 @@ class TestBackendI18n:
     def test_t_nested_key(self):
         """t() resolves nested dot-notation keys.  # AC-LE3.6"""
         from core.i18n import t
-        assert t("nav.dashboard") == "Dashboard"
+        assert t("nav.dashboard") == "Home"
         assert t("wizard.back") == "Back"
 
     def test_t_interpolation(self):

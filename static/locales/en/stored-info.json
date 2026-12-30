@@ -1,9 +1,10 @@
 {
-  "intro": "Information used to fill in applications. Sensitive values stay hidden until you reveal them.",
+  "intro": "Used to fill in applications. Sensitive values stay hidden until you reveal them.",
   "add_answer": "Add answer",
   "import": "Import existing answers",
   "export": "Export",
   "delete_all": "Delete all",
+  "more": "Import, export or delete all",
   "add": "Add",
   "edit": "Edit",
   "delete": "Delete",

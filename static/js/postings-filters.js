@@ -188,6 +188,7 @@ function show() {
   fields.region.setDisabled(!placed);
   fields.city.setDisabled(!placed);
   clearBtn.classList.toggle('hidden', !isActive());
+  onText.classList.toggle('hidden', !isActive());
   notices.forEach(notice => notice.classList.toggle('hidden', !isActive()));
 }
 
@@ -229,6 +230,8 @@ function several(name, key, parent) {
   fields[name] = control;
 }
 
+let panel = null;
+let onText = null;           // says on the folded panel that a filter is on
 let roleList = null;
 
 /** Role names: Enter, a comma or leaving the field adds what was typed. */
@@ -308,7 +311,10 @@ function addNotice(rootId) {
   text(el('span', '', notice), 'notice');
   const change = text(el('button', 'btn btn-ghost btn-sm', notice), 'change');
   change.type = 'button';
-  change.addEventListener('click', () => switchScreen('postings'));
+  change.addEventListener('click', () => {
+    panel.open = true;
+    switchScreen('postings');
+  });
   target.before(notice);
   return notice;
 }
@@ -319,14 +325,11 @@ export function init(parent, onChange) {
   fields = {};
   optionsKey = null;
   notices = FOLLOWERS.map(addNotice).filter(Boolean);
-  const panel = el('section', 'card postings-filters', parent);
-  panel.setAttribute('aria-labelledby', 'postings-filters-title');
-  const head = el('div', 'postings-filters-head', panel);
-  const title = text(el('h3', '', head), 'title');
-  title.id = 'postings-filters-title';
-  clearBtn = text(el('button', 'btn btn-ghost btn-sm', head), 'clear');
-  clearBtn.type = 'button';
-  clearBtn.addEventListener('click', clear);
+  panel = el('details', 'card postings-filters', parent);
+  const summary = el('summary', '', panel);
+  text(el('h3', '', summary), 'title');
+  summary.append(' ');
+  onText = text(el('span', 'postings-filter-count hidden', summary), 'on');
 
   const grid = el('div', 'postings-filters-grid', panel);
   roles(grid);
@@ -344,6 +347,10 @@ export function init(parent, onChange) {
   hiding.querySelector('legend').after(fields.sponsorship.parentNode);
   fields.remote = check(panel, 'remote', 'true', on => set('remote', on));
   text(el('p', 'form-hint', panel), 'hint');
+  // Last, so that nothing above it moves when it appears.
+  clearBtn = text(el('button', 'btn btn-ghost btn-sm postings-filters-clear', panel), 'clear');
+  clearBtn.type = 'button';
+  clearBtn.addEventListener('click', clear);
   fillOptions({});
   show();
   restore();

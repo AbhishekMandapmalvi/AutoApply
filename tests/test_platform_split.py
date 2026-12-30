@@ -79,6 +79,7 @@ def _open(page, report, **kwargs):
     api = {f"GET {URL}": report}
     open_ui(page, api, **kwargs)
     show_screen(page, "watchlist")
+    page.click("#platform-split-root summary")       # folded at first
     return api
 
 
@@ -107,7 +108,7 @@ def test_panel_is_accessible(ui_page):
     ui_page.wait_for_selector("#platform-split-root tbody tr")
 
     root = ui_page.locator("#platform-split-root")
-    assert ui_page.get_by_role("region", name="Platform split").count() == 1
+    assert ui_page.get_by_role("heading", name="Report: job platforms").count() == 1
     assert ui_page.get_by_role("table", name="Watched companies per platform").count() == 1
     assert root.locator("thead th[scope=col]").count() == 6
     assert root.locator("tbody th[scope=row]").count() == 4
@@ -118,7 +119,7 @@ def test_panel_is_translated(ui_page):
     ui_page.wait_for_selector("#platform-split-root tbody tr")
 
     text = ui_page.inner_text("#platform-split-root")
-    assert "Reparto por plataforma" in text
+    assert "Informe: plataformas de empleo" in text
     assert "Otra o desconocida" in text
     assert "reports." not in text
 

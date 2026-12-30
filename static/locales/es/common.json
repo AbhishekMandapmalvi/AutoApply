@@ -1,12 +1,13 @@
 {
   "nav": {
-    "more": "Más",
     "watchlist": "Empresas",
     "postings": "Ofertas",
-    "needs_answer": "Sin respuesta",
-    "stored_info": "Datos guardados",
+    "needs_answer": "Preguntas",
+    "stored_info": "Mis datos",
     "resume": "Currículum",
-    "queue": "Cola de envío"
+    "queue": "Solicitar",
+    "label": "Navegación principal",
+    "details": "Datos personales",
   },
   "errors": {
     "employer_hosted": "Esta empresa aloja el formulario en su propio sitio. Postula en tu navegador.",
@@ -47,7 +48,7 @@
     "protected_question": "Esta pregunta debe responderse directamente.",
     "text_changed": "El texto ha cambiado. Vuelve a leerlo antes de aprobarlo.",
     "resume_not_set": "Sube primero tu currículum.",
-    "resume_invalid": "No se puede usar el archivo del currículum. Vuelve a subirlo en Currículum.",
+    "resume_invalid": "No se puede usar el archivo del currículum. Vuelve a subirlo en Mis datos, Currículum.",
     "resume_type": "Elige un archivo PDF o DOCX.",
     "resume_empty": "El archivo está vacío.",
     "resume_too_large": "El archivo supera los 5 MB.",
@@ -64,7 +65,7 @@
     "page_closed": "Se cerró la página de la solicitud.",
     "internal_error": "Error interno del servidor.",
     "not_implemented": "Esta función aún no está disponible.",
-    "company_limit": "Se alcanzó el límite de solicitudes de esta empresa. Continúa con una oferta concreta desde la cola de solicitudes.",
+    "company_limit": "Se alcanzó el límite de solicitudes de esta empresa. Continúa con una oferta concreta en Solicitar.",
     "no_job_to_add": "No se puede añadir a la cola ningún empleo de esta empresa."
   },
   "reason": {

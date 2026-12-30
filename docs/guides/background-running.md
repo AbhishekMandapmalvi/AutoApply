@@ -15,7 +15,7 @@ desktop app always opens its window.
    ```
 
    It prints the address, for example `http://localhost:5000`.
-2. Add companies on the **Companies** screen.
+2. Add companies under **Jobs → Companies**.
 3. Stop it with `Ctrl+C`.
 
 Set `AUTOAPPLY_PORT` if you want the address to stay the same. Without it, the first free port
