@@ -6,8 +6,7 @@
     "needs_answer": "Needs answers",
     "stored_info": "Stored info",
     "resume": "Resume",
-    "queue": "Apply queue",
-    "signin": "Sign-ins"
+    "queue": "Apply queue"
   },
   "errors": {
     "employer_hosted": "This employer hosts the form on its own site. Apply in your own browser.",
@@ -57,8 +56,7 @@
     "queue_empty": "Nothing is waiting in the queue.",
     "queue_busy": "Another application is being prepared.",
     "item_awaiting_owner": "An application is waiting for you to finish it.",
-    "signin_in_progress": "A sign-in is in progress. Finish signing in, or close the sign-in tab, then try again.",
-    "unsupported_platform": "This application platform is not supported yet.",
+    "unsupported_platform": "The app cannot fill this form. Apply in your own browser.",
     "invalid_transition": "This action is not possible in the current state.",
     "evidence_required": "Proof of submission is required.",
     "invalid_outcome": "Invalid outcome.",
@@ -85,7 +83,6 @@
     "not_configured": "Job preferences are not set up.",
     "incomplete": "Some required fields still need you.",
     "human_check": "A human check needs you to finish by hand.",
-    "sign_in_required": "You need to sign in.",
     "page_closed": "The page was closed.",
     "restarted": "The app restarted before the result was known.",
     "posting_closed": "The posting has closed.",

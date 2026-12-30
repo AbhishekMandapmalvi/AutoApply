@@ -325,6 +325,7 @@ BEFORE INSERT ON application_queue
 WHEN NEW.state = 'applied'
 BEGIN SELECT RAISE(ABORT, 'applied requires evidence'); END;
 
+-- Not used since #242; kept so that existing data stays.
 CREATE TABLE IF NOT EXISTS account_sessions (
     company_id INTEGER PRIMARY KEY REFERENCES watched_companies(id) ON DELETE CASCADE,
     state TEXT NOT NULL DEFAULT 'unknown'

@@ -5,8 +5,8 @@ from __future__ import annotations
 from applyflow.models import ItemState as S
 
 TRANSITIONS: dict[S, frozenset[S]] = {
-    S.PREPARED: frozenset({S.PREPARING, S.NEEDS_SIGNIN, S.DISMISSED}),
-    S.PREPARING: frozenset({S.READY, S.FAILED, S.NEEDS_SIGNIN, S.PREPARED}),
+    S.PREPARED: frozenset({S.PREPARING, S.DISMISSED}),
+    S.PREPARING: frozenset({S.READY, S.FAILED, S.PREPARED}),
     S.READY: frozenset({S.SUBMITTED, S.PREPARED, S.FAILED, S.UNKNOWN, S.DISMISSED}),
     S.SUBMITTED: frozenset({S.APPLIED, S.FAILED, S.UNKNOWN}),
     S.UNKNOWN: frozenset({S.APPLIED, S.FAILED, S.PREPARED, S.DISMISSED}),

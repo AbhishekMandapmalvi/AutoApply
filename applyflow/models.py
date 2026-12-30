@@ -19,7 +19,7 @@ class ItemState(StrEnum):
     APPLIED = "applied"
     FAILED = "failed"
     UNKNOWN = "unknown"
-    NEEDS_SIGNIN = "needs_signin"
+    NEEDS_SIGNIN = "needs_signin"    # written by older versions only; a start clears it
     DISMISSED = "dismissed"
 
 
@@ -70,7 +70,6 @@ class PrepareOutcome(StrEnum):
     READY = "ready"                  # filled; stopped before Submit
     INCOMPLETE = "incomplete"        # stopped before Submit, some required fields empty
     HUMAN_CHECK = "human_check"      # a check prevents filling; left untouched
-    SIGN_IN_REQUIRED = "sign_in_required"
     FAILED = "failed"
 
 
@@ -79,7 +78,6 @@ class PrepareResult:
     outcome: PrepareOutcome
     filled: tuple[str, ...] = ()                  # field names only, never values
     unfilled_required: tuple[Question, ...] = ()
-    discovered: tuple[Question, ...] = ()         # asked on the page, unknown before
     submit_selector: str | None = None            # for the gate; preparers never click it
     human_check: str | None = None                # name of a check seen, even if harmless
     steps: int = 1
@@ -138,22 +136,6 @@ class GateDecision:
     allowed: bool
     conditions: dict[str, bool] = field(default_factory=dict)
     # keys: no_human_check, answers_from_store, legal_approved, opted_in
-
-
-class SessionState(StrEnum):
-    NO_SESSION = "no_session"
-    SIGNED_IN = "signed_in"
-    EXPIRED = "expired"
-    UNKNOWN = "unknown"
-
-
-@dataclass(frozen=True)
-class SessionStatus:
-    company_id: int
-    state: SessionState
-    first_seen_at: str | None = None
-    expired_at: str | None = None
-    checked_at: str | None = None
 
 
 Page = Any   # playwright.sync_api.Page

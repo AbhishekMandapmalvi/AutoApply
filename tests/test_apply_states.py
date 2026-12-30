@@ -11,8 +11,8 @@ from applyflow.models import ACTIVE_STATES, ItemState
 
 # Written out again on purpose: the test must not derive its answer from the code.
 ALLOWED = {
-    "prepared": "preparing needs_signin dismissed",
-    "preparing": "ready failed needs_signin prepared",
+    "prepared": "preparing dismissed",
+    "preparing": "ready failed prepared",
     "ready": "submitted prepared failed unknown dismissed",
     "submitted": "applied failed unknown",
     "unknown": "applied failed prepared dismissed",

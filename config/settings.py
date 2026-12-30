@@ -170,10 +170,10 @@ class MonitorConfig(BaseModel):
     jitter_minutes: int = Field(default=15, ge=0, le=60)
 
 
-# How the owner applies on a platform (#203). Platforms not listed here or in the
-# saved config use the owner's own browser.
+# How the owner applies on a hosted Greenhouse form, the only one the app fills (#242).
+# Every other form is applied to in the owner's own browser.
 ApplyMethod = Literal["own_browser", "app_browser"]
-_DEFAULT_APPLY_METHODS: dict[str, ApplyMethod] = {"greenhouse": "app_browser"}
+APP_FILLED_PLATFORM = "greenhouse"
 
 
 class AppConfig(BaseModel):
@@ -185,14 +185,16 @@ class AppConfig(BaseModel):
     latex: LatexConfig = LatexConfig()
     monitor: MonitorConfig = MonitorConfig()
     company_blacklist: list[str] = []
+    # Only the APP_FILLED_PLATFORM entries count; older versions saved other platforms.
     apply_methods: dict[str, ApplyMethod] = {}       # platform -> the owner's choice
     app_browser_explained: list[str] = []            # platforms whose risk was shown
     version: str = "2.0"
 
 
-def apply_method(config: AppConfig | None, platform: str) -> ApplyMethod:
-    chosen = config.apply_methods.get(platform) if config else None
-    return chosen or _DEFAULT_APPLY_METHODS.get(platform, "own_browser")
+def apply_method(config: AppConfig | None) -> ApplyMethod:
+    """The owner's choice for hosted Greenhouse forms."""
+    chosen = config.apply_methods.get(APP_FILLED_PLATFORM) if config else None
+    return chosen or "app_browser"
 
 
 # Some employers redirect the hosted board to their own site, where the form
@@ -205,8 +207,8 @@ _GREENHOUSE_HOSTS = frozenset({
 
 def app_can_fill(platform: str, apply_url: str) -> bool:
     """False: this posting is applied to in the owner's browser whatever the setting."""
-    if platform != "greenhouse":
-        return True
+    if platform != APP_FILLED_PLATFORM:
+        return False
     try:
         host = urlsplit(apply_url).hostname
     except ValueError:

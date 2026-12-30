@@ -6,8 +6,7 @@
     "needs_answer": "Sin respuesta",
     "stored_info": "Datos guardados",
     "resume": "Currículum",
-    "queue": "Cola de envío",
-    "signin": "Sesiones"
+    "queue": "Cola de envío"
   },
   "errors": {
     "employer_hosted": "Esta empresa aloja el formulario en su propio sitio. Postula en tu navegador.",
@@ -57,8 +56,7 @@
     "queue_empty": "No hay nada pendiente en la cola.",
     "queue_busy": "Se está preparando otra solicitud.",
     "item_awaiting_owner": "Hay una solicitud esperando a que la termines.",
-    "signin_in_progress": "Hay un inicio de sesión en curso. Termina de iniciar sesión o cierra la pestaña de inicio de sesión e inténtalo de nuevo.",
-    "unsupported_platform": "Esta plataforma de solicitudes aún no es compatible.",
+    "unsupported_platform": "La app no puede rellenar este formulario. Postula en tu navegador.",
     "invalid_transition": "Esta acción no es posible en el estado actual.",
     "evidence_required": "Se requiere una prueba de envío.",
     "invalid_outcome": "Resultado no válido.",
@@ -85,7 +83,6 @@
     "not_configured": "Las preferencias de empleo no están configuradas.",
     "incomplete": "Algunos campos obligatorios aún requieren tu intervención.",
     "human_check": "Una verificación humana requiere que lo termines a mano.",
-    "sign_in_required": "Necesitas iniciar sesión.",
     "page_closed": "Se cerró la página.",
     "restarted": "La aplicación se reinició antes de conocer el resultado.",
     "posting_closed": "La oferta se ha cerrado.",

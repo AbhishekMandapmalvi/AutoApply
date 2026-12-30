@@ -7,7 +7,7 @@ import { t } from './i18n.js';
 // SAD section 7. A client treats any of these as "refetch now".
 const SERVER_EVENTS = [
   'watchlist_updated', 'postings_updated', 'monitor_status', 'coverage_updated',
-  'answers_changed', 'legal_updated', 'queue_updated', 'signin_updated',
+  'answers_changed', 'legal_updated', 'queue_updated',
 ];
 
 const handlers = new Map();   // event name -> [handler]

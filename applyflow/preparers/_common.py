@@ -1,5 +1,5 @@
-"""What the form preparers share with the Greenhouse one: the human-check probe, small
-value helpers, and the page checks and answer rules that are the same on every platform.
+"""What a form preparer needs whatever the platform: the human-check probe, small value
+helpers, page checks and answer rules.
 
 Nothing here clicks, presses a key or submits.
 """
@@ -120,13 +120,9 @@ class BasePreparer:
         check: dict[str, Any] = frame.evaluate(CHECK_JS, self.form_selector)
         return check
 
-    def _no_form(self, page: Page, check_name: str | None) -> PrepareResult:
+    def _no_form(self, check_name: str | None) -> PrepareResult:
         if check_name:
             return self._human_check(check_name)
-        if page.locator('input[type="password"]:visible').count():
-            return PrepareResult(
-                outcome=PrepareOutcome.SIGN_IN_REQUIRED, reason_code="sign_in_required",
-            )
         return self._failed("prepare_failed", "form_not_found")
 
     @staticmethod

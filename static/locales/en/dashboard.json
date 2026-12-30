@@ -3,7 +3,6 @@
   "questions": "Questions waiting for an answer",
   "legal_texts": "Legal texts to read",
   "ready": "Applications ready to open",
-  "needs_signin": "Waiting for sign-in",
   "applied_week": "Applied in the last 7 days",
   "next": {
     "title": "Next step",

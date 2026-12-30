@@ -87,7 +87,7 @@ def test_dashboard_numbers_and_next_step(env, app_db, monkeypatch):
     env.poll("2026-01-02T00:00:00Z", record("a"), record("b"), record("c"))
     queue = QueueStore(env.path)
     items = queue_up(env, queue)
-    queue.transition(items["a"].id, ItemState.NEEDS_SIGNIN)
+    queue.transition(items["a"].id, ItemState.DISMISSED)
     companies, resume = [], [False]
     held: dict = {}
     svc = SimpleNamespace(
@@ -105,9 +105,9 @@ def test_dashboard_numbers_and_next_step(env, app_db, monkeypatch):
 
     assert get() == {
         "new_postings": 2, "questions": 2, "legal_texts": 1, "ready": 2,
-        "needs_signin": 1, "applied_week": 0, "next_step": "add_company"}
-    held.update({items["b"].id: None, items["a"].id: None})     # "a" waits for a sign-in
-    assert (get()["ready"], get()["needs_signin"]) == (1, 1)
+        "applied_week": 0, "next_step": "add_company"}
+    held.update({items["b"].id: None, items["a"].id: None})     # "a" is not in the queue any more
+    assert get()["ready"] == 1
     companies.append("Acme")
     assert get()["next_step"] == "add_resume"
     resume[0] = True
@@ -115,7 +115,7 @@ def test_dashboard_numbers_and_next_step(env, app_db, monkeypatch):
 
 
 SUMMARY = {
-    "new_postings": 3, "questions": 4, "legal_texts": 1, "ready": 2, "needs_signin": 0,
+    "new_postings": 3, "questions": 4, "legal_texts": 1, "ready": 2,
     "applied_week": 5, "next_step": "add_company",
 }
 
