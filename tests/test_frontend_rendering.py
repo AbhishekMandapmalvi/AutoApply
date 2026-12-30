@@ -59,9 +59,8 @@ class TestFR014Dashboard:
         """Dashboard screen container is present."""
         assert 'id="screen-dashboard"' in html
 
-    def test_dashboard_monitor_and_default_resume(self, html):
+    def test_dashboard_monitor(self, html):
         assert 'id="monitor-control-root"' in html
-        assert 'id="default-resume-input"' in html
 
 
 # ===================================================================
@@ -91,28 +90,6 @@ class TestFR017Settings:
     def test_locale_dropdown(self, html):
         """Settings has locale dropdown (TASK-022)."""
         assert 'id="set-locale"' in html
-
-
-# ===================================================================
-# FR-039 — AI Warning Banner
-# ===================================================================
-
-
-class TestFR039AIWarning:
-    """FR-039: AI warning banner renders when no provider configured."""
-
-    def test_ai_warning_banner_exists(self, html):
-        """AI warning banner element is present in DOM."""
-        assert 'id="ai-warning-banner"' in html
-
-    def test_ai_warning_has_content(self, html):
-        """AI warning banner has warning content."""
-        assert "No AI provider configured" in html or \
-               'data-i18n="dashboard.ai_warning"' in html
-
-    def test_ai_status_indicator(self, html):
-        """AI status indicator element exists."""
-        assert 'id="ai-status"' in html or 'ai-status' in html
 
 
 # ===================================================================

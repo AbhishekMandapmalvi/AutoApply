@@ -161,6 +161,10 @@ def open_ui(page, api: dict[str, object], *, locale: str = "en") -> list[tuple[s
 
 def show_screen(page, name: str) -> None:
     link = page.locator(f'#navbar a[data-screen="{name}"]')
+    if link.count() == 0:          # no longer in the menu (#239)
+        page.evaluate("name => window.showScreen(name)", name)
+        page.wait_for_selector(f"#screen-{name}:not(.hidden)")
+        return
     if not link.is_visible():       # listed under "More"
         page.click("#nav-more-btn")
     link.click()

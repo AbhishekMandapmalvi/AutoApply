@@ -63,6 +63,12 @@ class ApplicationsStore:
         with connect(self.db_path) as conn:
             return _live_id(conn, platform, external_id) is not None
 
+    def uses_resume(self, path: str) -> bool:
+        with connect(self.db_path) as conn:
+            return conn.execute(
+                "SELECT 1 FROM applications WHERE resume_path = ? LIMIT 1", (path,)
+            ).fetchone() is not None
+
     def create_manual(self, *, job_title: str, company: str, apply_url: str = "",
                       location: str | None = None, platform: str = "manual",
                       external_id: str | None = None, posting_id: int | None = None,

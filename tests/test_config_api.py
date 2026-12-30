@@ -1,14 +1,12 @@
-"""Tests for default resume API, BotConfig/LatexConfig defaults, and generate_documents skip_cover_letter.
+"""Tests for BotConfig/LatexConfig defaults, and generate_documents skip_cover_letter.
 
 Covers:
-  - FR-XXX: Default resume upload/get/delete endpoints
   - LatexConfig.template default
   - generate_documents skip_cover_letter parameter
 """
 
 from __future__ import annotations
 
-import io
 import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -65,7 +63,6 @@ def app_client(tmp_path, monkeypatch):
     """Yield (test_client, tmp_path) with all paths redirected to tmp_path."""
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr("routes.config.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("routes.applications.get_data_dir", lambda: tmp_path)
 
@@ -84,173 +81,6 @@ def app_client(tmp_path, monkeypatch):
 
     app.config["TESTING"] = True
     return app.test_client(), tmp_path
-
-
-# ---------------------------------------------------------------------------
-# TestDefaultResumeAPI
-# ---------------------------------------------------------------------------
-
-
-class TestDefaultResumeAPI:
-    """Tests for POST/GET/DELETE /api/config/default-resume."""
-
-    def test_upload_default_resume_pdf(self, app_client):
-        """POST a PDF file: 200, filename in response, file on disk, config updated."""
-        client, tmp_path = app_client
-
-        pdf_content = b"%PDF-1.4 fake pdf content for testing"
-        data = {
-            "file": (io.BytesIO(pdf_content), "my_resume.pdf"),
-        }
-        resp = client.post(
-            "/api/config/default-resume",
-            data=data,
-            content_type="multipart/form-data",
-        )
-
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["success"] is True
-        assert body["filename"] == "my_resume.pdf"
-
-        # File should exist on disk
-        dest = tmp_path / "default_resume.pdf"
-        assert dest.exists()
-        assert dest.read_bytes() == pdf_content
-
-        # Config should be updated with fallback_resume_path
-        config_data = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
-        assert config_data["profile"]["fallback_resume_path"] == str(dest)
-
-    def test_upload_default_resume_docx(self, app_client):
-        """POST a DOCX file: 200, success."""
-        client, tmp_path = app_client
-
-        docx_content = b"PK\x03\x04 fake docx content"
-        data = {
-            "file": (io.BytesIO(docx_content), "resume.docx"),
-        }
-        resp = client.post(
-            "/api/config/default-resume",
-            data=data,
-            content_type="multipart/form-data",
-        )
-
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["success"] is True
-        assert body["filename"] == "resume.docx"
-
-        dest = tmp_path / "default_resume.docx"
-        assert dest.exists()
-
-    def test_upload_rejects_unsupported_type(self, app_client):
-        """POST a .txt file: 400, unsupported format."""
-        client, _ = app_client
-
-        data = {
-            "file": (io.BytesIO(b"plain text"), "resume.txt"),
-        }
-        resp = client.post(
-            "/api/config/default-resume",
-            data=data,
-            content_type="multipart/form-data",
-        )
-
-        assert resp.status_code == 400
-        body = resp.get_json()
-        assert "Unsupported" in body["error"]
-
-    def test_upload_rejects_oversized_file(self, app_client):
-        """POST a 6 MB file: 400, file too large."""
-        client, _ = app_client
-
-        # 6 MB exceeds the 5 MB limit
-        big_content = b"\x00" * (6 * 1024 * 1024)
-        data = {
-            "file": (io.BytesIO(big_content), "huge_resume.pdf"),
-        }
-        resp = client.post(
-            "/api/config/default-resume",
-            data=data,
-            content_type="multipart/form-data",
-        )
-
-        assert resp.status_code == 400
-        body = resp.get_json()
-        assert "too large" in body["error"].lower()
-
-    def test_get_default_resume_none(self, app_client):
-        """GET when no resume set: filename is null."""
-        client, _ = app_client
-
-        resp = client.get("/api/config/default-resume")
-
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["filename"] is None
-        assert body["path"] is None
-
-    def test_get_default_resume_exists(self, app_client):
-        """Upload then GET: filename returned."""
-        client, tmp_path = app_client
-
-        # Upload first
-        data = {
-            "file": (io.BytesIO(b"%PDF-1.4 content"), "uploaded.pdf"),
-        }
-        upload_resp = client.post(
-            "/api/config/default-resume",
-            data=data,
-            content_type="multipart/form-data",
-        )
-        assert upload_resp.status_code == 200
-
-        # Now GET
-        resp = client.get("/api/config/default-resume")
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["filename"] == "default_resume.pdf"
-        assert body["path"] is not None
-
-    def test_delete_default_resume(self, app_client):
-        """Upload then DELETE: file removed and config cleared."""
-        client, tmp_path = app_client
-
-        # Upload first
-        data = {
-            "file": (io.BytesIO(b"%PDF-1.4 content"), "to_delete.pdf"),
-        }
-        upload_resp = client.post(
-            "/api/config/default-resume",
-            data=data,
-            content_type="multipart/form-data",
-        )
-        assert upload_resp.status_code == 200
-        dest = tmp_path / "default_resume.pdf"
-        assert dest.exists()
-
-        # Delete
-        resp = client.delete("/api/config/default-resume")
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["success"] is True
-
-        # File should be gone
-        assert not dest.exists()
-
-        # Config should have fallback_resume_path cleared
-        config_data = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
-        assert config_data["profile"].get("fallback_resume_path") is None
-
-    def test_delete_default_resume_when_none(self, app_client):
-        """DELETE when nothing set: 200, no error."""
-        client, _ = app_client
-
-        resp = client.delete("/api/config/default-resume")
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["success"] is True
 
 
 # ---------------------------------------------------------------------------

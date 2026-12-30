@@ -156,7 +156,7 @@ def test_dashboard_refreshes_on_events_and_hides_the_next_step(ui_page):
 
 def test_more_menu_works_by_keyboard(ui_page):
     open_ui(ui_page, {})
-    assert ui_page.locator("#navbar .nav-tabs a").count() == 8
+    assert ui_page.locator("#navbar .nav-tabs a").count() == 9
     button = ui_page.locator("#nav-more-btn")
     button.focus()
     ui_page.keyboard.press("Enter")

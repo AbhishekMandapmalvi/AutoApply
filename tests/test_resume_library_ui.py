@@ -126,29 +126,6 @@ class TestFR117AppDetailResumeLink:
 
 
 # ===================================================================
-# FR-119 — Resume Library Navigation
-# ===================================================================
-
-
-class TestFR119ResumeNavigation:
-    """FR-119: Resume library has navigation tab in navbar."""
-
-    def test_resumes_nav_tab(self, html):
-        """Nav bar has resumes tab link."""
-        assert 'data-screen="resumes"' in html
-
-    def test_resumes_nav_i18n(self, html):
-        """Resumes nav tab uses i18n key."""
-        assert 'data-i18n="nav.resumes"' in html
-
-    def test_resumes_nav_role(self, html):
-        """Resumes nav tab has role=tab."""
-        # The nav uses role="tab" on all links
-        assert 'data-screen="resumes"' in html
-        assert 'role="tab"' in html
-
-
-# ===================================================================
 # NFR-018-04 — Resume Library Accessibility
 # ===================================================================
 

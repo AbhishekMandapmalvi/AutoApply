@@ -5,6 +5,7 @@ import { state } from './state.js';
 import { escHtml } from './helpers.js';
 import { showApp } from './navigation.js';
 import { t } from './i18n.js';
+import { apiJson } from './live.js';
 
 export function showWizard(setupData) {
   document.getElementById('wizard-overlay').classList.remove('hidden');
@@ -143,9 +144,10 @@ export async function wizardFinish() {
     try {
       const fd = new FormData();
       fd.append('file', state.wizardData.resume_file);
-      await fetch('/api/config/default-resume', { method: 'POST', body: fd });
+      await apiJson('/api/resume', { method: 'POST', body: fd });
     } catch (e) {
       console.warn('Could not upload resume:', e);
+      alert(t('wizard.resume_failed', { reason: e.message }));
     }
   }
 

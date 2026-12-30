@@ -26,7 +26,8 @@
     "profile_subtitle": "Información básica utilizada en todas tus solicitudes.",
     "preferences_title": "Preferencias de Empleo",
     "preferences_subtitle": "Cuéntanos qué estás buscando.",
-    "resume_title": "CV de Respaldo",
+    "resume_title": "Tu currículum",
+    "resume_failed": "No se guardó tu currículum: {reason} Puedes añadirlo en Currículum.",
     "resume_subtitle": "Sube el currículum que se adjuntará a tus candidaturas. También puedes añadirlo más tarde.",
     "summary_title": "Resumen",
     "back": "Atrás",
@@ -167,11 +168,9 @@
   },
 
   "ai": {
-    "warning_dashboard": "No hay ningún proveedor de IA configurado. Para generar currículums a medida, añade una clave de API en",
     "connected": "IA Conectada",
     "not_configured": "IA (no configurada)",
-    "warning_title": "Proveedor de IA No Configurado",
-    "warning_link": "Configuración → Proveedor de IA"
+    "warning_title": "Proveedor de IA No Configurado"
   },
 
   "applications": {
@@ -230,8 +229,6 @@
   },
 
   "settings": {
-    "remove_default_resume": "Quitar el currículum predeterminado",
-    "no_default_resume": "Ninguno",
     "select_provider": "Selecciona un proveedor primero",
     "enter_api_key": "Ingresa una clave de API",
     "validating": "Validando...",
@@ -259,7 +256,6 @@
     "section_job_preferences": "Preferencias de Empleo",
     "section_app_answers": "Respuestas de Solicitud",
     "app_answers_hint": "Rellena previamente las respuestas a preguntas comunes de solicitud. Usado por Workday, Ashby y otros portales ATS.",
-    "default_resume": "Currículum Predeterminado:",
     "provider_anthropic": "Anthropic (Claude)",
     "provider_openai": "OpenAI (GPT)",
     "provider_google": "Google (Gemini)",

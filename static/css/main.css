@@ -594,23 +594,6 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 /* ═══════════════════════════════════════════════════════════════
    DASHBOARD — DEFAULT RESUME
    ═══════════════════════════════════════════════════════════════ */
-.default-resume-control {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: .85rem;
-}
-.default-resume-label {
-  color: var(--text-dim);
-}
-.default-resume-name {
-  color: var(--text);
-  font-weight: 500;
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* ═══════════════════════════════════════════════════════════════
    APPLICATIONS TABLE
    ═══════════════════════════════════════════════════════════════ */

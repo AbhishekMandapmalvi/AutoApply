@@ -23,6 +23,7 @@ from db.applications_store import MANUAL_STATUSES, AlreadyApplied
 from db.connection import connect
 from db.errors import NotFound
 from routes.common import api_error, json_body, services
+from routes.resume import MIME_TYPES
 
 logger = logging.getLogger(__name__)
 
@@ -272,7 +273,9 @@ def get_resume(app_id: int):
     resume_path = application.resume_path
     if not resume_path or not _is_safe_path(resume_path):
         return jsonify({"error": t("errors.resume_not_found")}), 404
-    return send_file(resume_path, mimetype="application/pdf")
+    path = Path(resume_path)
+    return send_file(path, mimetype=MIME_TYPES.get(path.suffix.lower()),
+                     download_name=path.name)
 
 
 @applications_bp.route("/api/applications/<int:app_id>/description", methods=["GET"])

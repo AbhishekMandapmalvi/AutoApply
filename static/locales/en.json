@@ -26,7 +26,8 @@
     "profile_subtitle": "Basic information used across your applications.",
     "preferences_title": "Job Preferences",
     "preferences_subtitle": "Tell us what you're looking for.",
-    "resume_title": "Fallback Resume",
+    "resume_title": "Your Resume",
+    "resume_failed": "Your resume was not saved: {reason} You can add it on Resume.",
     "resume_subtitle": "Upload the resume to attach to your applications. You can also add it later.",
     "summary_title": "Summary",
     "back": "Back",
@@ -167,11 +168,9 @@
   },
 
   "ai": {
-    "warning_dashboard": "No AI provider configured. To generate tailored resumes, add an API key in",
     "connected": "AI Connected",
     "not_configured": "AI (not configured)",
-    "warning_title": "No AI Provider Configured",
-    "warning_link": "Settings → AI Provider"
+    "warning_title": "No AI Provider Configured"
   },
 
   "applications": {
@@ -230,8 +229,6 @@
   },
 
   "settings": {
-    "remove_default_resume": "Remove default resume",
-    "no_default_resume": "None",
     "select_provider": "Select a provider first",
     "enter_api_key": "Enter an API key",
     "validating": "Validating...",
@@ -259,7 +256,6 @@
     "section_job_preferences": "Job Preferences",
     "section_app_answers": "Application Answers",
     "app_answers_hint": "Pre-fill answers for common application questions. Used by Workday, Ashby, and other ATS portals.",
-    "default_resume": "Default Resume:",
     "provider_anthropic": "Anthropic (Claude)",
     "provider_openai": "OpenAI (GPT)",
     "provider_google": "Google (Gemini)",

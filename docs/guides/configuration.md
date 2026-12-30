@@ -24,7 +24,7 @@ Settings are on the **Settings** screen and saved in `config.json` in the data f
 
 The filters below it on **Postings** then narrow the matching jobs; see [Monitoring](monitoring.md).
 
-The default resume is set on the **Dashboard** (PDF or DOCX, at most 5 MB).
+Your resume is set on [Resume](resume.md).
 
 Where you apply, per platform, is set on **Apply queue → Where to apply, per platform**. See
 [Ready queue](ready-queue.md).

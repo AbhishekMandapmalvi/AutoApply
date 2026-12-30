@@ -229,9 +229,10 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 | PUT `/api/config` | any of those keys; objects are merged one level | `{"success": true}`; 400 |
 | GET `/api/setup/status` | | `is_first_run`, `ai_available` |
 | POST `/api/ai/validate` | `provider`, `api_key`, `model?` | `{"valid"}` |
-| POST `/api/config/default-resume` | multipart `file` (PDF or DOCX, 5 MB) | `success`, `filename`, `path` |
-| GET `/api/config/default-resume` | | `filename`, `path` (null if none) |
-| DELETE `/api/config/default-resume` | | `{"success": true}` |
+| GET `/api/resume` | | `resume` (`name`, `size`, `added_at`, `can_preview`) or null; `problem` is `resume_invalid` when the chosen file cannot be used |
+| POST `/api/resume` | multipart `file` (PDF or DOCX, 5 MB) | as GET; 400 `resume_type`, `resume_empty`, `resume_too_large`, `resume_unreadable`; 409 `config_not_found`; 500 `resume_not_saved` |
+| DELETE `/api/resume` | | as GET |
+| GET `/api/resume/file` | | the file; 404 |
 | GET `/api/locales` | | `current`, `available` |
 | PUT `/api/locale` | `locale` | `{"locale"}` |
 | GET `/api/health` | no token | `{"status": "ok"}` |

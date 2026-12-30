@@ -45,8 +45,9 @@ python run.py                  # or: server only, then open the address it print
 More in [Setup](docs/guides/setup.md). Then follow the
 [first day walkthrough](docs/guides/first-day.md).
 
-Packaged desktop downloads and the resume builder are **frozen**: they are still in the code but
-are not being developed or checked in this version.
+Packaged desktop downloads and the AI resume builder are **frozen**: they are still in the code but
+are not being developed or checked in this version. Applications attach the
+[resume you upload](docs/guides/resume.md), unchanged.
 
 ## Documentation
 

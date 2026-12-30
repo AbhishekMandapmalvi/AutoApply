@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/static/css/postings.css">
 <link rel="stylesheet" href="/static/css/needs-answer.css">
 <link rel="stylesheet" href="/static/css/stored-info.css">
+<link rel="stylesheet" href="/static/css/resume.css">
 <link rel="stylesheet" href="/static/css/ready-queue.css">
 <link rel="stylesheet" href="/static/css/answer-sheet.css">
 <link rel="stylesheet" href="/static/css/signin-panel.css">
@@ -243,9 +244,9 @@
 
     <!-- Step 4: Fallback Resume -->
     <div class="wizard-step" data-step="3">
-      <h2 data-i18n="wizard.resume_title">Fallback Resume</h2>
+      <h2 data-i18n="wizard.resume_title">Your Resume</h2>
       <p class="subtitle" data-i18n="wizard.resume_subtitle">
-        Upload a PDF resume to use when AI generation is unavailable. This is optional.
+        Upload the resume to attach to your applications. You can also add it later.
       </p>
       <div class="file-upload-zone" id="wiz-resume-zone" role="button" tabindex="0" aria-label="Upload resume file. Click or drag and drop. PDF or DOCX, max 5MB" onclick="document.getElementById('wiz-resume-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('wiz-resume-input').click();}">
         <input type="file" id="wiz-resume-input" accept=".pdf,.docx" aria-label="Resume file input">
@@ -301,6 +302,7 @@
       <li role="presentation"><a role="tab" data-screen="postings" aria-selected="false" tabindex="-1" data-i18n="common.nav.postings">Postings</a></li>
       <li role="presentation"><a role="tab" data-screen="needs-answer" aria-selected="false" tabindex="-1" data-i18n="common.nav.needs_answer">Needs answers</a></li>
       <li role="presentation"><a role="tab" data-screen="stored-info" aria-selected="false" tabindex="-1" data-i18n="common.nav.stored_info">Stored info</a></li>
+      <li role="presentation"><a role="tab" data-screen="resume" aria-selected="false" tabindex="-1" data-i18n="common.nav.resume">Resume</a></li>
       <li role="presentation"><a role="tab" data-screen="queue" aria-selected="false" tabindex="-1" data-i18n="common.nav.queue">Apply queue</a></li>
       <li role="presentation"><a role="tab" data-screen="applications" aria-selected="false" tabindex="-1" data-i18n="nav.applications">Applications</a></li>
       <li role="presentation"><a role="tab" data-screen="settings" aria-selected="false" tabindex="-1" data-i18n="nav.settings">Settings</a></li>
@@ -310,17 +312,10 @@
       <ul id="nav-more-list" class="nav-more-list hidden">
         <li><a href="#screen-signin" data-screen="signin" data-i18n="common.nav.signin">Sign-ins</a></li>
         <li><a href="#screen-analytics" data-screen="analytics" data-i18n="nav.analytics">Analytics</a></li>
-        <li><a href="#screen-resumes" data-screen="resumes" data-i18n="nav.resumes">Resume Library</a></li>
-        <li><a href="#screen-knowledge-base" data-screen="knowledge-base" data-i18n="nav.knowledge_base">Knowledge Base</a></li>
-        <li><a href="#screen-profile" data-screen="profile" data-i18n="nav.profile">Experience Files</a></li>
       </ul>
     </div>
   </div>
   <div class="nav-right">
-    <span class="flex items-center gap-sm" id="nav-ai-indicator" role="status" aria-live="polite">
-      <span class="dot dot-gray" aria-hidden="true"></span>
-      <span>AI</span>
-    </span>
   </div>
 </nav>
 
@@ -334,21 +329,14 @@
     <p class="sr-only" id="screen-dashboard-status" role="status" aria-live="polite"></p>
     <div id="dashboard-root"></div>
     <div id="monitor-control-root"></div>
-    <div class="card" style="margin-bottom:24px">
-      <div class="default-resume-control">
-        <span class="default-resume-label" data-i18n="settings.default_resume">Default Resume:</span>
-        <span id="default-resume-name" class="default-resume-name" data-i18n="settings.no_default_resume">None</span>
-        <button class="btn btn-xs btn-secondary" id="btn-upload-default-resume" onclick="document.getElementById('default-resume-input').click()" data-i18n="button.upload">Upload</button>
-        <button class="btn btn-xs btn-danger hidden" id="btn-remove-default-resume" onclick="removeDefaultResume()" data-i18n-aria-label="settings.remove_default_resume" aria-label="Remove default resume">&#10005;</button>
-        <input type="file" id="default-resume-input" accept=".pdf,.docx" style="display:none" onchange="uploadDefaultResume(this)">
-      </div>
-    </div>
+  </div>
 
-    <div id="ai-warning-banner" class="alert-warning hidden" role="alert">
-      <span class="alert-icon" aria-hidden="true">&#9888;</span>
-      <span><span data-i18n="ai.warning_dashboard">No AI provider configured. To generate tailored resumes, add an API key in</span> <button type="button" onclick="showScreen('settings')" class="alert-link" data-i18n="ai.warning_link">Settings &rarr; AI Provider</button></span>
-    </div>
-
+  <!-- RESUME -->
+  <div class="screen hidden" id="screen-resume" role="tabpanel" aria-labelledby="screen-resume-title">
+    <h2 id="screen-resume-title" data-i18n="common.nav.resume">Resume</h2>
+    <p class="sr-only" id="screen-resume-status" role="status" aria-live="polite"></p>
+    <p class="text-muted" data-i18n="resume.intro">This file is attached to every application, exactly as you upload it. The app never writes or changes it.</p>
+    <div id="resume-root"></div>
   </div>
 
   <!-- COMPANIES -->
