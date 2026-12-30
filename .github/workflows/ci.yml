@@ -30,15 +30,14 @@ jobs:
   tests:
     runs-on: ubuntu-24.04    # the newest image Playwright 1.58 supports
     timeout-minutes: 20
-    env:
-      # The tests run with a throwaway home, where the browser would not be found.
-      PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
     strategy:
       fail-fast: false
       matrix:
         part: [0, 1, 2, 3]
     env:
       AUTOAPPLY_DEV: "1"
+      # The tests run with a throwaway home, where the browser would not be found.
+      PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
 
     steps:
       - uses: actions/checkout@v6
