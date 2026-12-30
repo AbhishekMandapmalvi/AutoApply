@@ -11,7 +11,7 @@ import { initSocket } from './socket.js';
 import { initTagInputs, addTag, addTagFromInput, removeTag } from './tag-input.js';
 import { initFileUpload } from './file-upload.js';
 import { initNavTabs, showApp, switchScreen, initScreens } from './navigation.js';
-import { showWizard, setWizardStep, wizardNext, wizardPrev, wizardFinish } from './wizard.js';
+import { showWizard, wizardNext, wizardPrev, wizardFinish } from './wizard.js';
 import { debounceSearch, loadApplications, goAppPage, updateAppStatus, updateAppNotes, viewCoverLetter, viewApplicationDetail, updateDetailStatus, saveDetailNotes, exportCSV, downloadApplicationResume, toggleDescription } from './applications.js';
 import { loadProfileFiles, showFileModal, editFile, saveFile, confirmDeleteFile } from './profile.js';
 import { loadSettings, saveSettings, onLLMProviderChange, validateLLMKey, onLocaleChange } from './settings.js';
@@ -25,7 +25,6 @@ import { initResumeBuilder, openResumeBuilder, closeResumeBuilder, addToResume, 
 // ── Expose globals for inline onclick handlers in HTML ──────────
 // These are used by onclick attributes in the HTML template.
 // As modules have their own scope, we must attach them to window.
-window.setWizardStep = setWizardStep;
 window.wizardNext = wizardNext;
 window.wizardPrev = wizardPrev;
 window.wizardFinish = wizardFinish;
@@ -186,7 +185,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateAIIndicators();
 
     if (data.is_first_run) {
-      showWizard(data);
+      showWizard();
     } else {
       showApp();
     }

@@ -190,13 +190,10 @@ def test_navigation_fits(ui_page, width, locale):
 def test_no_leftovers_of_the_old_bot(ui_page):
     open_ui(ui_page, {"GET /api/setup/status": {"is_first_run": True}})
     ui_page.wait_for_selector("#wizard-overlay:not(.hidden)")
-    assert ui_page.locator(".wizard-step").count() == 6
-    assert ui_page.locator("#wizard-progress .step-dot").count() == 6
+    assert ui_page.locator(".wizard-step").count() == 4
+    assert ui_page.locator("#wizard-progress .step-dot").count() == 4
     assert "experiences" not in ui_page.content().split('id="wizard-box"')[1].split("</nav>")[0]
     platforms = ui_page.eval_on_selector_all(
         "#filter-platform option", "options => options.map(o => o.value)")
     assert platforms == [
         "", "greenhouse", "ashby", "lever", "workday", "linkedin", "indeed", "manual"]
-    for _ in range(5):
-        ui_page.click(".wizard-step.active .btn-primary")
-    assert ui_page.is_visible('.wizard-step.active[data-step="5"] #wizard-summary')

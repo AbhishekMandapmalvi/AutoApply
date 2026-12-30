@@ -153,7 +153,7 @@ button, input, select, textarea {
    FORM CONTROLS
    ═══════════════════════════════════════════════════════════════ */
 .form-group { display: flex; flex-direction: column; gap: 6px; }
-.form-group label { font-weight: 600; font-size: .9rem; color: var(--text-dim); }
+.form-group label, .form-group .form-label { font-weight: 600; font-size: .9rem; color: var(--text-dim); }
 .form-control {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -531,6 +531,8 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 }
 .wizard-step { display: none; }
 .wizard-step.active { display: block; }
+.wizard-step h2:focus { outline: none; } /* focused by script only, to start reading there */
+.wizard-error { color: var(--danger); font-size: .9rem; }
 
 .file-upload-zone {
   border: 2px dashed var(--border);

@@ -62,6 +62,8 @@ unverified.
   settings files still load. (#243)
 
 ### Changed
+- First-run setup has four steps: contact details, wanted jobs, resume, done. A setup that cannot be saved
+  says so instead of opening the app. (#243)
 - The resume builder and desktop packaging are frozen.
 - Experience files are no longer read by anything in the app.
 

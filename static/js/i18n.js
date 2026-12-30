@@ -7,7 +7,7 @@
 
    Usage:
      import { t, setLocale, getLocale } from './i18n.js';
-     t('wizard.welcome_title')          // => "Welcome to AutoApply"
+     t('wizard.next')                   // => "Next"
      t('errors.invalid_status', { valid_statuses: 'a, b' })  // => interpolation
 */
 

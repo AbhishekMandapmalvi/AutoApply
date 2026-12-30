@@ -13,6 +13,7 @@ export function initFileUpload() {
     if (input.files.length) {
       state.wizardData.resume_file = input.files[0];
       zone.classList.add('has-file');
+      zone.setAttribute('aria-label', `${input.files[0].name}. ${t('file_upload.click_to_change')}`);
       document.getElementById('wiz-resume-label').innerHTML =
         `<div style="font-size:2rem; margin-bottom:8px;">&#9989;</div>
          <div style="color:var(--success); font-weight:600;">${escHtml(input.files[0].name)}</div>
