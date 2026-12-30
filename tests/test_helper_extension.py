@@ -5,6 +5,7 @@ the preparer's tests. Every outside request is answered here; nothing can be sen
 from __future__ import annotations
 
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -151,6 +152,8 @@ def helper_context(tmp_path):
                 args=[f"--disable-extensions-except={EXTENSION_DIR}",
                       f"--load-extension={EXTENSION_DIR}"])
         except Exception as e:
+            if os.environ.get("CI"):         # installed there: a skip would hide a fault
+                raise
             pytest.skip(f"No browser with extensions: {str(e).splitlines()[0]}")
         yield context
         context.close()
