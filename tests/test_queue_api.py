@@ -19,7 +19,7 @@ ITEM_KEYS = {
     "app_can_fill", "employer_hosted", "own_browser_suggested",
     "state", "reason_code", "reason", "unfilled", "human_check", "submitted_by",
     "application_id", "attempts", "created_at", "updated_at",
-    "hold", "limit_override", "limit_statement",
+    "hold", "limit_override", "limit_statement", "fit", "referral",
 }
 
 
@@ -35,7 +35,9 @@ def svc(tmp_path):
 def client(svc):
     app = Flask(__name__)
     app.register_blueprint(queue_bp)
-    app.extensions["autoapply"] = SimpleNamespace(queue=svc, queue_store=svc.store)
+    app.extensions["autoapply"] = SimpleNamespace(
+        queue=svc, queue_store=svc.store, ranking=SimpleNamespace(fits=dict),
+        referrals=SimpleNamespace(notes=dict))
     return app.test_client()
 
 

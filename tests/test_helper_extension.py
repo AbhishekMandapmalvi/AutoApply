@@ -52,6 +52,10 @@ class Queue:
             status="approved" if stored.is_approved(text) else "pending"))
         self._questions = lambda item: questions
         self.app_can_fill = lambda platform, url: True
+        self.referrals = None
+
+    def resolve(self, item, question, form=()):
+        return self.coverage.resolve(question, item.company, form)
 
     def check_limit(self, item_id):
         pass

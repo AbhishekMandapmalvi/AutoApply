@@ -17,6 +17,7 @@ from applyflow.queue_service import QueueError
 from applyflow.states import EvidenceRequired, InvalidTransition
 from config.settings import APP_FILLED_PLATFORM, app_can_fill
 from core.i18n import t
+from core.resume_fit import Fit
 from db.errors import NotFound
 from routes.common import api_error, json_body, page_args, services
 
@@ -62,9 +63,15 @@ def _hold(hold: Hold | None) -> dict | None:
     return None if hold is None else {**asdict(hold), "reached": hold.reached}
 
 
-def _item(item: QueueItem, holds: dict[int, Hold] | None = None) -> dict:
+def _item(item: QueueItem, holds: dict[int, Hold] | None = None,
+          notes: dict[int, dict] | None = None, fits: dict[int, Fit] | None = None) -> dict:
+    """`fits` is worked out for the list only; without it "fit" is null."""
     code = item.reason_code
-    fillable = app_can_fill(item.platform, item.apply_url)
+    hosted = app_can_fill(item.platform, item.apply_url)
+    referral = (services().referrals.notes() if notes is None else notes).get(item.id)
+    # A referral only counts when the owner applies through its link.
+    fillable = hosted and not (referral and referral["link"])
+    found = (fits or {}).get(item.id)
     return {
         "id": item.id,
         "posting_id": item.posting_id,
@@ -75,7 +82,7 @@ def _item(item: QueueItem, holds: dict[int, Hold] | None = None) -> dict:
         "apply_url": item.apply_url,
         "app_can_fill": fillable,
         # A Greenhouse posting whose form is on the employer's own site.
-        "employer_hosted": item.platform == APP_FILLED_PLATFORM and not fillable,
+        "employer_hosted": item.platform == APP_FILLED_PLATFORM and not hosted,
         # The app window could not use this page: offer the owner's browser (#203).
         "own_browser_suggested": item.state == ItemState.FAILED and (
             code == "disallowed_by_rules" or item.reason_detail == "form_not_found"),
@@ -90,6 +97,8 @@ def _item(item: QueueItem, holds: dict[int, Hold] | None = None) -> dict:
         "hold": _hold((_holds() if holds is None else holds).get(item.id)),
         "limit_override": bool(item.limit_override),
         "limit_statement": _limit_statement(item),
+        "fit": asdict(found) if found else None,
+        "referral": referral,
         "created_at": item.created_at,
         "updated_at": item.updated_at,
     }
@@ -124,11 +133,14 @@ def list_queue():
         return api_error("invalid_filter", 400)
     store = services().queue_store
     items = store.list_items(states or None)
+    fits = services().ranking.fits()
+    # The best fit first; the others keep their order.
+    items.sort(key=lambda i: -fits[i.id].score if i.id in fits else 0)
     active = store.active()
     limit, offset = page_args()
-    holds = _holds()
+    holds, notes = _holds(), services().referrals.notes()
     return jsonify({
-        "items": [_item(i, holds) for i in items[offset:offset + limit]],
+        "items": [_item(i, holds, notes, fits) for i in items[offset:offset + limit]],
         "total": len(items),
         "counts": store.counts(),
         "active_id": active.id if active else None,

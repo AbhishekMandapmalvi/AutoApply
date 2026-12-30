@@ -2,7 +2,7 @@
   "open_next": "Abrir la siguiente",
   "check_new": "Buscar nuevas",
   "auto_advance": "Abrir la siguiente después de un envío",
-  "intro": "Ofertas con todas las preguntas respondidas. Abre una, revisa el formulario y envíalo tú. Nada se envía sin ti.",
+  "intro": "Ofertas con todas las preguntas respondidas; primero, las que mejor encajan con tu currículum. Abre una, revisa el formulario y envíalo tú. Nada se envía sin ti.",
   "empty": "Todavía no hay nada listo para enviar. Responde lo pendiente en Preguntas y elige Buscar nuevas.",
   "more": "Mostrando {shown} de {total}.",
   "posting_link": "Ver oferta",
@@ -37,7 +37,9 @@
     "retry": "Reintentar",
     "dismiss": "Descartar",
     "evidence": "Comprobante",
-    "override_limit": "Continuar de todos modos"
+    "override_limit": "Continuar de todos modos",
+    "referral": "Pedir una recomendación",
+    "drop-referral": "Quitar la recomendación"
   },
   "confirm": {
     "applied": "¿Registrar esta solicitud como recibida? No se puede deshacer.",
@@ -111,7 +113,7 @@
   },
   "limit": {
     "reached": "{company}: {used} de {count} solicitudes usadas en {days} días. La próxima posible: {when}.",
-    "ranked": "{company} admite {count} solicitudes en {days} días. Las plazas que quedan son para ofertas con más puntuación o más recientes. Lo antes para esta: {when}.",
+    "ranked": "{company} acepta {count} solicitudes en {days} días. Las plazas que quedan son para las ofertas que mejor encajan contigo. Lo antes posible para esta: {when}.",
     "overridden": "Decidiste continuar a pesar del límite de la empresa.",
     "stated": "La oferta dice:"
   },
@@ -152,5 +154,20 @@
     "unsure": "No se reconoció ninguna confirmación. Mira la página de abajo y responde en la lista si postulaste.",
     "applied": "La empresa confirmó tu solicitud. Queda registrada.",
     "leave": "Pulsaste Enviar, pero aún no se ha visto la confirmación. ¿Salir de este formulario?"
+  },
+  "fit": {
+    "strong": "Encaja muy bien ({score}).",
+    "fair": "Encaja bastante ({score}).",
+    "weak": "Encaja poco ({score}).",
+    "have": "En tu currículum: {skills}.",
+    "missing": "No está en tu currículum: {skills}.",
+    "years_total": "Pide {asked} años de experiencia; tienes {have}.",
+    "years_software": "Pide {asked} años en software; tienes {have}.",
+    "years_leading": "Pide {asked} años dirigiendo personas; tienes {have}.",
+    "sponsorship_offered": "Ofrece patrocinio de visado.",
+    "sponsorship_refused": "No patrocina visados.",
+    "today": "Publicada hoy.",
+    "yesterday": "Publicada ayer.",
+    "age": "Publicada hace {days} días."
   }
 }

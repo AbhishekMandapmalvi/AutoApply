@@ -31,7 +31,44 @@ Boxes that accept a legal text, cover letters, contact details and a job's own c
 way. An existing answer is never replaced by what a form contained. Change or delete saved answers under
 the company on **Questions**.
 
-The queue lists the most recently published jobs first, and **Open next** takes the top one.
+## Which job comes first
+
+The best fit for your resume is at the top, and **Open next** takes it. Your computer compares the job's text
+with your resume; no AI model and no website is involved. Each job says why it is where it is:
+
+| Looked at | Counts |
+|---|---|
+| Skills the job names, and whether your resume names them | up to 60 points; skills only "preferred" count half |
+| Years of experience asked, against the years on Stored info | up to 25 |
+| How long ago it was published | up to 15 |
+| Visa sponsorship refused, if you need it | at most 10 points in all |
+
+70 points or more is a strong fit, 50 a fair one. What a job does not say is not held against it. The skill list
+covers common ones only, so read the reasons rather than trusting the number. The places left under a
+company's application limit go to the best fits. If your resume is missing or is a scan without text, the
+newest jobs come first instead.
+
+## Ask for a referral first
+
+Up to three jobs a day, from different companies, are suggested at the top of the page. For any other job
+choose **Ask for a referral**. A company you have dealt with is not suggested again for 90 days.
+
+1. Open one of the search links. It is LinkedIn's own search, in your browser and your account. AutoApply never
+   opens, reads or signs in to LinkedIn. LinkedIn may limit how many searches a free account can do.
+2. Add the person's name, and their profile link if you like. **Nobody here** sends the job back to the queue.
+3. Copy the message, change it as you wish, send it yourself and choose **I sent it**. **Change my messages**
+   sets the wording for all of them.
+4. The job waits outside the queue. After 3 days a reminder is offered, after 7 you are asked whether to apply
+   anyway. If the job closes, you are told. You can ask at most two people per job.
+5. When they answer:
+   - **Yes, they will refer me**: enter the link they sent, tick that they agreed to be named, or both. **Apply in
+     my browser** then opens the link instead of the normal form. The name is given only where a form asks about
+     referrals, only for this job, and only if you ticked the box.
+   - **No**: the job goes back to the queue, unless you also asked someone else.
+   - **They already submitted my application**: the job is recorded as applied. Choose this only if you need not
+     apply yourself; many companies still want you to.
+
+People stay on this computer and are remembered for the company's other jobs. **Remove person** deletes one.
 
 ## Choosing where to apply
 

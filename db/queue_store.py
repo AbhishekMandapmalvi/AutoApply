@@ -6,7 +6,7 @@ import json
 import logging
 import sqlite3
 import threading
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -116,15 +116,18 @@ class QueueStore:
 
     def next_prepared(
         self, wanted: Callable[[QueueItem], bool] | None = None,
+        rank: Mapping[int, int] | None = None,
     ) -> QueueItem | None:
-        """Newest published prepared item that may still be opened (and is `wanted`)."""
+        """The prepared item that may still be opened (and is `wanted`) with the highest
+        `rank`; the newest published of equals."""
         sql = (
             "SELECT * FROM application_queue WHERE state = 'prepared' "  # noqa: S608
             f"AND NOT {_HAS_APPLICATION} AND NOT {_HAS_EVIDENCE} "
             f"ORDER BY {_NEWEST_FIRST}"
         )
         with connect(self.db_path) as conn:
-            items = (_item(row) for row in conn.execute(sql))
+            items = sorted((_item(row) for row in conn.execute(sql)),
+                           key=lambda i: -(rank or {}).get(i.id, 0))
             return next((i for i in items if wanted is None or wanted(i)), None)
 
     def prepared_ids(self) -> set[int]:

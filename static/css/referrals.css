@@ -1,0 +1,36 @@
+/* Asking for a referral before applying (#256). */
+.referrals { margin-bottom: 24px; }
+.referrals-intro, .referrals-note { color: var(--text-dim); }
+.referrals-note { font-size: .9rem; }
+.referrals-cards { display: grid; gap: 10px; margin: 10px 0; }
+.referral { overflow-wrap: anywhere; }
+.referral > summary { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.referral > summary::before { content: "\25B8"; color: var(--text-dim); }
+.referral[open] > summary::before { content: "\25BE"; }
+.referral summary, .referral-texts summary { cursor: pointer; }
+.referral summary:focus-visible, .referral-texts summary:focus-visible, .referrals .btn:focus-visible,
+.referrals .form-control:focus-visible, .referral-agreed input:focus-visible {
+  outline: 2px solid var(--info); outline-offset: 2px;
+}
+.referral-company { color: var(--text-bright); font-weight: 600; }
+.referral-stage { margin-left: auto; color: var(--info); font-weight: 600; }
+.referral-remind .referral-stage, .referral-decide .referral-stage, .referral-gone .referral-stage,
+.referral-due { color: var(--warning); }
+.referral h4 { color: var(--text-bright); margin: 14px 0 6px; }
+.referral p { margin: 8px 0; }
+.referral-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.referral-actions a { text-decoration: none; }
+.referral-people { list-style: none; padding: 0; display: grid; gap: 10px; }
+.referral-row { border-left: 3px solid var(--border); padding-left: 12px; }
+.referral-person { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.referral-form { display: grid; gap: 8px; justify-items: start; max-width: 560px; }
+.referral-field { display: grid; gap: 4px; width: 100%; margin: 6px 0; max-width: 640px; }
+.referral-agreed { display: flex; gap: 8px; align-items: flex-start; }
+.referral-texts { margin-top: 8px; }
+
+/* How well a job fits, and its referral, on the rows of the queue. */
+.ready-queue-fit { color: var(--text-dim); margin-top: 4px; }
+.ready-queue-fit strong { color: var(--text-dim); }
+.ready-queue-fit-strong strong { color: var(--success); }
+.ready-queue-fit-fair strong { color: var(--info); }
+.ready-queue-referral { color: var(--success); }

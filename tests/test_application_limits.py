@@ -173,7 +173,8 @@ def test_routes_report_the_hold_override_it_and_record_hand_entries(world):
     app = Flask(__name__)
     app.extensions["autoapply"] = SimpleNamespace(
         queue=world.svc, queue_store=world.svc.store, postings=world.postings,
-        applications=world.svc.applications, bus=world.svc.bus)
+        applications=world.svc.applications, bus=world.svc.bus,
+        ranking=SimpleNamespace(fits=dict), referrals=SimpleNamespace(notes=dict))
     app.register_blueprint(queue_bp)
     app.register_blueprint(applications_bp)
     with connect(world.path) as conn:

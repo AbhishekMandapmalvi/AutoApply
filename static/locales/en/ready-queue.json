@@ -2,7 +2,7 @@
   "open_next": "Open next",
   "check_new": "Check for new",
   "auto_advance": "Open the next one after a submission",
-  "intro": "Jobs with all questions answered. Open one, check the form and submit it yourself. Nothing is sent without you.",
+  "intro": "Jobs with all questions answered, the best fit for your resume first. Open one, check the form and submit it yourself. Nothing is sent without you.",
   "empty": "Nothing is ready to apply to yet. Answer what is open under Questions, then choose Check for new.",
   "more": "Showing {shown} of {total}.",
   "posting_link": "View posting",
@@ -37,7 +37,9 @@
     "retry": "Retry",
     "dismiss": "Dismiss",
     "evidence": "Proof",
-    "override_limit": "Go ahead anyway"
+    "override_limit": "Go ahead anyway",
+    "referral": "Ask for a referral",
+    "drop-referral": "Remove the referral"
   },
   "confirm": {
     "applied": "Record this application as received? This cannot be undone.",
@@ -111,7 +113,7 @@
   },
   "limit": {
     "reached": "{company}: {used} of {count} applications used in {days} days. Next possible: {when}.",
-    "ranked": "{company} takes {count} applications in {days} days. The places left go to higher-scoring or newer postings. Earliest for this one: {when}.",
+    "ranked": "{company} takes {count} applications in {days} days. The places left go to jobs that fit you better. Earliest for this one: {when}.",
     "overridden": "You chose to go ahead despite the company's limit.",
     "stated": "The posting says:"
   },
@@ -152,5 +154,20 @@
     "unsure": "No confirmation was recognised. Look at the page below and answer \"Did you apply?\" in the list.",
     "applied": "The employer confirmed your application. It is recorded.",
     "leave": "You pressed Submit but no confirmation was seen yet. Leave this form?"
+  },
+  "fit": {
+    "strong": "Strong fit ({score}).",
+    "fair": "Fair fit ({score}).",
+    "weak": "Weak fit ({score}).",
+    "have": "On your resume: {skills}.",
+    "missing": "Not on your resume: {skills}.",
+    "years_total": "Asks for {asked} years of experience; you have {have}.",
+    "years_software": "Asks for {asked} years in software; you have {have}.",
+    "years_leading": "Asks for {asked} years leading people; you have {have}.",
+    "sponsorship_offered": "Offers visa sponsorship.",
+    "sponsorship_refused": "Does not sponsor visas.",
+    "today": "Posted today.",
+    "yesterday": "Posted yesterday.",
+    "age": "Posted {days} days ago."
   }
 }

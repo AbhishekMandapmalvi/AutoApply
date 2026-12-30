@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from answers.models import MatchResult, Question
 from answers.resume_file import ResumeError
 from applyflow.browser_session import BrowserClosed, BrowserError
 from applyflow.employer_page import is_employer_page
@@ -46,6 +47,7 @@ if TYPE_CHECKING:
     from applyflow.browser_session import BrowserSession
     from applyflow.evidence import EvidenceStore
     from applyflow.limits import ApplicationLimits
+    from applyflow.referrals import Referrals
     from db.applications_store import ApplicationsStore
     from db.queue_store import QueueStore
     from db.watchlist_store import WatchlistStore
@@ -66,7 +68,7 @@ _AUTO_DISMISSED = ("posting_closed", "posting_dismissed", "posting_unmatched",
 
 class QueueError(Exception):
     """code: queue_empty | queue_busy | item_awaiting_owner | unsupported_platform |
-    employer_hosted | company_limit | no_job_to_add"""
+    employer_hosted | company_limit | no_job_to_add | referral_waiting | referral_link"""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -96,6 +98,8 @@ class QueueService:
         app_can_fill: Callable[[str, str], bool] | None = None,
         limits: ApplicationLimits | None = None,
         learn: Callable[[str, Sequence], int] | None = None,
+        referrals: Referrals | None = None,
+        rank: Callable[[], Mapping[int, int]] | None = None,
     ) -> None:
         self.store: QueueStore = store
         self.postings = postings
@@ -121,6 +125,8 @@ class QueueService:
         self.limits = limits            # employers' application limits (#207)
         # Keeps what the owner filled in, for the company's other jobs (#236).
         self.learn = learn
+        self.referrals = referrals      # jobs that wait for a referral, links and names (#256)
+        self.rank = rank                # {item id: how well it fits}: which one goes next
         self._typed: dict[int, list[tuple[Any, Any]]] = {}    # item id; memory only
         self._attached: dict[int, Path] = {}    # item id -> resume given to its form
         self._jobs: queue.Queue[tuple[int, bool] | None] = queue.Queue()
@@ -235,6 +241,8 @@ class QueueService:
                 raise QueueError("unsupported_platform")
             if not self.app_can_fill(item.platform, item.apply_url):
                 raise QueueError("employer_hosted")
+            if self._link(item):
+                raise QueueError("referral_link")
             self._check_free(item_id)
             if item.state != ItemState.PREPARED:
                 raise InvalidTransition(f"{item.state} -> preparing")
@@ -250,15 +258,20 @@ class QueueService:
             self._check_free(None)
             # Own-browser items are opened by their own button, never from here.
             held = self._holds()
+            asked = self._asked()
             item = self.store.next_prepared(
-                lambda i: i.id not in held and self._uses_app_browser(i))
+                lambda i: i.id not in held and i.id not in asked and self._uses_app_browser(i),
+                self.rank() if self.rank is not None else {})
             if item is None:
-                waiting = held and self.store.next_prepared(self._uses_app_browser)
+                waiting = held and self.store.next_prepared(
+                    lambda i: i.id not in asked and self._uses_app_browser(i))
                 raise QueueError("company_limit" if waiting else "queue_empty")
             return self.open(item.id, auto_advance=auto_advance)
 
     def check_limit(self, item_id: int) -> None:
         """Call before leading the owner to a form, in either browser. QueueError."""
+        if item_id in self._asked():
+            raise QueueError("referral_waiting")
         if item_id in self._holds():
             raise QueueError("company_limit")
 
@@ -305,15 +318,15 @@ class QueueService:
                 return self._apply(item, proof)
             return self._end(item, target, detail=note)
 
-    def applied_in_own_browser(self, item_id: int) -> QueueItem:
+    def applied_in_own_browser(self, item_id: int, note: str | None = None) -> QueueItem:
         """The owner says they applied outside the app window (#203). An item the app
         never opened is recorded like an application entered by hand: the proof is the
         owner's statement and the item leaves the queue."""
         with self._lock:
             item = self.store.get(item_id)
             if item.state != ItemState.PREPARED:
-                return self.record_outcome(item_id, "applied")
-            self._honour(item, self.evidence.add_owner_statement(queue_id=item_id))
+                return self.record_outcome(item_id, "applied", note)
+            self._honour(item, self.evidence.add_owner_statement(queue_id=item_id, note=note))
             return self.store.get(item_id)
 
     def attached(self, item_id: int, resume: Path) -> None:
@@ -360,7 +373,7 @@ class QueueService:
         unattended: list[int] = []
         one_click: list[int] = []
         possible = self._gate_can_allow()
-        held = self._holds()
+        held = set(self._holds()) | self._asked()
         for item in self.store.list_items([ItemState.PREPARED]):
             if item.id in held:
                 continue
@@ -489,7 +502,7 @@ class QueueService:
             item=item,
             url=url,
             resume_path=resume,
-            resolve=lambda question: self.coverage.resolve(question, item.company, form),
+            resolve=lambda question: self.resolve(item, question, form),
             is_approved=lambda text: (
                 self.legal.require(item.company, text).status == "approved"),
             is_allowed=self._is_allowed,
@@ -670,6 +683,21 @@ class QueueService:
 
     # -- helpers --------------------------------------------------------------
 
+    def resolve(self, item: QueueItem, question: Question,
+                form: Sequence[Question] = ()) -> MatchResult:
+        """The answer for this item's form."""
+        if self.referrals is not None:
+            return self.referrals.resolve(item, question, form)
+        answer: MatchResult = self.coverage.resolve(question, item.company, form)
+        return answer
+
+    def _asked(self) -> set[int]:
+        """Items that wait for a referral."""
+        return self.referrals.waiting() if self.referrals is not None else set()
+
+    def _link(self, item: QueueItem) -> str | None:
+        return self.referrals.link(item.id) if self.referrals is not None else None
+
     def _holds(self) -> dict:
         return self.limits.holds() if self.limits is not None else {}
 
@@ -678,7 +706,7 @@ class QueueService:
 
     def _uses_app_browser(self, item: QueueItem) -> bool:
         return (self._can_fill(item.platform, item.apply_url)
-                and self.apply_method() == "app_browser")
+                and self.apply_method() == "app_browser" and not self._link(item))
 
     def _check_free(self, item_id: int | None) -> None:
         """Refuse to take the browser from another item."""

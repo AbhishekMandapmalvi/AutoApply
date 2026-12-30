@@ -147,11 +147,13 @@ its form is gone), `options` (labels). Change or delete it with `/api/answers/<i
 `app_can_fill`, `employer_hosted` (Greenhouse, but on the employer's own site), `own_browser_suggested`, `state` (`prepared`, `preparing`, `ready`,
 `submitted`, `applied`, `failed`, `unknown`, `dismissed`; `needs_signin` in rows of older versions, until the next start), `reason_code`,
 `reason`, `unfilled` (`field_name`, `label`), `human_check`, `submitted_by`, `application_id`,
-`attempts`, `created_at`, `updated_at`.
+`attempts`, `created_at`, `updated_at`, `fit` (in the list, for prepared items; else null: `score`, `level` strong, fair or
+weak, `have`, `missing`, `years_asked`, `years_have`, `years_of`, `age_days`, `sponsorship`), `referral` (null, or `id`,
+`state` open, waiting or referred, `link`, `by`, `name_agreed`).
 
 | Method and path | Body or query | Response |
 |---|---|---|
-| GET `/api/queue` (newest publication first; applied by when applied) | `state` (repeatable), `limit`, `offset` | `{"items", "total", "counts", "active_id"}` |
+| GET `/api/queue` (best fit first, then newest publication; applied by when applied) | `state` (repeatable), `limit`, `offset` | `{"items", "total", "counts", "active_id"}` |
 | POST `/api/queue/refresh` | | `{"added"}` |
 | POST `/api/queue/first-application` | `company` | Item: one of its jobs with open questions, now queued; 409 `no_job_to_add` |
 | POST `/api/queue/open-next` | `{"auto_advance"?: bool}` | 202 Item |
@@ -170,7 +172,7 @@ its form is gone), `options` (labels). Change or delete it with `/api/answers/<i
 
 Errors: 404 `not_found`; 409 `queue_empty`, `queue_busy`, `item_awaiting_owner`,
 `unsupported_platform`, `employer_hosted`, `invalid_transition`, `evidence_required`,
-`resume_not_set`, `resume_invalid`.
+`resume_not_set`, `resume_invalid`, `referral_waiting`, `referral_link`.
 
 Live view of the open form, over the Socket.IO connection (refused without the token):
 
@@ -211,6 +213,25 @@ Called by the Apply page; the extension has no token. All: 409 `employer_hosted`
 An entry: `label`, `value`, `answered`, `required`, `sensitive`, and for a legal acknowledgement
 `approval` and `text`. An unanswered one that can be stored also has `field_name`, `field_type` and
 `options`. A legal text: `text`, `required`, `status`.
+
+## Referrals
+
+Each answers with the overview: `items`, `texts` (`message`, `follow_up`), `per_day`. An item: `id`, `queue_id`,
+`company`, `title`, `url`, `state`, `stage` (`find`, `waiting`, `remind`, `decide`, `gone`), `suggested`, `asked_at`, `reason`,
+`searches` (`kind`, `name`, `url`), `can_ask`, `people` (`id`, `name`, `profile_url`, `relation`, `asked`, `asked_at`, `declined`,
+`message`, `follow_up`). Errors: 400 `invalid_value`, 404 `not_found`, 409 `referral_state`.
+
+| Method and path | Body | Notes |
+|---|---|---|
+| GET `/api/referrals` | | |
+| POST `/api/queue/<id>/referral` | | ask about this job |
+| POST `/api/referrals/<id>/people` | `name`, `relation` (colleague, classmate, friend, other), `profile_url?` | 409 `referral_too_many` |
+| DELETE `/api/referrals/people/<id>` | | |
+| POST `/api/referrals/<id>/asked` | `person_id` | the owner sent the message; 409 `referral_two_asked` |
+| POST `/api/referrals/<id>/reminded`, `/wait` | | |
+| POST `/api/referrals/<id>/end` | `reason` (nobody, skipped, without, seen) | back to the queue |
+| POST `/api/referrals/<id>/reply` | `person_id`, `kind` (referred, no, submitted); for referred `link` or `name_agreed: true` | submitted records the job as applied |
+| PUT `/api/referrals/texts` | `message?`, `follow_up?` | answers with both texts only |
 
 ## Applications
 

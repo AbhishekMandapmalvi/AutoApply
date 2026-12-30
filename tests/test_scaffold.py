@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "static" / "locales"
 AREAS = (
     "common", "watchlist", "postings", "postings-filters", "monitor", "reports", "needs-answer",
-    "stored-info", "legal", "ready-queue", "resume",
+    "stored-info", "legal", "ready-queue", "resume", "referrals",
     "dashboard",
 )
 NEW_SCREENS = ("watchlist", "postings", "needs-answer", "stored-info", "queue")
@@ -50,7 +50,7 @@ ROOTS = {
 NEW_TABLES = {
     "watched_companies", "postings", "answers", "answer_aliases", "legal_approvals",
     "posting_questions", "posting_coverage", "coverage_gaps", "application_queue",
-    "evidence", "account_sessions", "app_kv",
+    "evidence", "account_sessions", "app_kv", "referral_people", "referrals", "referral_asks",
 }
 ENDPOINTS = [
     ("GET", "/api/watchlist"), ("POST", "/api/watchlist"), ("PATCH", "/api/watchlist/1"),

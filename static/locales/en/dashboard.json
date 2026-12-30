@@ -16,7 +16,9 @@
     "review_jobs": "New jobs match what you are looking for.",
     "review_jobs_action": "See new jobs",
     "apply": "Applications are ready. Check each one and send it.",
-    "apply_action": "Apply now"
+    "apply_action": "Apply now",
+    "referral": "Someone may be able to refer you. Ask before you apply.",
+    "referral_action": "See referrals"
   },
   "period": {
     "label": "Filter by date",

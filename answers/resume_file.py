@@ -91,6 +91,26 @@ def _docx_opens(data: bytes) -> bool:
     return True
 
 
+def read_text(path: Path) -> str:
+    """The words of a resume, only to compare them with a job. Empty if none can be read."""
+    try:
+        if path.suffix.lower() == ".pdf":
+            from pypdf import PdfReader
+
+            reader = PdfReader(path)
+            if reader.is_encrypted:
+                reader.decrypt("")
+            return "\n".join(page.extract_text() or "" for page in reader.pages)
+        from docx import Document
+
+        document = Document(str(path))
+        cells = (cell.text for table in document.tables for row in table.rows for cell in row.cells)
+        return "\n".join([*(p.text for p in document.paragraphs), *cells])
+    except Exception as e:      # the libraries raise many types on damaged files
+        logger.info("The text of the resume could not be read: %s", type(e).__name__)
+        return ""
+
+
 def save_upload(data_dir: Path, name: str, data: bytes) -> Path:
     """Check and keep the file. Each different file has its own folder, so the resume an
     earlier application was sent with is never overwritten. UploadRefused, OSError."""

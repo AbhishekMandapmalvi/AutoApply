@@ -21,6 +21,7 @@ const CARDS = {
 const STEPS = {
   add_company: () => switchScreen('watchlist'),
   add_resume: () => switchScreen('resume'),
+  referral: () => switchScreen('queue'),
   apply: () => switchScreen('queue'),
   answer_questions: () => switchScreen('needs-answer'),
   review_jobs: () => { showNewOnly(); switchScreen('postings'); },

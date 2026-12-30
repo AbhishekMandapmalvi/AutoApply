@@ -66,7 +66,12 @@
     "internal_error": "Internal server error.",
     "not_implemented": "This feature is not available yet.",
     "company_limit": "This company's application limit is reached. Go ahead for one job under Apply.",
-    "no_job_to_add": "No job of this company can be added to the queue."
+    "no_job_to_add": "No job of this company can be added to the queue.",
+    "referral_waiting": "You asked someone about this job. Choose \"Apply without it\" first.",
+    "referral_link": "Apply through your referral link: choose Apply in my browser.",
+    "referral_state": "This is no longer possible for this job.",
+    "referral_two_asked": "You already asked two people about this job.",
+    "referral_too_many": "Too many people are saved for this company. Remove one first."
   },
   "reason": {
     "workday_from_m6": "Workday support is planned for a later release.",

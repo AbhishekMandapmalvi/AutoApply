@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterable
 from typing import Any
 
-from answers import shared
+from answers import referral, shared
 from answers.coverage import (
     LOCATION_QUALIFIER,
     CoverageService,
@@ -87,4 +87,5 @@ def _can_keep(question: Question) -> bool:
     if question.field_type == FieldType.SINGLE_SELECT and len(question.options) < 2:
         return False
     return not (_is_acknowledgement(question) or shared.differs_per_job(question)
+                or referral.asks_who(question)
                 or (LOCATION_QUALIFIER not in question.label and _depends_on_location(question)))
