@@ -11,6 +11,10 @@ been submitted with this version yet. Greenhouse filling was checked on one real
 and nothing sent. Confirmation recognition is unverified.
 
 ### Added
+- The Apply queue puts the jobs that fit your resume best first and says why: skills, years asked, age and visa
+  sponsorship, compared on your computer. (#256)
+- Ask for a referral before applying: up to three suggested jobs a day, LinkedIn search links that you open, your own
+  message template, reminders, and referral links or names used for that one job. (#256)
 - The application form is shown inside the Apply page: check it, correct it and press Submit without leaving
   the tab. **Show as a window** brings up the browser window. (#252)
 - Watch companies on Greenhouse, Ashby, Lever and Workday, with scoring, postings screen and

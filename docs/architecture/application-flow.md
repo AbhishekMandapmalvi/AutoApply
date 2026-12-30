@@ -43,7 +43,8 @@ The app never presses Submit. States and transitions are in
 | `core/request_guard.py` | The only way out for monitoring requests |
 | `core/filter.py` | Scoring |
 | `answers/` | Stored answers, matching, legal approvals, coverage |
-| `applyflow/` | Queue, browser, Greenhouse preparer, answer sheet, confirmation and evidence |
+| `core/resume_fit.py` | How well a job fits the resume |
+| `applyflow/` | Queue, ranking, referrals, browser, Greenhouse preparer, answer sheet, confirmation and evidence |
 | `routes/` | HTTP API ([reference](../api/endpoints.md)) |
 | `db/` | SQLite stores |
 | `shell/` | Desktop window and tray (frozen) |

@@ -21,6 +21,8 @@ from applyflow.gate import create_gate
 from applyflow.helper import HelperService
 from applyflow.limits import ApplicationLimits
 from applyflow.queue_service import QueueService
+from applyflow.ranking import JobRanking
+from applyflow.referrals import Referrals
 from config import settings
 from core import filter as job_filter
 from core.clock import SystemClock
@@ -32,6 +34,7 @@ from db.applications_store import ApplicationsStore
 from db.coverage_store import CoverageStore
 from db.postings_store import PostingsStore
 from db.queue_store import QueueStore
+from db.referrals_store import ReferralsStore
 from db.watchlist_store import WatchlistStore
 from monitor.models import Platform
 from monitor.poller import Poller
@@ -80,6 +83,8 @@ class Services:
     queue: QueueService
     answer_sheet: AnswerSheetService
     helper: HelperService
+    ranking: JobRanking
+    referrals: Referrals
     resolve_worker: Worker
     coverage_worker: Worker
     queue_worker: Worker
@@ -161,6 +166,20 @@ def build_services() -> Services:
     )
     browser = BrowserSession()
     queue_store = QueueStore(db_path)
+    ranking = JobRanking(db_path, resume, answers)
+    referrals_store = ReferralsStore(db_path)
+
+    def priority() -> dict[int, int]:
+        """Which waiting jobs take the places left under a company's limit."""
+        scores = {item_id: fit.score for item_id, fit in ranking.fits().items()}
+        # Someone was asked about these: their place must not go to another job.
+        return scores | {item_id: 1000 for item_id in referrals_store.waiting()}
+
+    limits = ApplicationLimits(db_path, priority=priority)
+    referrals = Referrals(
+        store=referrals_store, queue_store=queue_store, fits=ranking.fits, holds=limits.holds,
+        answers=answers, coverage=coverage, config_loader=load, bus=bus,
+    )
     queue = QueueService(
         store=queue_store, postings=postings, watchlist=watchlist, coverage=coverage,
         coverage_store=coverage_store, legal=legal, resume=resume,
@@ -171,14 +190,14 @@ def build_services() -> Services:
         human_check=_plugin("applyflow.human_check", "detect_human_check"),
         apply_method=lambda: settings.apply_method(load()),
         app_can_fill=settings.app_can_fill,
-        limits=ApplicationLimits(db_path),
+        limits=limits, referrals=referrals, rank=priority,
         learn=FirstAnswers(answers, coverage, bus).save,
     )
     helper = HelperService(queue, FirstAnswers(answers, coverage, bus).save)
     answer_sheet = AnswerSheetService(
         store=queue_store, postings=postings, coverage_store=coverage_store,
         coverage=coverage, legal=legal, resume=resume, answers=answers,
-        applications=applications,
+        applications=applications, referrals=referrals,
     )
 
     def resolve_pending() -> None:
@@ -190,7 +209,12 @@ def build_services() -> Services:
 
     resolve_worker = Worker("resolve", resolve_pending, interval=300)
     coverage_worker = Worker("coverage", coverage.refresh_all, interval=300)
-    queue_worker = Worker("queue-refresh", queue.refresh, interval=60)
+
+    def refresh_queue() -> None:
+        queue.refresh()
+        referrals.pick()
+
+    queue_worker = Worker("queue-refresh", refresh_queue, interval=60)
 
     rescorer = Rescorer(postings, load, bus)
 
@@ -210,6 +234,7 @@ def build_services() -> Services:
         coverage_store=coverage_store, coverage=coverage, resume=resume,
         importer=AnswersImporter(answers, load), resolver=resolver, poller=poller,
         monitor=monitor, browser=browser, evidence=evidence, queue_store=queue_store,
-        queue=queue, answer_sheet=answer_sheet, helper=helper, resolve_worker=resolve_worker,
+        queue=queue, answer_sheet=answer_sheet, helper=helper, ranking=ranking, referrals=referrals,
+        resolve_worker=resolve_worker,
         coverage_worker=coverage_worker, queue_worker=queue_worker, rescorer=rescorer,
     )

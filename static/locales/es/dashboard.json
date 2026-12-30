@@ -16,7 +16,9 @@
     "review_jobs": "Hay ofertas nuevas que coinciden con lo que buscas.",
     "review_jobs_action": "Ver ofertas nuevas",
     "apply": "Hay solicitudes listas. Revisa cada una y envíala.",
-    "apply_action": "Solicitar ahora"
+    "apply_action": "Solicitar ahora",
+    "referral": "Quizá alguien pueda recomendarte. Pregunta antes de postular.",
+    "referral_action": "Ver recomendaciones"
   },
   "period": {
     "label": "Filtrar por fecha",

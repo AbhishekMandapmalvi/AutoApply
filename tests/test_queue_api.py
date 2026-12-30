@@ -35,7 +35,9 @@ def svc(tmp_path):
 def client(svc):
     app = Flask(__name__)
     app.register_blueprint(queue_bp)
-    app.extensions["autoapply"] = SimpleNamespace(queue=svc, queue_store=svc.store)
+    app.extensions["autoapply"] = SimpleNamespace(
+        queue=svc, queue_store=svc.store, ranking=SimpleNamespace(fits=dict),
+        referrals=SimpleNamespace(notes=dict))
     return app.test_client()
 
 

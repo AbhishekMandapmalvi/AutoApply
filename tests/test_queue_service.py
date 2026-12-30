@@ -78,7 +78,7 @@ class FakeStore:
     def active(self):
         return next(iter(self.list_items(ACTIVE_STATES)), None)
 
-    def next_prepared(self, wanted=None):
+    def next_prepared(self, wanted=None, rank=None):
         return next((i for i in self.list_items([S.PREPARED])
                      if wanted is None or wanted(i)), None)
 

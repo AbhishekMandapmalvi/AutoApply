@@ -15,12 +15,14 @@ from routes.common import services
 dashboard_bp = Blueprint("dashboard", __name__)
 
 
-def _next_step(svc, waiting: int, ready: int, new: int) -> str | None:
+def _next_step(svc, waiting: int, ready: int, new: int, referrals: int) -> str | None:
     """The one thing to do next, or None: set up first, then whatever is closest to being sent."""
     if not svc.watchlist.list_all():
         return "add_company"
     if not svc.resume.available():
         return "add_resume"
+    if referrals:
+        return "referral"
     if ready:
         return "apply"
     if waiting:
@@ -38,7 +40,9 @@ def dashboard():
     queue = svc.queue_store.counts()
     # Applications held by a company's limit have their own section on the queue screen.
     limits = svc.queue.limits
-    held = svc.queue_store.prepared_ids() & set(limits.holds()) if limits else set()
+    held = set(limits.holds()) if limits else set()
+    # Nor are those that wait for a referral.
+    held = svc.queue_store.prepared_ids() & (held | svc.referrals.waiting())
     ready = queue[ItemState.PREPARED.value] - len(held)
     return jsonify({
         "new_postings": new,
@@ -46,5 +50,5 @@ def dashboard():
         "legal_texts": legal,
         "ready": ready,
         "applied_week": app_state.db.count_applications_this_week() if app_state.db else 0,
-        "next_step": _next_step(svc, questions + legal, ready, new),
+        "next_step": _next_step(svc, questions + legal, ready, new, svc.referrals.to_do()),
     })

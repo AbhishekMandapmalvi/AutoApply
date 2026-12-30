@@ -8,6 +8,7 @@ import { apiJson, subscribe } from './live.js';
 import * as sheet from './answer-sheet.js';
 import * as liveView from './live-view.js';
 import * as helperView from './helper-view.js';
+import * as referrals from './referrals.js';
 
 const WAITING_STATES = ['preparing', 'ready', 'submitted', 'prepared', 'failed', 'unknown'];
 const LIMIT = 200;
@@ -24,7 +25,7 @@ const SECTIONS = [
 
 // Buttons per state (SAD section 3 says which transitions are allowed).
 const ACTIONS = {
-  prepared: ['open', 'dismiss'],
+  prepared: ['open', 'referral', 'dismiss'],
   preparing: [],
   ready: ['submitted', 'release', 'applied', 'not_applied', 'dismiss'],
   submitted: ['applied', 'not_applied', 'unsure'],
@@ -98,7 +99,7 @@ export function init() {
       announce, showError, applied: afterApplied,
       ask: (id, open) => { sheet.remember(id, open ? 'ask' : null); load(); },
       own: item => runOwn('own', item),
-    }));
+    }), referrals.init({ announce, showError, reload: load }));
 
   for (const { name } of SECTIONS) {
     const section = el('section', 'ready-queue-section hidden');
@@ -135,7 +136,7 @@ async function afterApplied(stillOpen, wait) {
   await load();
   if (!root.querySelector('#ready-queue-auto').checked) return;
   await new Promise(done => setTimeout(done, wait));
-  const next = shown.find(item => item.state === 'prepared' && !item.hold && sheet.helper(item));
+  const next = shown.find(item => item.state === 'prepared' && !item.hold && !waits(item) && sheet.helper(item));
   if (next && stillOpen()) await helperView.open(next);
 }
 
@@ -158,6 +159,7 @@ export async function load() {
     return;
   }
   if (mine !== sequence) return;
+  referrals.load();
   if (loadFailed) {
     loadFailed = false;
     showError('');
@@ -180,13 +182,19 @@ function announceChanges(items) {
   known = new Map(items.map(item => [item.id, item.state]));
 }
 
+/** Someone was asked for a referral: the panel above the queue shows this job. */
+function waits(item) {
+  return item.state === 'prepared' && !!item.referral && item.referral.state === 'waiting';
+}
+
 function render(items, counts) {
   const focus = rememberFocus();
-  const heldCount = items.filter(item => item.state === 'prepared' && item.hold).length;
+  const askedCount = items.filter(waits).length;
+  const heldCount = items.filter(item => item.state === 'prepared' && item.hold && !waits(item)).length;
   for (const { name, states, held } of SECTIONS) {
     const section = root.querySelector(`[data-section="${name}"]`);
     const list = section.querySelector('ul');
-    const wanted = items.filter(item => states.includes(item.state)
+    const wanted = items.filter(item => states.includes(item.state) && !waits(item)
       && (held === undefined || !!item.hold === held));
     const rows = new Map([...list.children].map(row => [Number(row.dataset.id), row]));
     wanted.forEach((item, index) => {
@@ -199,7 +207,7 @@ function render(items, counts) {
     section.classList.toggle('hidden', !wanted.length);
 
     let total = states.reduce((sum, state) => sum + (counts[state] || 0), 0);
-    if (held !== undefined) total = held ? heldCount : total - heldCount;
+    if (held !== undefined) total = held ? heldCount : total - heldCount - askedCount;
     const more = section.querySelector('.ready-queue-more');
     more.textContent = t('ready-queue.more', { shown: wanted.length, total });
     more.classList.toggle('hidden', total <= wanted.length);
@@ -237,7 +245,7 @@ function fillRow(row, item) {
       // A held item is not "Ready".
       `ready-queue.state.${item.hold && item.state === 'prepared' ? 'held' : item.state}`),
   );
-  const parts = [title, meta];
+  const parts = [title, meta, ...fitParts(item), ...referralParts(item)];
 
   if (item.state === 'ready') parts.push(translated('p', '', 'ready-queue.hint_ready'));
   if (item.state === 'submitted') parts.push(translated('p', '', 'ready-queue.hint_submitted'));
@@ -265,7 +273,7 @@ function fillRow(row, item) {
   }
 
   const actions = el('div', 'ready-queue-actions');
-  for (const [action, key, primary] of sheet.actions(item, ACTIONS[item.state] || [])) {
+  for (const [action, key, primary] of sheet.actions(item, ownActions(item))) {
     const node = button(primary ? 'btn-primary' : 'btn-ghost', action, key);
     // Several rows have the same button text; name the job for screen readers.
     node.setAttribute('aria-describedby', titleId);
@@ -278,6 +286,44 @@ function fillRow(row, item) {
   parts.push(...sheet.parts(item));
   if (openEvidence.has(item.id)) parts.push(openEvidence.get(item.id));
   row.replaceChildren(...parts);
+}
+
+function ownActions(item) {
+  const list = ACTIONS[item.state] || [];
+  if (item.state !== 'prepared' || !item.referral) return list;
+  // It was asked about already; a referral can be taken back.
+  return list.flatMap(action => (action !== 'referral' ? [action]
+    : item.referral.state === 'referred' ? ['drop-referral'] : []));
+}
+
+/** How well the job fits, with the reasons (#256). */
+function fitParts(item) {
+  const fit = item.fit;
+  if (!fit) return [];
+  const line = el('p', `ready-queue-fit ready-queue-fit-${fit.level}`);
+  line.append(el('strong', '', t(`ready-queue.fit.${fit.level}`, { score: fit.score })));
+  const reasons = [];
+  const say = (key, values) => reasons.push(t(`ready-queue.fit.${key}`, values));
+  if (fit.years_asked) {
+    say(`years_${fit.years_of}`, { asked: fit.years_asked, have: fit.years_have });
+  }
+  if (fit.sponsorship !== 'unstated') say(`sponsorship_${fit.sponsorship}`);
+  if (fit.have.length) say('have', { skills: fit.have.join(', ') });
+  if (fit.missing.length) say('missing', { skills: fit.missing.join(', ') });
+  if (fit.age_days !== null) {
+    say(fit.age_days < 1 ? 'today' : fit.age_days === 1 ? 'yesterday' : 'age', { days: fit.age_days });
+  }
+  line.append(` ${reasons.join(' ')}`);
+  return [line];
+}
+
+function referralParts(item) {
+  const referral = item.state === 'prepared' ? item.referral : null;
+  if (!referral || referral.state === 'waiting') return [];
+  if (referral.state === 'open') return [translated('p', 'ready-queue-fit', 'referrals.row.open')];
+  const by = { name: referral.by || t('referrals.someone') };
+  return [['link', referral.link], ['name', referral.name_agreed]].filter(([, on]) => on)
+    .map(([kind]) => el('p', 'ready-queue-referral', t(`referrals.row.${kind}`, by)));
 }
 
 function day(value) {
@@ -328,7 +374,8 @@ async function onClick(event) {
     await runOwn(action, shown.find(item => item.id === id));
     return;
   }
-  const inPage = shown.filter(item => item.state === 'prepared' && !item.hold && sheet.helper(item));
+  const inPage = shown.filter(item => item.state === 'prepared' && !item.hold && !waits(item)
+    && sheet.helper(item));
   if (action === 'helper' || (action === 'open-next' && inPage.length)) {
     const item = action === 'helper' ? inPage.find(entry => entry.id === id) : inPage[0];
     if (!item) return;
@@ -342,8 +389,8 @@ async function onClick(event) {
     return;
   }
   if (action === 'open' || action === 'open-next') {
-    // "Open next" takes the newest posting the app window applies to and no limit holds.
-    const prepared = shown.filter(item => item.state === 'prepared' && !item.hold);
+    // "Open next" takes the best fit the app window applies to and no limit holds.
+    const prepared = shown.filter(item => item.state === 'prepared' && !item.hold && !waits(item));
     const next = action === 'open'
       ? prepared.find(item => item.id === id) : prepared.find(sheet.appBrowser);
     if (action === 'open-next' && !next && prepared.length) {
@@ -373,6 +420,10 @@ async function onClick(event) {
     if (!window.confirm(t('ready-queue.confirm.override_limit',
       { ...item.hold, company: item.company, when: day(item.hold.until) }))) return;
     body = { confirm: true };
+  } else if (action === 'drop-referral') {
+    if (!window.confirm(t('referrals.drop_confirm'))) return;
+    url = `/api/referrals/${shown.find(entry => entry.id === id).referral.id}/end`;
+    body = { reason: 'without' };
   } else if (action === 'retry') {
     if (row.dataset.state === 'unknown' && !window.confirm(t('ready-queue.confirm.retry'))) return;
   } else if (action === 'dismiss') {
@@ -382,8 +433,10 @@ async function onClick(event) {
   pending = true;
   root.setAttribute('aria-busy', 'true');
   showError('');
+  let done = false;
   try {
     const result = await apiJson(url, { method: 'POST', body });
+    done = true;
     if (action === 'refresh') {
       announce(t('ready-queue.announce.added', { count: (result && result.added) || 0 }));
     }
@@ -394,6 +447,7 @@ async function onClick(event) {
     root.removeAttribute('aria-busy');
   }
   await load();
+  if (action === 'referral' && done) await referrals.show(id);
 }
 
 function closeEvidence(id) {

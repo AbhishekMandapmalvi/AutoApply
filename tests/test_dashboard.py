@@ -96,7 +96,8 @@ def test_dashboard_numbers_and_next_step(env, app_db, monkeypatch):
         coverage_store=SimpleNamespace(open_gaps=lambda: [{}, {}]),
         legal=SimpleNamespace(list_needed=lambda status: [1] if status == "pending" else []),
         watchlist=SimpleNamespace(list_all=lambda: companies),
-        resume=SimpleNamespace(available=lambda: resume[0]))
+        resume=SimpleNamespace(available=lambda: resume[0]),
+        referrals=SimpleNamespace(waiting=set, to_do=lambda: 0))
     app = Flask(__name__)
     app.register_blueprint(dashboard_bp)
     app.extensions["autoapply"] = svc

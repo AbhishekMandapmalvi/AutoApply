@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -74,7 +74,7 @@ def stated_limit(description: str) -> str | None:
     return None
 
 
-def _when(value: str | None) -> datetime | None:
+def when(value: str | None) -> datetime | None:
     try:
         parsed = datetime.fromisoformat((value or "").strip())
     except ValueError:
@@ -105,17 +105,20 @@ class _Company:
 
 class ApplicationLimits:
     def __init__(self, db_path: Path,
-                 now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+                 now: Callable[[], datetime] = lambda: datetime.now(UTC),
+                 priority: Callable[[], Mapping[int, int]] | None = None) -> None:
         self.db_path = db_path
         self.now = now
+        self.priority = priority        # {queue item id: how well it fits}, see ranking (#256)
 
     def holds(self) -> dict[int, Hold]:
         """{queue item id: Hold} for every item that may not be sent yet.
 
-        Prepared items take the places left, the highest score first, then the
-        newest. An item the owner overrode is never held but still takes a place.
+        Prepared items take the places left: the best fit first, then the highest
+        score, then the newest. An item the owner overrode is never held but still takes a place.
         """
         now = self.now()
+        rank = self.priority() if self.priority is not None else {}
         with connect(self.db_path) as conn:
             items = conn.execute(
                 "SELECT q.id, q.company, q.state, q.limit_override, w.name AS watched,"
@@ -145,8 +148,8 @@ class ApplicationLimits:
             prepared = [r for r in rows if r["state"] == ItemState.PREPARED]
             oldest = datetime.min.replace(tzinfo=UTC)
             prepared.sort(key=lambda r: (
-                bool(r["limit_override"]), r["score"] or 0,
-                _when(r["published_at"]) or _when(r["first_seen_at"]) or oldest, -r["id"],
+                bool(r["limit_override"]), rank.get(r["id"], 0), r["score"] or 0,
+                when(r["published_at"]) or when(r["first_seen_at"]) or oldest, -r["id"],
             ), reverse=True)
             planned = list(times)
             for row in prepared:
@@ -188,7 +191,7 @@ class ApplicationLimits:
             key = company_key(row["watched"] or row["company"])
             company = companies.setdefault(key, _Company(DEFAULT_COUNT, DEFAULT_DAYS, []))
             # An unreadable date counts as today: better to wait than to exceed.
-            applied = _when(row["applied_at"]) or now
+            applied = when(row["applied_at"]) or now
             if applied > now - timedelta(days=company.days):
                 company.times.append(applied)
         for company in companies.values():

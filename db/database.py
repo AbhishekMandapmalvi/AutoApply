@@ -249,6 +249,41 @@ CREATE TABLE IF NOT EXISTS account_sessions (
     history_json TEXT NOT NULL DEFAULT '[]'
 );
 
+-- Asking people for a referral before applying (#256). Names are personal data: never logged.
+CREATE TABLE IF NOT EXISTS referral_people (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    profile_url TEXT,
+    relation TEXT NOT NULL CHECK (relation IN ('colleague','classmate','friend','other')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_referral_people ON referral_people(company_key);
+
+CREATE TABLE IF NOT EXISTS referrals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    queue_id INTEGER NOT NULL UNIQUE REFERENCES application_queue(id) ON DELETE CASCADE,
+    state TEXT NOT NULL CHECK (state IN ('open','waiting','referred','ended')),
+    end_reason TEXT,
+    picked_on TEXT,
+    asked_at TEXT,
+    reminded_at TEXT,
+    waited_at TEXT,
+    link TEXT,
+    referrer_id INTEGER REFERENCES referral_people(id) ON DELETE SET NULL,
+    name_agreed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS referral_asks (
+    referral_id INTEGER NOT NULL REFERENCES referrals(id) ON DELETE CASCADE,
+    person_id INTEGER NOT NULL REFERENCES referral_people(id) ON DELETE CASCADE,
+    asked_at TEXT NOT NULL,
+    declined INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (referral_id, person_id)
+);
+
 CREATE TABLE IF NOT EXISTS app_kv (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL

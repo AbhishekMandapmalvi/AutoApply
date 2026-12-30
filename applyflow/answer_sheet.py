@@ -97,7 +97,7 @@ def web_url(url: str) -> str | None:
 class AnswerSheetService:
     def __init__(
         self, *, store, postings, coverage_store, coverage, legal, resume, answers,
-        applications, open_url: Callable[[str], bool] | None = None,
+        applications, referrals=None, open_url: Callable[[str], bool] | None = None,
         reveal: Callable[[Path], None] = reveal_in_folder,
     ) -> None:
         self.store = store
@@ -108,6 +108,7 @@ class AnswerSheetService:
         self.resume = resume
         self.answers = answers
         self.applications = applications
+        self.referrals = referrals      # a referral link and the referrer's name (#256)
         self.open_url = open_url
         self.reveal = reveal
 
@@ -118,7 +119,8 @@ class AnswerSheetService:
         if (item.state not in _OPENABLE
                 or self.applications.is_applied(item.platform, item.external_id)):
             raise InvalidTransition(f"{item.state}: nothing to apply to")
-        url = web_url(item.apply_url)
+        referred = self.referrals.link(item_id) if self.referrals is not None else None
+        url = web_url(referred or item.apply_url)
         if url is None:
             raise SheetError("invalid_url")
         try:
@@ -150,7 +152,7 @@ class AnswerSheetService:
             entries = self._stored_entries(item, posting)
             texts: list[dict] = []
         else:
-            entries = [self._question_entry(q, item.company, resume, found.questions)
+            entries = [self._question_entry(q, item, resume, found.questions)
                        for q in found.questions]
             texts = [self._legal_entry(item.company, x.text, x.required)
                      for x in found.legal_texts]
@@ -232,16 +234,17 @@ class AnswerSheetService:
             return None
         return {"path": str(path), "name": path.name}
 
-    def _question_entry(self, question: Question, company: str, resume: dict | None,
+    def _question_entry(self, question: Question, item: QueueItem, resume: dict | None,
                         form: tuple[Question, ...]) -> dict:
-        question = _classified(question)
+        question, company = _classified(question), item.company
         value = None
         sensitive = question.category in SENSITIVE_CATEGORIES
         if question.field_type == FieldType.FILE:
             if resume and _is_resume(question):
                 value = resume["name"]
         elif question.field_type != FieldType.UNSUPPORTED:
-            result = self.coverage.resolve(question, company, form)
+            result = (self.referrals.resolve(item, question, form) if self.referrals is not None
+                      else self.coverage.resolve(question, company, form))
             if result.status == MatchStatus.FILLED:
                 value = _display(question, result.value)
                 sensitive = sensitive or self._sensitive_answer(result)

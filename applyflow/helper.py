@@ -109,7 +109,7 @@ class HelperService:
         form = questions.questions if questions else ()
         request = PrepareRequest(
             item=item, url=url, resume_path=self.queue.resume.path(),
-            resolve=lambda q: self.queue.coverage.resolve(q, item.company, form),
+            resolve=lambda q: self.queue.resolve(item, q, form),
             is_approved=lambda text: (
                 self.queue.legal.require(item.company, text).status == "approved"),
             is_allowed=lambda address: True, questions=questions,
@@ -196,6 +196,8 @@ class HelperService:
         item = self.queue.store.get(item_id)
         if not self.queue.app_can_fill(item.platform, item.apply_url):
             raise QueueError("employer_hosted")
+        if self.queue.referrals is not None and self.queue.referrals.link(item_id):
+            raise QueueError("referral_link")
         if (item.state != ItemState.PREPARED
                 or self.queue.applications.is_applied(item.platform, item.external_id)):
             raise InvalidTransition(f"{item.state}: nothing to apply to")
