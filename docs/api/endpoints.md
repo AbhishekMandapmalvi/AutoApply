@@ -243,7 +243,7 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 
 | Method and path | Response |
 |---|---|
-| GET `/api/dashboard` | `new_postings`, `questions`, `legal_texts`, `ready`, `needs_signin`, `applied_week`, `next_step` (`add_company`, `add_resume`, `answer_questions` or null) |
+| GET `/api/dashboard` | `new_postings`, `questions`, `legal_texts`, `ready`, `needs_signin`, `applied_week`, `next_step` (`add_company`, `add_resume`, `apply`, `answer_questions`, `review_jobs` or null) |
 
 ## Analytics and feed
 

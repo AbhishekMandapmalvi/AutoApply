@@ -1,6 +1,6 @@
 # Configuration
 
-Settings are on the **Settings** screen and saved in `config.json` in the data folder
+Settings open from the **Settings** button at the top right and are saved in `config.json` in the data folder
 (`.autoapply` in your home directory). Click **Save Settings** after changing them.
 
 | Section | Setting | Notes |
@@ -12,22 +12,22 @@ Settings are on the **Settings** screen and saved in `config.json` in the data f
 
 ## Set elsewhere
 
-- **Your details and answers**: [Stored info](stored-information.md).
-- **Which jobs match**: **Postings → Which jobs match**. Every posting is [scored](scoring.md) against it.
+- **Your details and answers**: [My info](stored-information.md).
+- **Which jobs match**: **Jobs → Which jobs match**. Every job is [scored](scoring.md) against it.
 
 | Setting | Notes |
 |---|---|
-| Job titles, locations, remote only, minimum salary | Used to score postings |
-| Keywords to include / exclude | Exclude: such postings never match |
-| Companies to Skip | Their postings never match |
+| Job titles, locations, remote only, minimum salary | Used to score jobs |
+| Keywords to include / exclude | Exclude: such jobs never match |
+| Companies to Skip | Their jobs never match |
 | Minimum Match Score | 0 to 100, default 75 |
 
-The filters below it on **Postings** then narrow the matching jobs; see [Monitoring](monitoring.md).
+The filters below it on **Jobs** then narrow the matching jobs; see [Monitoring](monitoring.md).
 
-Your resume is set on [Resume](resume.md).
+Your resume is set under [My info → Resume](resume.md).
 
-Where you apply, per platform, is set on **Apply queue → Where to apply, per platform**. See
-[Ready queue](ready-queue.md).
+Where you apply, per platform, is set on **Apply → Where to apply, per platform**. See
+[Apply](ready-queue.md).
 
 Settings in `config.json` only: `monitor.jitter_minutes` (random offset between checks, default
 15). Settings saved by older versions (schedule, apply mode, daily limit, platforms) are ignored.

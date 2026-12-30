@@ -30,9 +30,9 @@ watched. "Not monitored (site rules)" is final: the app will not work around it.
 
 ## A posting is not in the apply queue
 
-- Check **Needs answers** for unanswered questions and legal texts.
-- A guessed job board must be confirmed on **Companies**.
-- Upload your resume on **Resume**.
+- Check **Questions** for unanswered questions and legal texts.
+- A guessed job board must be confirmed under **Jobs → Companies**.
+- Upload your resume under **My info → Resume**.
 - Already applied or dismissed jobs are not queued.
 - Choose **Check for new**.
 

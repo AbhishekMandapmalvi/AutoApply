@@ -5,7 +5,7 @@ boards for new companies.
 
 ## Add a company
 
-**Companies → Add a company**. Enter a name, a careers page address, or both. Addresses that name
+**Jobs → Companies → Add a company**. Enter a name, a careers page address, or both. Addresses that name
 a board work best:
 
 | Platform | Example address |
@@ -40,15 +40,15 @@ The **Platform split** at the bottom counts your companies by platform.
 
 Each company is checked 4 times a day by default (**Settings → Checks per Day**, 1 to 24), only
 while the app is running and the computer is awake. A check missed meanwhile runs afterwards.
-The **Job monitoring** card on the Dashboard has **Pause monitoring** (stays paused after a
+The **Job monitoring** card on Home has **Pause monitoring** (stays paused after a
 restart), **Check now** and a **Check schedule** showing the last and next check per company.
 
 A posting is closed after it is missing from two successful checks in a row. A failed check
 changes nothing.
 
-## Postings
+## Jobs
 
-**Postings** lists open jobs that match your preferences, the most recently published first (a
+**Jobs** lists open jobs that match your preferences, the most recently published first (a
 job with no publication date counts from when the app first saw it). A job is marked **New** only
 if it appeared after the company's first check; **New only** shows just those.
 
@@ -72,7 +72,7 @@ name and press Enter to add it.
   New York shows New York and all of Canada.
 
 **The filters count everywhere.** The app only asks questions, shows legal texts and prepares
-applications for matching jobs that fit them, and the Dashboard counts only those. This includes the
+applications for matching jobs that fit them, and Home counts only those. This includes the
 role name and the company, so clear a quick search when you are done. Prepared applications that no
 longer fit leave the apply queue and return when you change the filter back; one you have open in
 the app's browser stays.
