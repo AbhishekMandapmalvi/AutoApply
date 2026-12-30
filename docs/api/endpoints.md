@@ -186,7 +186,7 @@ Live view of the open form, over the Socket.IO connection (refused without the t
 
 | Method and path | Body | Response |
 |---|---|---|
-| GET `/api/apply-method` | | `{"method" (own_browser or app_browser), "explained": bool}`, for hosted Greenhouse forms, the only ones the app fills |
+| GET `/api/apply-method` | | `{"method" (own_browser, app_browser or helper), "explained": bool}`, for hosted Greenhouse forms, the only ones the app fills |
 | PUT `/api/apply-method` | `method` | same; 400 `invalid_value`; 409 `config_not_found` |
 | POST `/api/apply-method/explained` | | same; the owner has read the risk |
 | GET `/api/queue/<id>/answer-sheet` | | `item_id`, `apply_url`, `questions_known`, `entries`, `legal_texts`, `resume` (`path`, `name`, or null) |
@@ -194,6 +194,19 @@ Live view of the open form, over the Socket.IO connection (refused without the t
 | POST `/api/queue/<id>/answer-sheet/answer` | `value`, and `field_name` (a question of the form) or `question` (free text) | the saved entry; stored for the item's company; 400 `invalid_value` |
 | POST `/api/queue/<id>/answer-sheet/applied` | | `{"id", "state"}` |
 | POST `/api/answer-sheet/resume/show` | | `{"shown": true}`; 409 `folder_not_opened`, `resume_not_set` |
+
+### Helper extension
+
+Called by the Apply page; the extension has no token. All: 409 `employer_hosted`, `invalid_transition`,
+`resume_not_set`; 400 `invalid_value`, also when `url` is not this posting's own form.
+
+| Method and path | Body | Response |
+|---|---|---|
+| GET `/api/helper` | | `folder`: the extension to load in the browser |
+| POST `/api/queue/<id>/helper/start` | | `item_id`, `url`, `title`, `company`, `resume` (file name); 409 `company_limit` |
+| POST `/api/queue/<id>/helper/answers` | `url`, `fields` (as found on the form) | `actions` (`id`, `do`: text, tick, boxes, choose, resume or place), `left` (required fields for the owner), `keep` (fields to read when the owner submits) |
+| POST `/api/queue/<id>/helper/place` | `field`, `labels` (suggestions shown) | `label`, or null |
+| POST `/api/queue/<id>/helper/finished` | `url`, `text` of the page after the form, `typed` | `{"applied": bool}`; true: recorded with that text as proof |
 
 An entry: `label`, `value`, `answered`, `required`, `sensitive`, and for a legal acknowledgement
 `approval` and `text`. An unanswered one that can be stored also has `field_name`, `field_type` and

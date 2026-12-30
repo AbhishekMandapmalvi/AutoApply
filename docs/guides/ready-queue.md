@@ -36,7 +36,7 @@ The queue lists the most recently published jobs first, and **Open next** takes 
 ## Choosing where to apply
 
 The app fills only forms hosted by Greenhouse. **Greenhouse forms**, at the top of the queue, sets who
-fills them: **The app's browser** (the default) or **My own browser**. All other forms, on Ashby, Lever
+fills them: **The app's browser** (the default), **My own browser, filled in by the helper**, or **My own browser**. All other forms, on Ashby, Lever
 and Workday too, always open in your own browser, with an answer sheet to copy from.
 
 Filling has not yet been proven with a real submission: check every field. The first time you use the
@@ -58,6 +58,26 @@ A job whose form is on the employer's own site always uses your browser.
    me later**.
 
 The app cannot see your browser. It records only what you say.
+
+## Apply with the helper
+
+The helper is a small extension for Chrome or Edge. The employer's own form appears on the Apply page and is
+filled in there, in the browser you use every day. No separate, software-controlled browser is involved.
+
+Add it once: choose **My own browser, filled in by the helper**; the page then shows the steps and the folder.
+Browsers show a note about extensions in developer mode; that is expected for one that is not from their store.
+After an update of AutoApply, press the reload arrow of the helper on the extensions page.
+
+1. Choose **Open the form here**, or **Open next**.
+2. Wait until the page says how many answers were filled in. What is left for you is listed above the form.
+3. Check every field, solve any human check, and press the form's Submit button. The helper never does. If the
+   site asks for a code from your email, type it in; it is not read or saved.
+4. A recognised confirmation is recorded with its text, without a screenshot. Otherwise answer **Did you apply?**.
+
+The helper works only on Greenhouse forms inside this page. It asks for no other sites, stores nothing, and gets
+its answers from the app while the form is open. It does not hide that a script filled in the form. No real
+application has been sent with it yet. Some employers do not allow their form inside another page: use
+**Apply in my browser** for those.
 
 ## Apply in the app's browser
 
@@ -88,7 +108,7 @@ If the app cannot use the page, it suggests applying in your own browser.
 
 Only one of these:
 
-- **A confirmation page** the app recognised. The recognition patterns have not been checked on
+- **A confirmation page** the app or the helper recognised. The recognition patterns have not been checked on
   any real submission, so it may well miss yours.
 - **Your statement**: **Mark as applied**, **Yes, I applied**, **Mark applied** on Jobs, or
   setting the status to Applied on **Applied**.

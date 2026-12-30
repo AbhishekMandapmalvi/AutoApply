@@ -68,11 +68,12 @@
     "show": "Hoja de respuestas",
     "title": "Hoja de respuestas",
     "settings": "Formularios de Greenhouse",
-    "settings_hint": "Navegador de la app: la app rellena el formulario y tú pulsas Enviar. Tu navegador: copias las respuestas de la hoja de respuestas. Los demás formularios siempre se abren en tu navegador.",
+    "settings_hint": "Navegador de la app: la app rellena el formulario y tú pulsas Enviar. Ayudante: el formulario se rellena en esta página, en tu propio navegador. Tu navegador: copias las respuestas de la hoja de respuestas. Los demás formularios siempre se abren en tu navegador.",
     "unproven": "El relleno de formularios de Greenhouse aún no se ha comprobado con un envío real. Revisa cada campo antes de pulsar Enviar.",
     "method": {
       "own_browser": "Mi propio navegador",
-      "app_browser": "El navegador de la app"
+      "app_browser": "El navegador de la app",
+      "helper": "Mi propio navegador, con el ayudante"
     },
     "risk": "La app controlaría la ventana del navegador. Algunos sitios detectan navegadores automatizados y pueden marcar tu solicitud como spam o rechazarla, aunque pulses Enviar tú mismo. La app no lo oculta. Postular en tu propio navegador lo evita. ¿Usar el navegador de la app?",
     "unknown_questions": "No se pudieron leer de antemano las preguntas de este formulario. Estos son tu perfil y tus respuestas guardadas; revisa si el formulario pide algo más.",
@@ -127,5 +128,29 @@
     "file": "Para elegir otro archivo, pulsa Mostrar en una ventana.",
     "lost": "Se perdió la conexión con la app. El formulario sigue abierto.",
     "enter": "Escribir en el formulario"
+  },
+  "helper": {
+    "open": "Abrir el formulario aquí",
+    "note": "El ayudante es una extensión para tu propio navegador. Rellena el formulario de la empresa en esta página y tú pulsas Enviar. Es nuevo: aún no se ha enviado ninguna solicitud real con él, así que revisa cada campo.",
+    "install": "Añade el ayudante de AutoApply a tu navegador",
+    "install_why": "Se hace una sola vez, en Chrome o Edge. El ayudante solo funciona con formularios de Greenhouse mostrados en esta página. No guarda nada y nunca pulsa Enviar.",
+    "step_page": "Abre chrome://extensions en una pestaña nueva (edge://extensions en Edge).",
+    "step_mode": "Activa el modo de desarrollador.",
+    "step_load": "Pulsa \"Cargar descomprimida\" y elige esta carpeta:",
+    "step_reload": "Vuelve y recarga esta página.",
+    "copy_folder": "Copiar la carpeta",
+    "close": "Cerrar",
+    "frame": "Formulario de solicitud: {title} en {company}",
+    "loading": "Abriendo el formulario…",
+    "filling": "Rellenando el formulario…",
+    "filled": "Se rellenaron {count} respuestas. Revísalas y pulsa Enviar en el formulario.",
+    "filled_left": "Se rellenaron {count} respuestas. Quedan {left} para ti:",
+    "failed": "No se pudo rellenar todo el formulario. Revisa cada campo o postula en tu navegador.",
+    "not_here": "El formulario no apareció. Puede que la empresa no lo permita en esta página. Usa \"Postular en mi navegador\".",
+    "no_form": "No hay formulario de solicitud en esta página. Puede que el puesto esté cerrado.",
+    "sent": "Pulsaste Enviar. Esperando la confirmación. Si el formulario pide un código o muestra un error, continúa allí.",
+    "unsure": "No se reconoció ninguna confirmación. Mira la página de abajo y responde en la lista si postulaste.",
+    "applied": "La empresa confirmó tu solicitud. Queda registrada.",
+    "leave": "Pulsaste Enviar, pero aún no se ha visto la confirmación. ¿Salir de este formulario?"
   }
 }

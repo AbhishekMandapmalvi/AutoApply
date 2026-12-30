@@ -141,12 +141,12 @@ class QueueService:
         or applied by hand. Returns added."""
         added = 0
         changed = False
-        app_browser = self.apply_method() == "app_browser"      # read from disk once
+        app_fills = self.apply_method() != "own_browser"        # read from disk once
         with self._lock:
             for posting in self.postings.list_actionable():
                 record = posting.record
                 platform = str(record.platform)
-                filled = app_browser and self._can_fill(platform, record.apply_url)
+                filled = app_fills and self._can_fill(platform, record.apply_url)
                 ready = ("complete",) if filled else ("complete", "unknown")
                 coverage = self.coverage_store.get(posting.id)
                 if coverage is None or coverage.status not in ready:
@@ -314,6 +314,19 @@ class QueueService:
             if item.state != ItemState.PREPARED:
                 return self.record_outcome(item_id, "applied")
             self._honour(item, self.evidence.add_owner_statement(queue_id=item_id))
+            return self.store.get(item_id)
+
+    def attached(self, item_id: int, resume: Path) -> None:
+        """The resume that the helper extension put into this item's form (#254)."""
+        self._attached[item_id] = resume
+
+    def confirmed_in_own_browser(self, item_id: int, text: str, url: str) -> QueueItem:
+        """The helper extension saw the site's confirmation in the owner's browser."""
+        with self._lock:
+            item = self.store.get(item_id)
+            if self.applications.is_applied(item.platform, item.external_id):
+                raise InvalidTransition(f"{item.state} -> applied")
+            self._honour(item, self.evidence.add_confirmation(item_id, text, url))
             return self.store.get(item_id)
 
     def retry(self, item_id: int) -> QueueItem:          # -> prepared

@@ -224,7 +224,7 @@ CREATE TABLE IF NOT EXISTS evidence (
     CHECK (queue_id IS NOT NULL OR application_id IS NOT NULL),
     CHECK (kind <> 'confirmation' OR
            (length(trim(ifnull(confirmation_text, ''))) > 0
-            AND length(ifnull(screenshot_path, '')) > 0))
+            AND length(ifnull(screenshot_path, '') || ifnull(url, '')) > 0))
 );
 
 CREATE TRIGGER IF NOT EXISTS trg_queue_applied_update
@@ -273,6 +273,34 @@ def _delete_portal_secret(domain: str) -> bool:
 # Sent applications of the last seven days (the dashboard's count and its list).
 _APPLIED_THIS_WEEK = ("datetime(applied_at) >= datetime('now', '-7 days')"
                       " AND status NOT IN ('failed', 'unknown', 'error', 'manual_required')")
+
+def _allow_proof_without_screenshot(conn: sqlite3.Connection) -> None:
+    """A confirmation seen in the owner's own browser has text and address only (#254).
+    SQLite cannot change a CHECK, so the table is rebuilt, all or nothing."""
+    table = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'evidence'").fetchone()[0]
+    strict = "length(ifnull(screenshot_path, '')) > 0"
+    if strict not in table:
+        return
+    trigger = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE name = 'trg_queue_applied_update'").fetchone()[0]
+    relaxed = table.replace(
+        strict, "length(ifnull(screenshot_path, '') || ifnull(url, '')) > 0")
+    conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        # The trigger names the table, which would stop the rename.
+        conn.execute("DROP TRIGGER trg_queue_applied_update")
+        conn.execute("ALTER TABLE evidence RENAME TO evidence_old")
+        conn.execute(relaxed)
+        conn.execute("INSERT INTO evidence SELECT * FROM evidence_old")
+        conn.execute("DROP TABLE evidence_old")
+        conn.execute(trigger)
+        conn.commit()
+    except sqlite3.Error:
+        conn.rollback()
+        raise
+    logger.info("Proof of an application no longer needs a screenshot")
+
 
 class Database:
     def __init__(self, db_path: Path) -> None:
@@ -409,6 +437,7 @@ class Database:
             "ON applications(external_id, platform) "
             "WHERE status NOT IN ('failed', 'unknown', 'error')"
         )
+        _allow_proof_without_screenshot(conn)
 
     def save_application(
         self,

@@ -14,6 +14,7 @@ const WITH_OWN = new Set(['prepared', 'ready', 'failed', 'unknown']);
 let choice = null;               // {method, explained} for the forms the app can fill
 let select = null;
 let unproven = null;
+let helperNote = null;
 let host = null;                 // {announce, showError, reload}
 const sheets = new Map();        // item id -> panel
 
@@ -49,7 +50,7 @@ function asked() {
 }
 
 /** state: 'ask' | 'later' | null (forget). */
-function remember(id, state) {
+export function remember(id, state) {
   const all = asked();
   if (state) all[id] = state;
   else delete all[id];
@@ -70,7 +71,7 @@ export function init(callbacks) {
   select = el('select', 'form-control');
   select.id = 'apply-method';
   select.disabled = true;          // until the saved choice is known
-  for (const value of ['app_browser', 'own_browser']) {
+  for (const value of ['app_browser', 'helper', 'own_browser']) {
     const option = translated('option', '', `ready-queue.sheet.method.${value}`);
     option.value = value;
     select.append(option);
@@ -80,8 +81,10 @@ export function init(callbacks) {
   hint.id = 'apply-method-hint';
   unproven = translated('p', 'apply-method-unproven', 'ready-queue.sheet.unproven');
   unproven.id = 'apply-method-unproven';
-  select.setAttribute('aria-describedby', `${unproven.id} ${hint.id}`);
-  box.append(label, select, unproven, hint);
+  helperNote = translated('p', 'apply-method-unproven', 'ready-queue.helper.note');
+  helperNote.id = 'apply-method-helper';
+  select.setAttribute('aria-describedby', `${unproven.id} ${helperNote.id} ${hint.id}`);
+  box.append(label, select, unproven, helperNote, hint);
   return box;
 }
 
@@ -99,6 +102,7 @@ export async function loadMethod() {
 function showMethod() {
   select.value = choice.method;
   unproven.classList.toggle('hidden', choice.method !== 'app_browser');
+  helperNote.classList.toggle('hidden', choice.method !== 'helper');
 }
 
 /** Show the risk of the app's browser once. False: the owner declined. */
@@ -128,6 +132,7 @@ async function changeMethod() {
     host.showError(e.message);
   }
   showMethod();
+  host.methodChanged(choice.method);
   await host.reload();
 }
 
@@ -136,6 +141,11 @@ async function changeMethod() {
 /** True when the app window fills this item's form. */
 export function appBrowser(item) {
   return item.app_can_fill && (!choice || choice.method === 'app_browser');
+}
+
+/** True when the helper extension fills this item's form inside this page (#254). */
+export function helper(item) {
+  return item.app_can_fill && !!choice && choice.method === 'helper';
 }
 
 /** The row's buttons, as [action, translation key, primary]. */
@@ -147,7 +157,8 @@ export function actions(item, plain) {
       ...list.filter(([action]) => action !== 'open')];
   }
   if (!WITH_OWN.has(item.state) || (!choice && item.app_can_fill)) return list;
-  const own = !appBrowser(item);
+  const inPage = helper(item) && item.state === 'prepared';
+  const own = !appBrowser(item) && !inPage;
   const extra = [
     ['own', 'ready-queue.sheet.apply_own',
       item.own_browser_suggested || (own && item.state === 'prepared')],
@@ -155,6 +166,10 @@ export function actions(item, plain) {
   ];
   const open = list.findIndex(([action]) => action === 'open');
   if (open < 0) return [...list, ...extra];
+  if (inPage) {
+    list.splice(open, 1, ['helper', 'ready-queue.helper.open', true], ...extra);
+    return list;
+  }
   const app = item.app_can_fill
     ? [['open', own ? 'ready-queue.sheet.open_app' : 'ready-queue.action.open', !own]]
     : [];

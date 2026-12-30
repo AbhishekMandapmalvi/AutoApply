@@ -161,3 +161,40 @@ def test_a_new_database_has_none_of_these_tables(tmp_path):
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     conn.close()
     assert "applications" in names and not names & set(TABLES)
+
+
+def test_proof_survives_the_change_that_allows_it_without_a_screenshot(tmp_path):
+    import sqlite3
+
+    from db.database import SCHEMA_SQL, Database
+    path = tmp_path / "old.db"
+    old = SCHEMA_SQL.replace("length(ifnull(screenshot_path, '') || ifnull(url, '')) > 0",
+                             "length(ifnull(screenshot_path, '')) > 0")
+    assert old != SCHEMA_SQL
+    text_only = ("INSERT INTO evidence (queue_id, kind, confirmation_text, url, captured_at)"
+                 " VALUES (1, 'confirmation', 'Thank you', ?, 't')")
+    with sqlite3.connect(path) as conn:
+        conn.executescript(old)
+        conn.execute("INSERT INTO application_queue (id, platform, board_id, external_id, company,"
+                     " title, apply_url, state, created_at, updated_at)"
+                     " VALUES (1, 'greenhouse', 'b', 'e', 'c', 't', 'u', 'submitted', 't', 't')")
+        conn.execute("INSERT INTO evidence (id, queue_id, kind, confirmation_text,"
+                     " screenshot_path, captured_at)"
+                     " VALUES (7, 1, 'confirmation', 'Thanks', 'a.png', 't')")
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(text_only, ("https://x.example/confirmation",))
+    conn.close()
+    for _ in range(2):                       # a second start changes nothing
+        Database(path)
+    conn = sqlite3.connect(path)
+    assert conn.execute("SELECT id, queue_id, confirmation_text, screenshot_path"
+                        " FROM evidence").fetchall() == [(7, 1, "Thanks", "a.png")]
+    assert conn.execute(text_only, ("https://x.example/confirmation",)).lastrowid == 8
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(text_only, (None,))
+    conn.execute("UPDATE application_queue SET state = 'applied' WHERE id = 1")
+    conn.execute("DELETE FROM evidence")
+    conn.execute("UPDATE application_queue SET state = 'submitted' WHERE id = 1")
+    with pytest.raises(sqlite3.IntegrityError, match="requires evidence"):
+        conn.execute("UPDATE application_queue SET state = 'applied' WHERE id = 1")
+    conn.close()
