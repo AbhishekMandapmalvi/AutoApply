@@ -4,6 +4,111 @@ All notable changes to AutoApply are documented in this file.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+## [3.0.0] - 2026-12-30
+
+Career-site monitoring replaces the LinkedIn and Indeed bot (TASK-032). Submitting a real Greenhouse form from
+the app's browser has worked, confirmation included; few forms have been tried. Nothing has been sent with the
+helper extension yet.
+
+**Before you update:** the bot, scheduling, AI resume writing and the desktop downloads as a supported way to
+install are gone or frozen, see Removed. Back up the `.autoapply` folder first.
+
+### Added
+- A helper extension for Chrome and Edge fills in Greenhouse forms in your own browser, inside the Apply page.
+  You press Submit. (#254)
+- The helper extension also fills Ashby forms, inside the Apply page. A refusal by the site is shown and never
+  recorded as applied. (#258)
+- The Apply queue puts the jobs that fit your resume best first and says why: skills, years asked, age and visa
+  sponsorship, compared on your computer. (#256)
+- Ask for a referral before applying: up to three suggested jobs a day, LinkedIn search links that you open, your own
+  message template, reminders, and referral links or names used for that one job. (#256)
+- The application form is shown inside the Apply page: check it, correct it and press Submit without leaving
+  the tab. **Show as a window** brings up the browser window. (#252)
+- Watch companies on Greenhouse, Ashby, Lever and Workday, with scoring, postings screen and
+  platform report.
+- Filters on the postings screen: role, country, state, city, level, visa sponsorship, company and
+  remote, over matching jobs or all jobs at watched companies. They also decide which jobs get questions
+  and a place in the apply queue. (#210, #212)
+- Several role names, countries, states, cities and companies in one filter. (#214)
+- Hide jobs that are open only to US citizens, to citizens and permanent residents, or to people with a
+  security clearance; postings show such rules. One group of checkboxes hides these and jobs that do not
+  sponsor visas. (#216, #218)
+- Common questions are asked once instead of once per employer's wording or city; follow-ups wait for
+  the question they depend on. (#220)
+- Drop-downs with standard answers on the stored info screen, translated to each form's choices. Imported
+  work permission and sponsorship answers count for the country you live in. (#222)
+- All questions that several employers ask are on the stored info screen, with one button to save them all.
+  Years of experience are put into each form's ranges. (#227)
+- "About you" on the stored info screen: a few facts, such as citizenship, visa status and past companies,
+  from which most other answers are worked out. Each one can be changed. (#229)
+- One place for each thing: your details and answers on Stored info, which jobs match on Postings, and only
+  the app's own settings on Settings. The experience level boxes, which had no effect, are gone. (#231)
+- More wordings are answered from stored info: where you live, permission to work with sponsorship, moving
+  for an office job, years of experience and degrees, if exactly one choice fits. (#233)
+- Needs answers has a section per company with its open questions and its saved answers, which can be
+  changed or deleted there. An answer to one company's own question is saved for that company. A question
+  about the job's own code is left for the form. (#235)
+- What you fill in yourself on the first application at a company is saved for its other jobs: from the
+  app's browser on Greenhouse once it was submitted, or from the answer sheet. Such an application can be
+  started while questions are open. (#236)
+- Stored answers with matching rules, a needs-answers screen and per-employer legal approvals.
+- Apply queue: apply in your own browser with a copyable answer sheet, or have the form filled in
+  the app's browser and press Submit yourself. "Applied" requires a recognised confirmation or
+  your own statement.
+- A limit on applications per company (5 in 30 days unless you change it), because some employers
+  set one.
+- A request guard: site rules, pacing and no working around human checks.
+- Guides: first day, monitoring, stored information, ready queue, platforms,
+  outbound requests; a new API reference.
+- Six tabs in the order of work: Home, Jobs, Questions, Apply, Applied and My info, with Settings behind one
+  button and no More menu. Companies is a view inside Jobs, the resume one inside My info. Home names one next
+  step, applying first when something is ready, and shows what is waiting. Filters, the platform report and
+  import, export and delete are folded away until needed. (#244)
+- A Resume screen for the one file attached to every application, sent unchanged under its own name, with
+  a preview. Damaged files are refused, and each application keeps the file it was sent with. (#239)
+
+### Removed
+- LinkedIn and Indeed search and apply, the old bot loop, scheduling, apply modes and
+  unattended submission.
+- Everything that wrote resumes or cover letters with AI: the Knowledge Base, resume builder, Resume Library,
+  experience files, ATS score, LaTeX templates, the AI provider and bio settings, and the cover letter view.
+  Nothing you saved is deleted: files, database entries and the key in the system keyring stay where they are,
+  and earlier applications still offer their resume and job description. Old configuration files load; the AI
+  settings in them are dropped the next time settings are saved. (#241)
+- Form filling on Ashby, Lever and Workday, which was never tried on a real form, and with it the
+  Sign-ins screen. Apply there in your own browser with the answer sheet; monitoring is unchanged. The
+  app's browser is offered for Greenhouse only, with one setting instead of one per platform. Choices
+  saved for other platforms are ignored, and items that waited for a sign-in return to the queue. (#242)
+- The Analytics screen, its API routes and the activity log of the old bot. The applications and logged
+  events stay in the database. (#243)
+- The `bot.enabled_platforms` and `search_criteria.experience_levels` settings, which nothing used. Old
+  settings files still load. (#243)
+
+### Changed
+- Desktop packaging is frozen.
+- First-run setup has four steps: contact details, wanted jobs, resume, done. A setup that cannot be saved
+  says so instead of opening the app. (#243)
+
+### Security
+- A one-time security code that Greenhouse asks for on submission is no longer saved as an answer. (#250)
+- A posting's description page can no longer be taken for a confirmation on Ashby, Lever or Workday, which marked an application as applied without it being sent. (#186)
+- The dashboard answers only to this computer's own names, and its live connection needs the access token. (#132)
+- **Stored portal passwords removed (TASK-032)**: AutoApply no longer stores or types job-portal passwords and no longer creates portal accounts. On first start, saved portal credentials are deleted from the database and the OS keyring, and `workday_password` is dropped from screening answers. If the keyring cannot be reached, removal is retried on the next start. (#122)
+- The portal credential API and the password fields in the dashboard are gone. Passwords may still exist in your own backups of the data folder; change any password you reused.
+
+## [2.4.1] - 2026-03-13
+
+### Changed
+- **Electron to PyWebView migration (TASK-031)**: Replaced Electron+Node.js (~200MB) with PyWebView+pystray (~5MB). New `shell/` package with OS-native webview, system tray, and single-instance lock. (#85)
+- **ATS reliability improvements**: Portal authentication, UI cleanup. (#83)
+
+### Fixed
+- **Bot freezes on external LinkedIn applications** (#98): When a LinkedIn job had "Apply" (external) instead of "Easy Apply", the bot waited ~68s doing nothing. Now detects external button text instantly and returns `manual_required` immediately. (`bot/apply/linkedin.py`)
+- **PyInstaller exe launched silently** (#97): The exe started in headless server mode because `--gui` flag was required but not passed. Now auto-detects `sys.frozen` and defaults to GUI mode. (`run.py`)
+- **Windows release build failed** (#96): `zip` command not available on `windows-latest` CI runners. Now uses `7z` on Windows. (`.github/workflows/release.yml`)
+
 ## [2.3.3] - 2026-03-12
 
 ### Fixed

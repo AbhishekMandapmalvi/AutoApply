@@ -2,7 +2,6 @@
 
 Requirement traceability:
     FR-065 — Application detail endpoint (GET /api/applications/:id)
-    FR-066 — Application events endpoint (GET /api/applications/:id/events)
     FR-067 — PATCH applications with partial updates (notes-only)
 """
 
@@ -42,10 +41,8 @@ def app_client(tmp_path, monkeypatch):
     """Yield (test_client, db, tmp_path) with all paths redirected to tmp_path."""
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("routes.applications.get_data_dir", lambda: tmp_path)
 
-    (tmp_path / "profile" / "experiences").mkdir(parents=True)
 
     minimal_config = {
         "profile": {
@@ -133,44 +130,21 @@ class TestGetApplicationDetail:
 
 
 # ===================================================================
-# FR-066 — GET /api/applications/:id/events
+# Records of the retired job-board bot
 # ===================================================================
 
 
-class TestGetApplicationEvents:
-    """FR-066: Application-specific feed events."""
+def test_applications_of_the_old_bot_are_still_listed(app_client):
+    client, db, _ = app_client
+    ids = {insert_app(db, external_id=f"old{n}", platform=platform, status="manual_required")
+           for n, platform in enumerate(("linkedin", "indeed"))}
 
-    def test_events_for_application(self, app_client):
-        """FR-066: Returns feed events matching the application's job_title and company."""
-        client, db, _ = app_client
-        app_id = insert_app(db, job_title="Backend Dev", company="TechCo")
+    rows = client.get("/api/applications?status=manual_required").get_json()
 
-        # Insert matching feed events
-        db.save_feed_event("FOUND", job_title="Backend Dev", company="TechCo", message="Found job")
-        db.save_feed_event("APPLIED", job_title="Backend Dev", company="TechCo", message="Applied")
-        # Insert non-matching event
-        db.save_feed_event("FOUND", job_title="Frontend Dev", company="OtherCo", message="Different job")
-
-        res = client.get(f"/api/applications/{app_id}/events")
-        assert res.status_code == 200
-        events = res.get_json()
-        assert len(events) == 2
-        assert all(e["company"] == "TechCo" for e in events)
-
-    def test_events_for_nonexistent_application(self, app_client):
-        """FR-066: Returns 404 for non-existent application."""
-        client, _, _ = app_client
-        res = client.get("/api/applications/9999/events")
-        assert res.status_code == 404
-
-    def test_events_empty_when_no_matching(self, app_client):
-        """FR-066: Returns empty list when no events match."""
-        client, db, _ = app_client
-        app_id = insert_app(db, job_title="Unique Role", company="UniqueCo")
-
-        res = client.get(f"/api/applications/{app_id}/events")
-        assert res.status_code == 200
-        assert res.get_json() == []
+    assert {row["id"] for row in rows} == ids
+    assert {row["source"] for row in rows} == {"bot"}
+    assert [row["platform"] for row in
+            client.get("/api/applications?platform=indeed").get_json()] == ["indeed"]
 
 
 # ===================================================================
@@ -249,54 +223,6 @@ class TestPatchApplication:
 
 
 # ===================================================================
-# Database — get_feed_events_for_job
-# ===================================================================
-
-
-class TestGetFeedEventsForJob:
-    """Database method for job-specific feed events."""
-
-    def test_returns_matching_events(self, tmp_path):
-        """Returns events matching both job_title and company."""
-        db = Database(tmp_path / "test.db")
-        db.save_feed_event("FOUND", job_title="Dev", company="Acme", message="Found")
-        db.save_feed_event("APPLIED", job_title="Dev", company="Acme", message="Applied")
-        db.save_feed_event("FOUND", job_title="Dev", company="Other", message="Wrong co")
-
-        events = db.get_feed_events_for_job("Dev", "Acme")
-        assert len(events) == 2
-        assert all(e.company == "Acme" for e in events)
-
-    def test_returns_empty_for_no_match(self, tmp_path):
-        """Returns empty list when no events match."""
-        db = Database(tmp_path / "test.db")
-        db.save_feed_event("FOUND", job_title="Dev", company="Acme")
-
-        events = db.get_feed_events_for_job("Manager", "OtherCo")
-        assert events == []
-
-    def test_respects_limit(self, tmp_path):
-        """Respects the limit parameter."""
-        db = Database(tmp_path / "test.db")
-        for i in range(10):
-            db.save_feed_event("FOUND", job_title="Dev", company="Acme", message=f"Event {i}")
-
-        events = db.get_feed_events_for_job("Dev", "Acme", limit=3)
-        assert len(events) == 3
-
-    def test_ordered_by_created_at_desc(self, tmp_path):
-        """Events are returned newest first (by id as tiebreaker)."""
-        db = Database(tmp_path / "test.db")
-        db.save_feed_event("FOUND", job_title="Dev", company="Acme", message="First")
-        db.save_feed_event("APPLIED", job_title="Dev", company="Acme", message="Second")
-
-        events = db.get_feed_events_for_job("Dev", "Acme")
-        # Both events returned; newest (higher ID) first when timestamps match
-        assert len(events) == 2
-        assert events[0].id > events[1].id
-
-
-# ===================================================================
 # FR-075 — Job Description Storage
 # ===================================================================
 
@@ -317,6 +243,8 @@ class TestJobDescriptionEndpoint:
         res = client.get(f"/api/applications/{app_id}/description")
         assert res.status_code == 200
         assert b"Job Description" in res.data
+        # The saved page comes from outside: it must not run as the app (#205).
+        assert res.headers["Content-Security-Policy"] == "sandbox"
 
     def test_get_description_returns_404_when_no_path(self, app_client):
         """Returns 404 when description_path is None."""
@@ -424,74 +352,3 @@ class TestJobDescriptionStorage:
         )
         app = db.get_application(app_id)
         assert app.description_path == "/migrated/path.html"
-
-
-class TestSaveJobDescription:
-    """FR-075: _save_job_description helper creates well-formed HTML."""
-
-    def test_saves_html_file(self, tmp_path):
-        """Saves a valid HTML file with job details."""
-        from bot.bot import _save_job_description
-        from bot.search.base import RawJob
-        from core.filter import ScoredJob
-
-        raw = RawJob(
-            title="Software Engineer",
-            company="Acme Corp",
-            location="New York, NY",
-            salary="$120k",
-            description="We are looking for an engineer.\n\nRequirements:\n- Python\n- Flask",
-            apply_url="https://example.com/job/123",
-            platform="linkedin",
-            external_id="abcd1234efgh",
-            posted_at=None,
-        )
-        scored = ScoredJob(id="test-uuid", raw=raw, score=85, pass_filter=True, skip_reason="")
-
-        result = _save_job_description(scored, tmp_path)
-
-        assert result is not None
-        assert result.exists()
-        assert result.suffix == ".html"
-        content = result.read_text(encoding="utf-8")
-        assert "Software Engineer" in content
-        assert "Acme Corp" in content
-        assert "New York, NY" in content
-        assert "Python" in content
-        assert "Flask" in content
-        assert "<!DOCTYPE html>" in content
-
-    def test_returns_none_on_failure(self, tmp_path):
-        """Returns None when saving fails (e.g., read-only dir)."""
-        from unittest.mock import patch
-
-        from bot.bot import _save_job_description
-
-        with patch("bot.bot.Path.mkdir", side_effect=OSError("Permission denied")):
-            result = _save_job_description(None, tmp_path / "nonexistent")
-            assert result is None
-
-    def test_html_escapes_special_chars(self, tmp_path):
-        """HTML-escapes special characters in job data."""
-        from bot.bot import _save_job_description
-        from bot.search.base import RawJob
-        from core.filter import ScoredJob
-
-        raw = RawJob(
-            title='Engineer <script>alert("xss")</script>',
-            company="A&B Corp",
-            location="NYC",
-            salary=None,
-            description='Use <b>bold</b> & "quotes"',
-            apply_url="https://example.com",
-            platform="linkedin",
-            external_id="xss12345test",
-            posted_at=None,
-        )
-        scored = ScoredJob(id="test-uuid", raw=raw, score=80, pass_filter=True, skip_reason="")
-
-        result = _save_job_description(scored, tmp_path)
-        content = result.read_text(encoding="utf-8")
-        assert "<script>" not in content
-        assert "&lt;script&gt;" in content
-        assert "A&amp;B Corp" in content

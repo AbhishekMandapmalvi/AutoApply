@@ -1,34 +1,36 @@
-# AutoApply Documentation
+# AutoApply documentation
 
-## New Here?
+This version is new and has been tried on few real forms. [Platforms](guides/platforms.md) says what has and
+has not been proven.
 
-Follow these in order:
+## New here?
 
-1. **[Setup & Installation](guides/setup.md)** — Install, launch, and log into your job platforms
-2. **[Knowledge Base](guides/knowledge-base.md)** — Upload career documents, build your KB, assemble resumes with zero API calls
-3. **[How the Bot Works](guides/how-the-bot-works.md)** — Understand the search, score, and apply pipeline
+1. [Setup](guides/setup.md)
+2. [Your first day](guides/first-day.md)
 
 ## Guides
 
 | Guide | What it covers |
-|-------|----------------|
-| [Setup & Installation](guides/setup.md) | Installing, first launch, setup wizard, logging into LinkedIn/Indeed |
-| [How the Bot Works](guides/how-the-bot-works.md) | Job searching, scoring, applying, scheduling, review mode, supported platforms (LinkedIn, Indeed, Greenhouse, Lever, Workday, Ashby) |
-| [Knowledge Base](guides/knowledge-base.md) | Upload career documents once, reuse entries across applications — zero API calls per resume |
-| [Writing Experience Files](guides/experience-files.md) | Legacy `.txt` files for AI-tailored resumes (see Knowledge Base for the recommended approach) |
-| [How AI Generation Works](guides/ai-generation.md) | How the AI generates tailored resumes and cover letters from your experience files |
+|---|---|
+| [Monitoring](guides/monitoring.md) | Adding companies, checks, jobs, scores |
+| [My info](guides/stored-information.md) | Your answers, the matching rules, legal texts |
+| [Apply](guides/ready-queue.md) | Which job comes first, referrals, the helper extension, submitting, and what counts as applied |
+| [Platforms](guides/platforms.md) | Greenhouse, Ashby, Lever, Workday: what the app does on each, and what is unproven |
+| [Resume](guides/resume.md) | The file attached to every application |
+| [Configuration](guides/configuration.md) | Every setting |
+| [Scoring](guides/scoring.md) | How the match score is computed |
+| [Outbound requests](guides/outbound-requests.md) | What the app sends over the network, and its limits |
+| [Running in the background](guides/background-running.md) | Monitoring without the desktop window |
+| [Troubleshooting](guides/troubleshooting.md) | Common problems |
 
-## Architecture
+## Frozen features
 
-| Document | What it covers |
-|----------|----------------|
-| [Application Flow](architecture/application-flow.md) | Flowcharts for the full pipeline — startup, scoring, generation, review, apply, error handling |
+Still in the app, not developed or checked in this version.
+
+- [Code signing and desktop packaging](guides/code-signing.md)
 
 ## Reference
 
-| Document | What it covers |
-|----------|----------------|
-| [Configuration](guides/configuration.md) | Every setting explained — profile, search, bot, schedule, blacklist |
-| [Troubleshooting](guides/troubleshooting.md) | Common problems and how to fix them |
-| [API Reference](api/endpoints.md) | REST API endpoints for developers and integrations |
-| [Changelog](../CHANGELOG.md) | What changed in each version |
+- [API reference](api/endpoints.md)
+- [Application flow](architecture/application-flow.md)
+- [Changelog](../CHANGELOG.md)

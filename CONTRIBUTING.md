@@ -14,7 +14,6 @@ venv\Scripts\activate        # Windows
 source venv/bin/activate     # macOS/Linux
 pip install -e ".[dev]"
 playwright install chromium
-cd electron && npm install && cd ..
 ```
 
 ---
@@ -26,8 +25,8 @@ Use the format `type/short-description`:
 | Type | When | Example |
 |------|------|---------|
 | `feature/` | New functionality | `feature/locale-switcher` |
-| `fix/` | Bug fix | `fix/login-timeout` |
-| `refactor/` | Code restructuring (no behavior change) | `refactor/split-bot-loop` |
+| `fix/` | Bug fix | `fix/feed-timeout` |
+| `refactor/` | Code restructuring (no behavior change) | `refactor/split-poller` |
 | `docs/` | Documentation only | `docs/update-api-reference` |
 | `test/` | Test additions or fixes | `test/applier-edge-cases` |
 | `chore/` | CI, deps, tooling | `chore/upgrade-playwright` |
@@ -51,7 +50,7 @@ Co-Authored-By: Name <email>   (if applicable)
 **Examples**:
 ```
 feat: add Spanish locale translation
-fix: prevent duplicate bot thread on rapid start clicks
+fix: prevent two checks of one company at once
 refactor: extract scoring logic from filter.py
 test: add boundary tests for salary scoring
 docs: document screening answers configuration
@@ -69,17 +68,17 @@ chore: pin playwright to 1.58.0
 
 ### Before opening a PR
 
-1. **Create a branch** from `master` using the naming convention above
+1. **Create a branch** from `develop` using the naming convention above
 2. **Make focused changes** — one feature or fix per PR
 3. **Run the full check suite locally**:
    ```bash
    ruff check .                    # Lint
-   python -m pytest tests/ -v      # Tests (738+ must pass)
+   python -m pytest tests/ -v      # Tests (all must pass)
    ```
 4. **Update documentation** if your change affects user-facing behavior:
    - `CHANGELOG.md` — add entry under `[Unreleased]`
    - `docs/` guides — update any affected guides
-   - `README.md` — update if features/test count changed
+   - `README.md` — update if features changed
 
 ### PR requirements
 
@@ -88,7 +87,7 @@ chore: pin playwright to 1.58.0
 | **Title** | Under 72 characters, describes the change |
 | **Description** | Fill out the PR template (summary, changes, test plan) |
 | **CI passes** | All 3 checks must be green: `lint`, `test`, `security` |
-| **Up-to-date** | Branch must be current with `master` |
+| **Up-to-date** | Branch must be current with `develop` |
 | **Conversations resolved** | All review comments must be addressed |
 | **Tests included** | New code must have corresponding tests |
 | **No secrets** | Never commit API keys, tokens, or credentials |
@@ -103,11 +102,11 @@ chore: pin playwright to 1.58.0
 
 ### Review process
 
-1. Open a PR against `master`
+1. Open a PR against `develop`
 2. CI runs automatically (lint, test, security)
 3. Codeowner (`@AbhishekMandapmalvi`) is auto-assigned for review
 4. Address any review feedback with new commits (don't force-push during review)
-5. Once approved and CI is green, squash-merge
+5. Once approved and CI is green, it is merged into `develop`
 
 ---
 
@@ -131,10 +130,20 @@ chore: pin playwright to 1.58.0
 ### Tests
 
 - **Framework**: pytest
-- **Coverage target**: 80%+ line coverage on new code
+- **Coverage target**: at least 90% of lines and 85% of branches in new code
 - **Fixtures**: Use `tmp_path` for filesystem tests
 - **Auth**: Tests use `AUTOAPPLY_DEV=1` to bypass auth (via conftest.py autouse fixture)
 - **Error paths**: Test both happy paths and error cases
+
+---
+
+### Real-run evidence (TASK-032)
+
+Tests against mock pages do not count as evidence for TASK-032 exit checks. A
+milestone is done only when its exit check has been run for real, and the pull
+request records it under **Real-run evidence**. Automated tests for feeds, bot
+rules and application pages use the saved real responses in
+[`tests/fixtures/real/`](tests/fixtures/real/README.md).
 
 ---
 

@@ -1,0 +1,17 @@
+{
+  "intro": "This file is attached to every application, exactly as you upload it. The app never writes or changes it.",
+  "empty": "No resume yet. Without one no application can be prepared.",
+  "employers_see": "Employers receive this file under this name:",
+  "added": "Added on {date}, {size} KB",
+  "upload": "Upload resume",
+  "replace": "Replace resume",
+  "remove": "Remove",
+  "show_in_folder": "Show in folder",
+  "limits": "PDF or DOCX, at most 5 MB. Employers see the file name, so name the file before you upload it.",
+  "confirm_remove": "Remove this resume? No application can be prepared until you upload another one.",
+  "uploaded": "Resume saved.",
+  "removed": "Resume removed.",
+  "no_preview": "Only PDF files can be shown here. Choose Show in folder and open the file to check it.",
+  "preview_failed": "The preview could not be loaded.",
+  "preview_title": "Preview of your resume"
+}

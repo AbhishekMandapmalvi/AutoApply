@@ -25,12 +25,19 @@ jobs:
         run: ruff check .
 
       - name: Type check
-        run: mypy app.py app_state.py run.py config/ core/ db/ bot/ routes/
+        run: mypy app.py app_state.py run.py config/ core/ db/ routes/
 
-  test:
-    runs-on: ubuntu-latest
+  tests:
+    runs-on: ubuntu-24.04    # the newest image Playwright 1.58 supports
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
     env:
       AUTOAPPLY_DEV: "1"
+      # The tests run with a throwaway home, where the browser would not be found.
+      PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
 
     steps:
       - uses: actions/checkout@v6
@@ -44,16 +51,35 @@ jobs:
           pip install --upgrade pip
           pip install -e ".[dev]"
 
+      # The screen and form tests skip themselves when no browser is installed.
+      - name: Install browser
+        run: python -m playwright install --with-deps chromium
+
+      # Four machines with two groups each; every file is in exactly one group.
       - name: Test
+        env:
+          PART: ${{ matrix.part }}
         run: |
-          pytest tests/ -x -q || exit_code=$?
-          # gevent triggers SIGTERM on exit (code 143 on Linux, 15 on Windows)
-          # This is a known quirk, not a real failure
-          if [ "${exit_code:-0}" -eq 143 ] || [ "${exit_code:-0}" -eq 15 ]; then
-            echo "Ignoring gevent exit code $exit_code"
-            exit 0
-          fi
-          exit ${exit_code:-0}
+          for g in $PART $((PART + 4)); do
+            files=$(ls -S tests/test_*.py | awk -v g=$g 'NR % 8 == g')
+            pytest -q --durations=5 $files > group$g.log 2>&1 &
+            pids[$g]=$!
+          done
+          failed=0
+          for g in $PART $((PART + 4)); do
+            wait ${pids[$g]} || failed=1
+            echo "::group::Group $g"; cat group$g.log; echo "::endgroup::"
+            tail -n 1 group$g.log
+          done
+          exit $failed
+
+  # The one required check: every part must have passed.
+  test:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.tests.result }}" = success
 
   security:
     runs-on: ubuntu-latest
@@ -73,4 +99,6 @@ jobs:
         run: |
           # Audit only third-party deps (exclude local autoapply package)
           pip freeze --exclude autoapply > /tmp/audit-reqs.txt
-          pip-audit --strict --desc on --ignore-vuln PYSEC-0 -r /tmp/audit-reqs.txt
+          # CVE-2026-137940 (Pillow ImageMath) has no fixed release; ImageMath is not used here.
+          # Remove the exception when Pillow ships a fix.
+          pip-audit --strict --desc on --ignore-vuln PYSEC-0 --ignore-vuln CVE-2026-137940 -r /tmp/audit-reqs.txt

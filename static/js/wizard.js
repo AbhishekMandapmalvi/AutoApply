@@ -4,153 +4,121 @@
 import { state } from './state.js';
 import { escHtml } from './helpers.js';
 import { showApp } from './navigation.js';
-import { checkLoginSessions, closeLoginBrowser } from './login.js';
+import { addTagFromInput } from './tag-input.js';
 import { t } from './i18n.js';
+import { apiJson } from './live.js';
 
-export function showWizard(setupData) {
-  document.getElementById('wizard-overlay').classList.remove('hidden');
-  document.getElementById('navbar').classList.add('hidden');
-  document.getElementById('app-screens').classList.add('hidden');
+// Contact details, wanted jobs, resume, done. Everything else is asked where it is used.
+const LAST_STEP = 3;
+const REQUIRED = ['wiz-first-name', 'wiz-last-name', 'wiz-email'];
+const TAGS = ['titles', 'locations'];
 
-  // AI status badge
-  const badge = document.getElementById('wizard-ai-status');
-  if (setupData && setupData.ai_available) {
-    badge.className = 'status-badge ok';
-    badge.innerHTML = '<span class="dot dot-green"></span> ' + t('wizard.ai_configured');
-  } else {
-    badge.className = 'status-badge warn';
-    badge.innerHTML = '<span class="dot dot-yellow"></span> ' + t('wizard.ai_not_configured');
+const field = id => document.getElementById(id);
+const text = id => field(id).value.trim();
+const tags = name => state.tagInputs[`wiz-${name}-tags`] || [];
+const tagInput = name => document.querySelector(`#wiz-${name}-tags input`);
+
+export function showWizard() {
+  field('wizard-overlay').classList.remove('hidden');
+  field('navbar').classList.add('hidden');
+  field('app-screens').classList.add('hidden');
+
+  for (const name of TAGS) {
+    const input = tagInput(name);
+    input.removeAttribute('aria-label');
+    input.setAttribute('aria-labelledby', `wiz-${name}-label`);
+    input.setAttribute('aria-describedby', `wiz-${name}-hint`);
   }
-
-  // Build progress dots
-  const prog = document.getElementById('wizard-progress');
-  prog.innerHTML = '';
-  for (let i = 0; i < 7; i++) {
-    const d = document.createElement('div');
-    d.className = 'step-dot' + (i === 0 ? ' active' : '');
-    prog.appendChild(d);
-  }
-
+  field('wizard-progress').replaceChildren(...Array.from({ length: LAST_STEP + 1 }, () => {
+    const dot = document.createElement('div');
+    dot.className = 'step-dot';
+    return dot;
+  }));
   setWizardStep(0);
-  wizardRefreshFiles();
 }
 
-export function setWizardStep(n) {
+function setWizardStep(n) {
   state.wizardStep = n;
-  document.querySelectorAll('.wizard-step').forEach(s => s.classList.remove('active'));
-  const step = document.querySelector(`.wizard-step[data-step="${n}"]`);
-  if (step) step.classList.add('active');
-
-  // Update progress dots and aria
-  const progress = document.getElementById('wizard-progress');
-  if (progress) progress.setAttribute('aria-valuenow', n + 1);
+  document.querySelectorAll('.wizard-step').forEach(
+    s => s.classList.toggle('active', s.dataset.step === String(n)));
+  field('wizard-progress').setAttribute('aria-valuenow', n + 1);
   document.querySelectorAll('.wizard-progress .step-dot').forEach((d, i) => {
-    d.className = 'step-dot' + (i < n ? ' done' : '') + (i === n ? ' active' : '');
+    d.classList.toggle('done', i < n);
+    d.classList.toggle('active', i === n);
   });
-
-  // Build summary on last step
-  if (n === 6) buildWizardSummary();
-  // Check login sessions when entering Platform Login step
-  if (n === 5) checkLoginSessions();
+  if (n === LAST_STEP) buildWizardSummary();
+  // The button that was pressed is hidden now: go on from the top of the new step.
+  document.querySelector('.wizard-step.active h2').focus();
 }
 
 export function wizardNext() {
-  if (state.wizardStep < 6) setWizardStep(state.wizardStep + 1);
+  if (state.wizardStep === 0) {
+    const wrong = REQUIRED.map(field).find(input => {
+      input.value = input.value.trim();
+      return !input.checkValidity();
+    });
+    if (wrong) {
+      wrong.reportValidity();
+      return;
+    }
+  }
+  // Text typed but not added counts too.
+  if (state.wizardStep === 1) TAGS.forEach(name => addTagFromInput(`wiz-${name}-tags`));
+  if (state.wizardStep < LAST_STEP) setWizardStep(state.wizardStep + 1);
 }
 
 export function wizardPrev() {
   if (state.wizardStep > 0) setWizardStep(state.wizardStep - 1);
 }
 
-export async function wizardRefreshFiles() {
-  try {
-    const res = await fetch('/api/profile/status');
-    const data = await res.json();
-    document.getElementById('wizard-file-count').textContent = data.file_count || 0;
-  } catch { }
-}
-
 function buildWizardSummary() {
-  const first = document.getElementById('wiz-first-name').value;
-  const last = document.getElementById('wiz-last-name').value;
-  const name = (first + ' ' + last).trim() || t('wizard.not_set');
-  const email = document.getElementById('wiz-email').value || t('wizard.not_set');
-  const city = document.getElementById('wiz-city').value;
-  const st = document.getElementById('wiz-state').value;
-  const loc = [city, st].filter(Boolean).join(', ') || t('wizard.not_set');
-  const titles = state.tagInputs['wiz-titles-tags'] || [];
-  const locations = state.tagInputs['wiz-locations-tags'] || [];
-  const remote = document.getElementById('wiz-remote').checked;
-  const levels = [...document.querySelectorAll('.wiz-exp-level:checked')].map(c => c.value);
-  const hasResume = !!state.wizardData.resume_file;
-
-  document.getElementById('wizard-summary').innerHTML = `
-    <div><strong>${t('wizard.summary_name')}</strong> ${escHtml(name)}</div>
-    <div><strong>${t('wizard.summary_email')}</strong> ${escHtml(email)}</div>
-    <div><strong>${t('wizard.summary_location')}</strong> ${escHtml(loc)}</div>
-    <div><strong>${t('wizard.summary_titles')}</strong> ${titles.length ? escHtml(titles.join(', ')) : t('wizard.none')}</div>
-    <div><strong>${t('wizard.summary_locations')}</strong> ${locations.length ? escHtml(locations.join(', ')) : t('wizard.none')}</div>
-    <div><strong>${t('wizard.summary_remote')}</strong> ${remote ? t('wizard.yes') : t('wizard.no')}</div>
-    <div><strong>${t('wizard.summary_experience')}</strong> ${levels.length ? levels.join(', ') : t('wizard.none')}</div>
-    <div><strong>${t('wizard.summary_resume')}</strong> ${hasResume ? t('wizard.uploaded') : t('wizard.skipped')}</div>
-  `;
-}
-
-function _collectWizardScreeningAnswers() {
-  const ans = {};
-  const fields = {
-    'wiz-work-authorization': 'work_authorization',
-    'wiz-visa-sponsorship':   'visa_sponsorship',
-    'wiz-years-experience':   'years_experience',
-    'wiz-desired-salary':     'desired_salary',
-    'wiz-willing-relocate':   'willing_to_relocate',
-    'wiz-start-date':         'start_date',
+  field('wizard-error').textContent = '';
+  const list = values => values.join(', ') || t('wizard.none');
+  const rows = {
+    name: `${text('wiz-first-name')} ${text('wiz-last-name')}`,
+    email: text('wiz-email'),
+    location: ['wiz-city', 'wiz-state', 'wiz-country'].map(text).filter(Boolean).join(', ')
+      || t('wizard.not_set'),
+    titles: list(tags('titles')),
+    locations: list(tags('locations')),
+    remote: t(field('wiz-remote').checked ? 'wizard.yes' : 'wizard.no'),
+    resume: state.wizardData.resume_file?.name || t('wizard.skipped'),
   };
-  for (const [id, key] of Object.entries(fields)) {
-    const el = document.getElementById(id);
-    if (el && el.value) ans[key] = el.value;
-  }
-  return ans;
+  field('wizard-summary').innerHTML = Object.entries(rows).map(([key, value]) =>
+    `<div><strong>${t(`wizard.summary_${key}`)}</strong> ${escHtml(value)}</div>`).join('');
 }
 
 export async function wizardFinish() {
-  const config = {
-    profile: {
-      first_name:         document.getElementById('wiz-first-name').value,
-      last_name:          document.getElementById('wiz-last-name').value,
-      email:              document.getElementById('wiz-email').value,
-      phone_country_code: document.getElementById('wiz-phone-code').value || '+1',
-      phone:              document.getElementById('wiz-phone').value,
-      address_line1:      document.getElementById('wiz-address1').value,
-      address_line2:      document.getElementById('wiz-address2').value,
-      city:               document.getElementById('wiz-city').value,
-      state:              document.getElementById('wiz-state').value,
-      zip_code:           document.getElementById('wiz-zip').value,
-      country:            document.getElementById('wiz-country').value || 'United States',
-      bio:                document.getElementById('wiz-bio').value,
-      linkedin_url:       document.getElementById('wiz-linkedin').value,
-      portfolio_url:      document.getElementById('wiz-portfolio').value,
-      screening_answers:  _collectWizardScreeningAnswers(),
-    },
-    search_criteria: {
-      job_titles:        state.tagInputs['wiz-titles-tags'] || [],
-      locations:         state.tagInputs['wiz-locations-tags'] || [],
-      remote_only:       document.getElementById('wiz-remote').checked,
-      salary_min:        parseInt(document.getElementById('wiz-salary').value) || null,
-      keywords_include:  state.tagInputs['wiz-include-tags'] || [],
-      keywords_exclude:  state.tagInputs['wiz-exclude-tags'] || [],
-      experience_levels: [...document.querySelectorAll('.wiz-exp-level:checked')].map(c => c.value),
-    },
-  };
-
+  const button = field('wizard-finish');
+  if (button.disabled) return;
+  button.disabled = true;
+  field('wizard-error').textContent = '';
   try {
-    await fetch('/api/config', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(config),
-    });
+    await apiJson('/api/config', { method: 'PUT', body: {
+      profile: {
+        first_name: text('wiz-first-name'),
+        last_name: text('wiz-last-name'),
+        email: text('wiz-email'),
+        phone_country_code: text('wiz-phone-code'),
+        phone: text('wiz-phone'),
+        city: text('wiz-city'),
+        state: text('wiz-state'),
+        zip_code: text('wiz-zip'),
+        country: text('wiz-country'),
+        linkedin_url: text('wiz-linkedin'),
+      },
+      search_criteria: {
+        job_titles: tags('titles'),
+        locations: tags('locations'),
+        remote_only: field('wiz-remote').checked,
+      },
+    } });
   } catch (e) {
     console.warn('Could not save config:', e);
+    field('wizard-error').textContent = t('wizard.save_failed', { reason: e.message });
+    button.disabled = false;
+    button.focus();
+    return;
   }
 
   // Upload resume if present
@@ -158,9 +126,10 @@ export async function wizardFinish() {
     try {
       const fd = new FormData();
       fd.append('file', state.wizardData.resume_file);
-      await fetch('/api/profile/resume', { method: 'POST', body: fd });
+      await apiJson('/api/resume', { method: 'POST', body: fd });
     } catch (e) {
       console.warn('Could not upload resume:', e);
+      alert(t('wizard.resume_failed', { reason: e.message }));
     }
   }
 

@@ -1,33 +1,31 @@
 [project]
 name = "autoapply"
-version = "2.4.1"
-description = "Smart job application automation bot with desktop dashboard"
+version = "3.0.0"
+description = "Watches company career sites and prepares job applications for you to send"
 requires-python = ">=3.11"
 dependencies = [
     "flask==3.1.3",
     "flask-socketio==5.6.1",
     "playwright==1.58.0",
     "pydantic==2.12.5",
-    "reportlab==4.4.10",
-    "requests==2.32.5",
+    "requests==2.33.1",
     "keyring==25.7.0",
-    "apscheduler==3.11.2",
     "httpx==0.28.1",
-    "python-engineio==4.13.1",
-    "python-socketio==5.16.1",
+    "python-engineio==4.13.2",
+    "python-socketio==5.16.2",
     "gevent==25.9.1",
     "gevent-websocket==0.10.1",
     "jinja2==3.1.6",
-    "PyPDF2==3.0.1",
+    "pypdf==7.4.2",
     "python-docx==1.1.2",
     "pywebview==5.3.2",
     "pystray==0.19.5",
-    "Pillow==12.1.1",
+    "Pillow==13.0.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest==9.0.2",
+    "pytest==9.0.3",
     "pytest-cov==7.0.0",
     "ruff>=0.11",
     "pre-commit>=4.0",
@@ -40,7 +38,7 @@ dev = [
 # ─── Setuptools ──────────────────────────────────────────────────────────
 
 [tool.setuptools.packages.find]
-include = ["bot*", "config*", "core*", "db*", "routes*", "shell*"]
+include = ["answers*", "applyflow*", "config*", "core*", "db*", "monitor*", "routes*", "shell*"]
 
 # ─── Ruff ────────────────────────────────────────────────────────────────
 
@@ -68,7 +66,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "app_state", "bot", "config", "core", "db", "routes", "shell"]
+known-first-party = ["answers", "app", "app_services", "app_state", "applyflow", "config", "core", "db", "monitor", "routes", "shell"]
 
 # ─── Pytest ──────────────────────────────────────────────────────────────
 

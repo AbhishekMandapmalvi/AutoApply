@@ -1,0 +1,31 @@
+{
+  "intro": "What to do next, and what is waiting for you.",
+  "new_postings": "New jobs that match",
+  "questions": "Questions and legal texts to answer",
+  "ready": "Ready to apply",
+  "applied_week": "Applied in the last 7 days",
+  "next": {
+    "title": "Next step",
+    "nothing": "Nothing is waiting for you. New jobs show up here after the next check.",
+    "add_company": "Add a company whose career site you want watched.",
+    "add_company_action": "Add a company",
+    "add_resume": "Add a resume. Without one no application can be prepared.",
+    "add_resume_action": "Upload a resume",
+    "answer_questions": "Applications are waiting for your answers.",
+    "answer_questions_action": "Answer questions",
+    "review_jobs": "New jobs match what you are looking for.",
+    "review_jobs_action": "See new jobs",
+    "apply": "Applications are ready. Check each one and send it.",
+    "apply_action": "Apply now",
+    "referral": "Someone may be able to refer you. Ask before you apply.",
+    "referral_action": "See referrals"
+  },
+  "period": {
+    "label": "Filter by date",
+    "any": "Any date",
+    "week": "Last 7 days"
+  },
+  "platform_manual": "Added by hand",
+  "all_statuses": "All Statuses",
+  "all_platforms": "All Platforms"
+}

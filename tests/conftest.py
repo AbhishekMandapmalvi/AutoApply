@@ -2,7 +2,57 @@
 
 from __future__ import annotations
 
+import atexit
+import os
+import shutil
+import sys
+import tempfile
+import threading
+
+import keyring
 import pytest
+from keyring.backends import null
+
+# Isolate user data. This must run before any test module imports ``app``, which
+# opens the database under the home directory and reads the OS keyring.
+_TEST_HOME = tempfile.mkdtemp(prefix="autoapply-test-home-")
+os.environ["HOME"] = os.environ["USERPROFILE"] = _TEST_HOME
+os.environ["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
+keyring.set_keyring(null.Keyring())
+atexit.register(shutil.rmtree, _TEST_HOME, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
+def _reset_global_state():
+    """Undo process-wide state a test leaves behind, so file order does not matter."""
+    yield
+    i18n = sys.modules.get("core.i18n")
+    if i18n is not None and i18n.get_locale() != "en":
+        i18n.set_locale("en")
+    app = sys.modules.get("app")
+    if app is not None:
+        app._rate_limiter._state.clear()
+
+
+@pytest.fixture
+def captured_threads(monkeypatch):
+    """Record threads instead of starting them; call ``.target()`` to run one.
+
+    Lets tests of /api/shutdown run the delayed kill thread while ``os.kill``
+    is still patched, so it can never terminate the test process.
+    """
+    threads = []
+
+    class _CapturedThread:
+        def __init__(self, target=None, daemon=None, **_kwargs):
+            self.target = target
+            self.daemon = daemon
+
+        def start(self):
+            threads.append(self)
+
+    monkeypatch.setattr(threading, "Thread", _CapturedThread)
+    return threads
 
 
 @pytest.fixture(autouse=True)

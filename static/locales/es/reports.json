@@ -1,0 +1,29 @@
+{
+  "title": "Informe: plataformas de empleo",
+  "intro": "Qué plataformas de empleo usan las empresas que sigues y cuántas puede vigilar la aplicación.",
+  "caption": "Empresas seguidas por plataforma",
+  "empty": "Todavía no hay empresas en tu lista.",
+  "load_failed": "No se pudo cargar el informe de plataformas.",
+  "unsorted": "En comprobación o sin vigilancia: {count}",
+  "summary": {
+    "total": "Empresas seguidas",
+    "supported": "Compatibles",
+    "not_yet_supported": "Aún no compatibles",
+    "needs_sign_in": "Requieren inicio de sesión"
+  },
+  "column": {
+    "platform": "Plataforma",
+    "count": "Empresas",
+    "supported": "Compatibles",
+    "not_yet_supported": "Aún no compatibles",
+    "needs_sign_in": "Con inicio de sesión",
+    "no_sign_in": "Sin inicio de sesión"
+  },
+  "platform": {
+    "greenhouse": "Greenhouse",
+    "ashby": "Ashby",
+    "lever": "Lever",
+    "workday": "Workday",
+    "other": "Otra o desconocida"
+  }
+}

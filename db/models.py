@@ -22,6 +22,8 @@ class Application(BaseModel):
     applied_at: str
     updated_at: str
     notes: str | None
+    source: str = "bot"  # bot | manual | queue
+    posting_id: int | None = None
 
 
 class ResumeVersion(BaseModel):
@@ -35,14 +37,4 @@ class ResumeVersion(BaseModel):
     llm_provider: str | None
     llm_model: str | None
     is_favorite: bool = False
-    created_at: str
-
-
-class FeedEvent(BaseModel):
-    id: int
-    event_type: str
-    job_title: str | None
-    company: str | None
-    platform: str | None
-    message: str | None
     created_at: str

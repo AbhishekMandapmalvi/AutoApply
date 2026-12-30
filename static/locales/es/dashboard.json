@@ -1,0 +1,31 @@
+{
+  "intro": "Qué hacer ahora y qué está pendiente.",
+  "new_postings": "Ofertas nuevas que coinciden",
+  "questions": "Preguntas y textos legales por responder",
+  "ready": "Listas para enviar",
+  "applied_week": "Solicitudes de los últimos 7 días",
+  "next": {
+    "title": "Siguiente paso",
+    "nothing": "No hay nada pendiente. Las ofertas nuevas aparecen aquí tras la próxima revisión.",
+    "add_company": "Añade una empresa cuya página de empleo quieras vigilar.",
+    "add_company_action": "Añadir una empresa",
+    "add_resume": "Añade un currículum. Sin él no se puede preparar ninguna solicitud.",
+    "add_resume_action": "Subir currículum",
+    "answer_questions": "Hay solicitudes esperando tus respuestas.",
+    "answer_questions_action": "Responder preguntas",
+    "review_jobs": "Hay ofertas nuevas que coinciden con lo que buscas.",
+    "review_jobs_action": "Ver ofertas nuevas",
+    "apply": "Hay solicitudes listas. Revisa cada una y envíala.",
+    "apply_action": "Solicitar ahora",
+    "referral": "Quizá alguien pueda recomendarte. Pregunta antes de postular.",
+    "referral_action": "Ver recomendaciones"
+  },
+  "period": {
+    "label": "Filtrar por fecha",
+    "any": "Cualquier fecha",
+    "week": "Últimos 7 días"
+  },
+  "platform_manual": "Añadidas a mano",
+  "all_statuses": "Todos los estados",
+  "all_platforms": "Todas las plataformas"
+}

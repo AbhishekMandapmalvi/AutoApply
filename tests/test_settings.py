@@ -88,7 +88,6 @@ class TestSearchCriteria:
         assert sc.salary_min is None
         assert sc.keywords_include == []
         assert sc.keywords_exclude == []
-        assert sc.experience_levels == ["mid", "senior"]
 
 
 class TestBotConfig:
@@ -99,13 +98,7 @@ class TestBotConfig:
         # Act
         bot = BotConfig()
         # Assert
-        assert bot.enabled_platforms == ["linkedin", "indeed"]
         assert bot.min_match_score == 75
-        assert bot.max_applications_per_day == 50
-        assert bot.delay_between_applications_seconds == 45
-        assert bot.search_interval_seconds == 1800
-        assert bot.watch_mode is False
-        assert bot.cover_letter_template == ""
 
 
 class TestAppConfig:
@@ -248,3 +241,37 @@ class TestIsFirstRun:
         result = is_first_run()
         # Assert
         assert result is False
+
+
+class TestOldConfig:
+    """A config saved by an older version loads and saves."""
+
+    def _write(self, data_dir, valid_profile_data, bot):
+        data = {
+            "profile": valid_profile_data,
+            "search_criteria": {"job_titles": ["Dev"], "locations": ["Remote"],
+                                "experience_levels": ["senior"]},
+            "company_blacklist": ["Acme"],
+            "bot": bot,
+        }
+        (data_dir / "config.json").write_text(json.dumps(data), encoding="utf-8")
+
+    def test_settings_of_the_old_bot_are_ignored(
+        self, mock_data_dir, valid_profile_data
+    ):
+        self._write(mock_data_dir, valid_profile_data, {
+            "enabled_platforms": ["linkedin", "indeed"],
+            "min_match_score": 61,
+            "apply_mode": "review",
+            "schedule": {"enabled": True, "start_time": "07:30"},
+        })
+
+        config = load_config()
+
+        assert config.bot.model_dump() == {"min_match_score": 61}
+        assert config.company_blacklist == ["Acme"]
+        assert config.profile.first_name == valid_profile_data["first_name"]
+
+        save_config(config)
+
+        assert load_config() == config

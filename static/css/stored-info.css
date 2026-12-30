@@ -1,0 +1,54 @@
+/* stored-info screen styles. */
+.stored-info-toolbar, .stored-info-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stored-info-toolbar { margin: 12px 0; align-items: flex-start; }
+.stored-info-more summary { cursor: pointer; color: var(--text-dim); padding: 6px 8px; }
+.stored-info-more[open] summary { margin-bottom: 6px; }
+.stored-info-section, .stored-info-form { margin-bottom: 16px; }
+.stored-info-form { display: flex; flex-direction: column; gap: 12px; }
+.stored-info-form h3 { margin-bottom: 0; }
+.stored-info-list { list-style: none; }
+.stored-info-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  transition: background var(--transition);
+}
+.stored-info-row:focus-within { background: var(--panel-alt); }
+.stored-info-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 260px; }
+.stored-info-name { color: var(--text-bright); font-weight: 600; overflow-wrap: anywhere; }
+.stored-info-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+.stored-info-mask { letter-spacing: 2px; }
+.stored-info-meta, .stored-info-unset { font-size: .8rem; color: var(--text-dim); }
+.stored-info-error { color: var(--danger); }
+.stored-info-error:empty { display: none; }
+.stored-info-report ul { padding-left: 20px; }
+.stored-info-report:not(:empty) { margin-bottom: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stored-info-row { transition: none; }
+}
+.stored-info-choose { flex: 0 0 340px; max-width: 100%; flex-wrap: nowrap; }
+.stored-info-choose .form-input { flex: 1 1 auto; min-width: 0; }
+.stored-info-save-all {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+}
+.stored-info-save-all.hidden { display: none; }
+.stored-info-group { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.stored-info-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+.stored-info-check input { margin-top: 4px; flex: none; }
+.stored-info-row:has(.stored-info-group) .stored-info-choose { flex-basis: 480px; align-items: flex-start; }
+.stored-info-optional { border-top: 1px solid var(--border); padding-top: 10px; }
+.stored-info-optional.hidden { display: none; }
+.stored-info-optional summary { cursor: pointer; color: var(--text-dim); }

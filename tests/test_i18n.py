@@ -37,9 +37,9 @@ class TestLocaleFile:
         data = json.loads(path.read_text(encoding="utf-8"))
         required = [
             "app", "nav", "wizard", "form", "placeholder", "button",
-            "bot", "ai", "applications", "profile", "settings",
-            "login", "review", "feed", "analytics", "status",
-            "schedule", "experience_levels", "errors",
+            "applications", "settings",
+            "feed", "status",
+            "errors",
         ]
         for section in required:
             assert section in data, f"Missing section: {section}"
@@ -55,14 +55,7 @@ class TestLocaleFile:
             "request_too_large", "forbidden", "application_not_found",
             "request_body_required", "request_body_json",
             "invalid_status", "resume_not_found", "description_not_found",
-            "bot_already_running", "config_not_found", "no_review_pending",
-            "cover_letter_required", "invalid_days", "invalid_time_format",
-            "url_required", "invalid_url", "unsupported_login_url",
-            "chrome_not_found", "chrome_failed", "provider_key_required",
-            "unsupported_provider", "invalid_config",
-            "filename_content_required", "filename_required",
-            "invalid_filename", "invalid_filename_detail",
-            "content_required", "file_not_found",
+            "invalid_config",
         ]
         for key in required_keys:
             assert key in errors, f"Missing error key: {key}"
@@ -85,7 +78,7 @@ class TestBackendI18n:
     def test_t_nested_key(self):
         """t() resolves nested dot-notation keys.  # AC-LE3.6"""
         from core.i18n import t
-        assert t("bot.running") == "Running"
+        assert t("nav.dashboard") == "Home"
         assert t("wizard.back") == "Back"
 
     def test_t_interpolation(self):
@@ -103,8 +96,8 @@ class TestBackendI18n:
     def test_t_missing_interpolation_kept(self):
         """t() keeps {placeholder} if param not provided.  # AC-LE3.9"""
         from core.i18n import t
-        result = t("errors.chrome_failed")
-        assert "{error}" in result
+        result = t("errors.invalid_status")
+        assert "{valid_statuses}" in result
 
     def test_get_locale_returns_en(self):
         """get_locale() returns 'en' by default.  # AC-LE3.10"""
@@ -138,8 +131,6 @@ class TestLocalesAPI:
     @pytest.fixture()
     def client(self, tmp_path, monkeypatch):
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()
@@ -167,9 +158,6 @@ class TestRoutesUseI18n:
     @pytest.fixture()
     def client(self, tmp_path, monkeypatch):
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.login.get_data_dir", lambda: tmp_path)
-        (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()
@@ -191,12 +179,6 @@ class TestRoutesUseI18n:
         data = rv.get_json()
         assert data["error"] == "Application not found"
 
-    def test_bot_config_not_found_translated(self, client):
-        """POST /api/bot/start with no config returns translated error.  # AC-LE3.16"""
-        rv = client.post("/api/bot/start")
-        data = rv.get_json()
-        assert data["error"] == "Configuration not found. Complete setup first."
-
     def test_invalid_json_config_translated(self, client):
         """PUT /api/config with null JSON returns translated error.  # AC-LE3.17"""
         rv = client.put(
@@ -207,17 +189,6 @@ class TestRoutesUseI18n:
         assert rv.status_code == 400
         data = rv.get_json()
         assert data["error"] == "Request body must be valid JSON"
-
-    def test_filename_validation_translated(self, client):
-        """POST experience with invalid filename returns translated error.  # AC-LE3.18"""
-        rv = client.post(
-            "/api/profile/experiences",
-            json={"filename": "../evil.txt", "content": "test"},
-        )
-        assert rv.status_code == 400
-        data = rv.get_json()
-        assert data["error"] == "Invalid filename"
-
 
 # ===================================================================
 # LE-3-05 — Frontend i18n Module
@@ -257,8 +228,6 @@ class TestSetLocaleEndpoint:
     @pytest.fixture()
     def client(self, tmp_path, monkeypatch):
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()
@@ -422,17 +391,10 @@ class TestSpanishTranslation:
         """es.json preserves {placeholder} tokens for interpolation."""
         es = json.loads(Path("static/locales/es.json").read_text(encoding="utf-8"))
         assert "{valid_statuses}" in es["errors"]["invalid_status"]
-        assert "{days}" in es["errors"]["invalid_days"]
-        assert "{error}" in es["errors"]["chrome_failed"]
-        assert "{count}" in es["analytics"]["score_tooltip_interviews"]
-        assert "{rate}" in es["analytics"]["score_tooltip_interviews"]
-        assert "{days}" in es["analytics"]["response_days"]
 
     def test_locales_api_includes_es(self, tmp_path, monkeypatch):
         """GET /api/locales includes 'es' in available.  # FR-136"""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()
@@ -445,8 +407,6 @@ class TestSpanishTranslation:
     def test_set_locale_to_es(self, tmp_path, monkeypatch):
         """PUT /api/locale with 'es' succeeds."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()
@@ -455,3 +415,5 @@ class TestSpanishTranslation:
             rv = c.put("/api/locale", json={"locale": "es"})
             assert rv.status_code == 200
             assert rv.get_json()["locale"] == "es"
+        from core.i18n import set_locale
+        set_locale("en")  # the locale is process-wide; later tests expect English

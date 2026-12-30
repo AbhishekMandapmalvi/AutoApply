@@ -1,0 +1,26 @@
+/* Answer sheet and apply settings (#203). */
+.apply-method { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 8px 0 16px; }
+.apply-method select { width: auto; max-width: 280px; }
+.apply-method p { flex-basis: 100%; }
+.apply-method-unproven { color: var(--warning); }
+.apply-method-hint, .answer-sheet-note { color: var(--text-dim); }
+.answer-sheet-note { margin: 6px 0; }
+.apply-method select:focus-visible,
+.answer-sheet .btn:focus-visible, .answer-sheet-ask .btn:focus-visible {
+  outline: 2px solid var(--info); outline-offset: 2px;
+}
+.answer-sheet, .answer-sheet-ask { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+.answer-sheet-ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.answer-sheet-title { color: var(--text-bright); margin: 8px 0; }
+.answer-sheet-list { list-style: none; padding: 0; }
+.answer-sheet-entry { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.answer-sheet-label { flex-basis: 100%; color: var(--text-dim); }
+.answer-sheet-value { color: var(--text-bright); white-space: pre-wrap; }
+.answer-sheet-legal { flex-basis: 100%; white-space: pre-wrap; max-height: 10em; overflow-y: auto; }
+.answer-sheet-required { font-size: .8rem; color: var(--text-dim); }
+.answer-sheet-missing { color: var(--warning); }
+.answer-sheet-unanswered { border-left: 3px solid var(--warning); padding-left: 8px; }
+.answer-sheet-form { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.answer-sheet-form > div, .answer-sheet-form > .form-control { align-self: stretch; }
+.answer-sheet-approval { color: var(--warning); }
+.answer-sheet-approval-approved { color: var(--success); }
