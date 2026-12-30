@@ -7,7 +7,7 @@
     "resume": "Resume",
     "queue": "Apply",
     "label": "Main navigation",
-    "details": "My details",
+    "details": "My details"
   },
   "errors": {
     "employer_hosted": "This employer hosts the form on its own site. Apply in your own browser.",

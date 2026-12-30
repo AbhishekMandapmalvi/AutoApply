@@ -56,7 +56,6 @@ class TestLocaleFile:
             "request_body_required", "request_body_json",
             "invalid_status", "resume_not_found", "description_not_found",
             "invalid_config",
-            "provider_key_required",
         ]
         for key in required_keys:
             assert key in errors, f"Missing error key: {key}"

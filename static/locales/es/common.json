@@ -7,7 +7,7 @@
     "resume": "Currículum",
     "queue": "Solicitar",
     "label": "Navegación principal",
-    "details": "Datos personales",
+    "details": "Datos personales"
   },
   "errors": {
     "employer_hosted": "Esta empresa aloja el formulario en su propio sitio. Postula en tu navegador.",
