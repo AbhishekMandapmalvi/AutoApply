@@ -5,7 +5,7 @@
 - Python 3.11 or newer.
 - Google Chrome, if you have it. Without it the app uses the Chromium that setup installs.
 
-No AI key is needed. An AI provider is only used by the frozen [resume builder](knowledge-base.md).
+No AI key is needed: the app uses no AI model.
 
 ## Install
 

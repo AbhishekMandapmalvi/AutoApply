@@ -143,7 +143,6 @@ def test_request_runs_on_the_worker_thread(store, filled):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr("config.settings._check_keyring", lambda: False)
     save_config(settings(bot={"enabled_platforms": ["lever"]}))
     app = Flask(__name__)
     app.register_blueprint(config_bp)
@@ -173,7 +172,7 @@ def test_all_five_settings_are_saved_and_applied(client):
 
 def test_unrelated_change_scores_nothing(client):
     http, services = client
-    assert http.put("/api/config", json={"llm": {"model": "m"}}).status_code == 200
+    assert http.put("/api/config", json={"profile": {}}).status_code == 200
     services.rescorer.request.assert_not_called()
     services.monitor.wake.assert_not_called()
 

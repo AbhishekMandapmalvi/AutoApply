@@ -19,8 +19,6 @@ import pytest
 def html(tmp_path, monkeypatch):
     """Fetch rendered index.html via Flask test client."""
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-    (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("AUTOAPPLY_DEV", "1")
     from app import create_app
     app, _ = create_app()

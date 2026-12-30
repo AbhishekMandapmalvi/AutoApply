@@ -50,16 +50,19 @@ unverified.
 - Guides: first day, monitoring, stored information, ready queue, platforms, signing in,
   outbound requests; a new API reference.
 - A Resume screen for the one file attached to every application, sent unchanged under its own name, with
-  a preview. Damaged files are refused, and each application keeps the file it was sent with. The AI resume
-  screens are no longer in the menu; their data is kept. (#239)
+  a preview. Damaged files are refused, and each application keeps the file it was sent with. (#239)
 
 ### Removed
 - LinkedIn and Indeed search and apply, the old bot loop, scheduling, apply modes and
   unattended submission.
+- Everything that wrote resumes or cover letters with AI: the Knowledge Base, resume builder, Resume Library,
+  experience files, ATS score, LaTeX templates, the AI provider and bio settings, and the cover letter view.
+  Nothing you saved is deleted: files, database entries and the key in the system keyring stay where they are,
+  and earlier applications still offer their resume and job description. Old configuration files load; the AI
+  settings in them are dropped the next time settings are saved. (#241)
 
 ### Changed
-- The resume builder and desktop packaging are frozen.
-- Experience files are no longer read by anything in the app.
+- Desktop packaging is frozen.
 
 ### Security
 - A posting's description page can no longer be taken for a confirmation on Ashby, Lever or Workday, which marked an application as applied without it being sent. (#186)

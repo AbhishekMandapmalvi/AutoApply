@@ -1,16 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
    SETTINGS
    ═══════════════════════════════════════════════════════════════ */
-import { state } from './state.js';
 import { t, getLocale, setLocale } from './i18n.js';
-import { updateAIIndicators } from './ai-status.js';
-
-const LLM_DEFAULT_MODELS = {
-  anthropic: 'claude-sonnet-4-20250514',
-  openai: 'gpt-4o',
-  google: 'gemini-2.0-flash',
-  deepseek: 'deepseek-chat',
-};
 
 /** Human-readable names for locale codes (FR-134). */
 const LOCALE_NAMES = {
@@ -28,17 +19,6 @@ export async function loadSettings() {
   try {
     const res = await fetch('/api/config');
     const cfg = await res.json();
-    const p = cfg.profile || {};
-
-    document.getElementById('set-bio').value = p.bio || '';
-
-    // LLM config
-    const llm = cfg.llm || {};
-    document.getElementById('set-llm-provider').value = llm.provider || '';
-    document.getElementById('set-llm-model').value    = llm.model || '';
-    document.getElementById('set-llm-api-key').value  = llm.api_key || '';
-    onLLMProviderChange();
-
     document.getElementById('set-polls-per-day').value = cfg.monitor?.polls_per_day ?? 4;
 
     _loadLocaleDropdown();
@@ -90,12 +70,6 @@ export async function saveSettings() {
   }
 
   const config = {
-    profile: { bio: document.getElementById('set-bio').value },
-    llm: {
-      provider: document.getElementById('set-llm-provider').value,
-      api_key:  document.getElementById('set-llm-api-key').value,
-      model:    document.getElementById('set-llm-model').value,
-    },
     monitor: { polls_per_day: Number(polls.value) },
   };
 
@@ -111,74 +85,10 @@ export async function saveSettings() {
       return;
     }
 
-    // Refresh AI availability indicator after config change
-    try {
-      const statusRes = await fetch('/api/setup/status');
-      const statusData = await statusRes.json();
-      state.aiAvailable = !!statusData.ai_available;
-      updateAIIndicators();
-    } catch { /* non-critical */ }
-
     const msg = document.getElementById('settings-saved-msg');
     msg.classList.remove('hidden');
     setTimeout(() => msg.classList.add('hidden'), 2500);
   } catch {
     alert(t('settings.save_error'));
-  }
-}
-
-export function onLLMProviderChange() {
-  const provider = document.getElementById('set-llm-provider').value;
-  const modelInput = document.getElementById('set-llm-model');
-  if (provider && !modelInput.value) {
-    modelInput.placeholder = LLM_DEFAULT_MODELS[provider] || '';
-  }
-  document.getElementById('llm-key-status').textContent = '';
-}
-
-export async function validateLLMKey() {
-  const provider = document.getElementById('set-llm-provider').value;
-  const apiKey   = document.getElementById('set-llm-api-key').value;
-  const model    = document.getElementById('set-llm-model').value;
-  const status   = document.getElementById('llm-key-status');
-  const btn      = document.getElementById('btn-validate-key');
-
-  if (!provider) { status.textContent = t('settings.select_provider'); status.style.color = '#f87171'; return; }
-  if (!apiKey)   { status.textContent = t('settings.enter_api_key'); status.style.color = '#f87171'; return; }
-
-  btn.disabled = true;
-  btn.textContent = t('settings.validating');
-  status.textContent = '';
-
-  try {
-    const res = await fetch('/api/ai/validate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider, api_key: apiKey, model: model || undefined }),
-    });
-    const data = await res.json();
-    if (data.valid) {
-      status.textContent = t('settings.key_valid');
-      status.style.color = '#34d399';
-      // Auto-save the validated key so it persists immediately
-      try {
-        await fetch('/api/config', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ llm: { provider, api_key: apiKey, model: model || '' } }),
-        });
-        state.aiAvailable = true;
-        updateAIIndicators();
-      } catch { /* save failed silently — user can still use main Save */ }
-    } else {
-      status.textContent = t('settings.key_invalid');
-      status.style.color = '#f87171';
-    }
-  } catch {
-    status.textContent = t('settings.validation_failed');
-    status.style.color = '#f87171';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = t('button.validate');
   }
 }

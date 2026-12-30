@@ -17,5 +17,4 @@ and redirects are checked only after they happen.
 
 **Your own browser** is yours; the app only opens an address in it.
 
-Other traffic: the dashboard loads two scripts from public CDNs, and the frozen
-[resume builder](knowledge-base.md) sends text to the AI provider you configure.
+Other traffic: the dashboard loads two scripts from public CDNs.

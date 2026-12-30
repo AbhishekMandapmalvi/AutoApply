@@ -1,4 +1,4 @@
-"""Application CRUD, export, cover letter, resume, and job description routes.
+"""Application CRUD, export, resume, and job description routes.
 
 Implements: FR-007 (application CRUD), FR-008 (CSV export), FR-065 (application detail),
 TASK-032 #145 (applications recorded by hand).
@@ -252,17 +252,6 @@ def update_application(app_id: int):
         logger.info("Status change refused for application %d: %s", app_id, e)
         return api_error("already_applied", 409)
     return jsonify({"success": True})
-
-
-@applications_bp.route("/api/applications/<int:app_id>/cover_letter", methods=["GET"])
-def get_cover_letter(app_id: int):
-    application = _get_db().get_application(app_id)
-    if not application:
-        return jsonify({"error": t("errors.application_not_found")}), 404
-    return jsonify({
-        "cover_letter_text": application.cover_letter_text,
-        "file_path": application.cover_letter_path,
-    })
 
 
 @applications_bp.route("/api/applications/<int:app_id>/resume", methods=["GET"])

@@ -278,28 +278,22 @@ def create_app() -> tuple[Flask, SocketIO]:
     from routes.common import not_implemented
     from routes.config import config_bp
     from routes.dashboard import dashboard_bp
-    from routes.knowledge_base import kb_bp
     from routes.legal import legal_bp
     from routes.lifecycle import lifecycle_bp, register_socketio_handlers
     from routes.login import login_bp
     from routes.monitor import monitor_bp
     from routes.needs_answer import needs_answer_bp
     from routes.postings import postings_bp
-    from routes.profile import profile_bp
     from routes.queue import queue_bp
     from routes.reports import reports_bp
     from routes.resume import resume_bp
-    from routes.resumes import resumes_bp
     from routes.signin import signin_bp
     from routes.watchlist import watchlist_bp
 
     flask_app.register_blueprint(applications_bp)
     flask_app.register_blueprint(config_bp)
-    flask_app.register_blueprint(profile_bp)
     flask_app.register_blueprint(login_bp)
     flask_app.register_blueprint(analytics_bp)
-    flask_app.register_blueprint(resumes_bp)
-    flask_app.register_blueprint(kb_bp)
     flask_app.register_blueprint(lifecycle_bp)
     register_socketio_handlers(sio)
     for blueprint in (
@@ -342,4 +336,3 @@ _login_lock = app_state.login_lock
 
 # Re-export functions that tests reference via app module
 from routes.applications import export_applications  # noqa: E402, F401
-from routes.profile import validate_filename  # noqa: E402, F401

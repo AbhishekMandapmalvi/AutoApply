@@ -28,9 +28,6 @@ says what has and has not been tried.
 
 Still in the app, not developed or checked in this version.
 
-- [Resume builder and Knowledge Base](guides/knowledge-base.md)
-- [AI features](guides/ai-generation.md)
-- [Experience files](guides/experience-files.md)
 - [Code signing and desktop packaging](guides/code-signing.md)
 
 ## Reference

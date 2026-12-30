@@ -216,7 +216,6 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 | GET `/api/applications/<id>` | | Application |
 | PATCH `/api/applications/<id>` | `status?`, `notes?` | `{"success": true}`; 409 `already_applied` |
 | GET `/api/applications/<id>/events` | | feed events |
-| GET `/api/applications/<id>/cover_letter` | | `cover_letter_text`, `file_path` |
 | GET `/api/applications/<id>/resume` | | file |
 | GET `/api/applications/<id>/description` | | HTML |
 | GET `/api/applications/export` | | CSV |
@@ -225,10 +224,9 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 
 | Method and path | Body | Response |
 |---|---|---|
-| GET `/api/config` | | the configuration (`profile`, `search_criteria`, `bot`, `llm`, `resume_reuse`, `latex`, `monitor`, `company_blacklist`, `apply_methods`, `app_browser_explained`, `version`), or `{}` |
+| GET `/api/config` | | the configuration (`profile`, `search_criteria`, `bot`, `monitor`, `company_blacklist`, `apply_methods`, `app_browser_explained`, `version`), or `{}` |
 | PUT `/api/config` | any of those keys; objects are merged one level | `{"success": true}`; 400 |
-| GET `/api/setup/status` | | `is_first_run`, `ai_available` |
-| POST `/api/ai/validate` | `provider`, `api_key`, `model?` | `{"valid"}` |
+| GET `/api/setup/status` | | `is_first_run` |
 | GET `/api/resume` | | `resume` (`name`, `size`, `added_at`, `can_preview`) or null; `problem` is `resume_invalid` when the chosen file cannot be used |
 | POST `/api/resume` | multipart `file` (PDF or DOCX, 5 MB) | as GET; 400 `resume_type`, `resume_empty`, `resume_too_large`, `resume_unreadable`; 409 `config_not_found`; 500 `resume_not_saved` |
 | DELETE `/api/resume` | | as GET |
@@ -252,7 +250,6 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 | GET `/api/analytics/summary` | `total`, `by_status`, `by_platform` |
 | GET `/api/analytics/daily?days=30` | `[{"date", "count"}]` |
 | GET `/api/analytics/enhanced?days=30` | see below |
-| GET `/api/analytics/reuse-stats` | `total_assemblies`, `total_entries_used`, `unique_entries_used`, `interviews_from_kb`, `avg_effectiveness`, `top_categories` |
 | GET `/api/feed?limit=50` | `[{"id", "event_type", "job_title", "company", "platform", "message", "created_at"}]` |
 
 `enhanced` returns:
@@ -265,44 +262,6 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 - `top_companies[]`: `company`, `total`, `statuses`
 - `response_times`: `to_interview`, `to_rejected`, each with `median_days`, `avg_days`
 - `daily[]`: `date`, `count`
-
-## Frozen features
-
-Experience files, resume versions, Knowledge Base and templates. Not developed or checked in this
-version.
-
-| Method and path | Body or query | Response |
-|---|---|---|
-| GET `/api/profile/experiences` | | `{"files": [{"name", "content", "size", "modified_at"}]}` |
-| POST `/api/profile/experiences` | `filename` (`.txt`), `content` | `{"success": true}` |
-| PUT `/api/profile/experiences/<filename>` | `content` | `{"success": true}` |
-| DELETE `/api/profile/experiences/<filename>` | | `{"success": true}` |
-| GET `/api/profile/status` | | `file_count`, `total_words`, `ai_available` |
-| GET `/api/resumes` | `page`, `per_page`, `search`, `sort`, `order` | `items`, `total_count`, `page`, `per_page` |
-| GET `/api/resumes/metrics` | | `total_versions`, `tailored_interview_rate`, `fallback_interview_rate`, `avg_score_interviewed`, `avg_score_rejected`, `by_provider` (`provider`, `count`, `interview_rate`) |
-| GET `/api/resumes/compare` | `left`, `right` | `left`, `right` |
-| GET `/api/resumes/<id>` | | version with `resume_md_content`, `file_missing` |
-| PUT `/api/resumes/<id>/favorite` | | `id`, `is_favorite` |
-| GET `/api/resumes/<id>/pdf` | `download=true` | PDF |
-| POST `/api/kb/upload` | multipart `file` | 201 `success`, `entries_created`, `message` |
-| POST `/api/kb/upload/async` | multipart `file` | 202 `task_id`, `status` |
-| GET `/api/kb/upload/status/<task_id>` | | `task_id`, `status`, `filename`, `entries_created`, `error`, `message` |
-| GET `/api/kb` | `category`, `search`, `limit` (100, max 500), `offset` | `entries`, `count` |
-| GET `/api/kb/<id>` | | entry |
-| PUT `/api/kb/<id>` | `text`, `subsection`, `role_id`, `job_types`, `tags` | `{"success": true}` |
-| DELETE `/api/kb/<id>` | | `{"success": true}` |
-| GET `/api/kb/stats` | | `total`, `by_category` |
-| GET `/api/kb/documents` | | `documents` |
-| GET `/api/kb/effectiveness` | `limit` | entries |
-| POST `/api/kb/feedback` | `application_id`, `outcome` (`interview`, `rejected`, `no_response`) | `success`, `updated` |
-| POST `/api/kb/ats-score` | `jd_text`, `platform?`, `entry_ids?` | `score`, `components`, `matched_keywords`, `missing_keywords`, `matched_skills`, `missing_skills`, `categories_present`, `categories_missing`, `entry_count`, `word_count`, `platform` |
-| GET `/api/kb/ats-profiles` | | `profiles` |
-| GET, POST `/api/kb/presets` | POST: `name`, `entry_ids`, `template?` | `presets`; 201 preset |
-| PUT, DELETE `/api/kb/presets/<id>` | PUT: `name?`, `entry_ids?`, `template?` | `{"success": true}` |
-| POST `/api/kb/preview` | `jd_text`, `entry_ids?` | PDF |
-| GET, POST `/api/templates` | POST: multipart `file`, or `name`, `tex_content`, `description?`, `is_default?` | `templates`; 201 `id`, `name`, `message` |
-| GET, PUT, DELETE `/api/templates/<id>` | PUT: `name?`, `tex_content?`, `description?`, `is_default?` | template; `message` |
-| PUT `/api/templates/<id>/default` | | `message` |
 
 ## Events
 

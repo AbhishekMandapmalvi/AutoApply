@@ -3,10 +3,7 @@
    ═══════════════════════════════════════════════════════════════ */
 import { state } from './state.js';
 import { loadApplications } from './applications.js';
-import { loadProfileFiles } from './profile.js';
 import { loadAnalytics } from './analytics.js';
-import { loadResumes } from './resumes.js';
-import { loadKnowledgeBase } from './knowledge-base.js';
 import { loadSettings } from './settings.js';
 import * as monitorControl from './monitor-control.js';
 import * as watchlist from './watchlist.js';
@@ -148,10 +145,7 @@ export function switchScreen(name) {
 
   // Load data for the screen
   if (name === 'applications') loadApplications();
-  if (name === 'profile') loadProfileFiles();
   if (name === 'analytics') loadAnalytics();
-  if (name === 'resumes') loadResumes();
-  if (name === 'knowledge-base') loadKnowledgeBase();
   if (name === 'settings') loadSettings();
   if (screensReady) (SCREEN_MODULES[name] || []).forEach(mod => callModule(mod, 'load'));
 }

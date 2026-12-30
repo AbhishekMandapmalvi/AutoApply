@@ -10,7 +10,4 @@ export const state = {
   appPage: 1,
   appPageSize: 15,
   searchTimeout: null,
-  editingFile: null,        // filename when editing, null when creating
-  aiAvailable: false,
-  profileFiles: [],         // cached files from /api/profile/experiences
 };

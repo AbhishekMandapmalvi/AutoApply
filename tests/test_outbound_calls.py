@@ -26,7 +26,6 @@ CALLS = ("urlopen", "urlretrieve", ".request.get(", ".request.post(", ".request.
 # file -> what it may use. Adding a line here needs a review.
 ALLOWED = {
     "core/request_guard.py": {"http.client", "socket"},   # the guard itself
-    "core/ai_engine.py": {"requests"},                    # frozen model-provider code
     "monitor/resolver.py": {"socket"},                    # inet_aton only, see below
 }
 

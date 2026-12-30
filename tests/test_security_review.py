@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
 import sqlite3
@@ -157,16 +156,13 @@ def test_third_party_scripts_are_pinned_by_hash():
         assert 'integrity="sha' in tag and 'crossorigin="anonymous"' in tag, tag
 
 
-def test_a_company_name_cannot_add_attributes_to_the_resume_library(ui_page):
-
+def test_a_company_name_cannot_add_attributes_to_the_applications_list(ui_page):
     name = 'x" onmouseover="window.__injected=1" data-injected="1'
-    item = {"id": 1, "company": name, "job_title": name, "created_at": "2026-01-01",
-            "match_score": 1, "is_favorite": False, "resume_pdf_exists": True}
-    listing = json.loads(json.dumps(
-        {"items": [item], "total_count": 1, "page": 1, "per_page": 50}))
-    open_ui(ui_page, {"GET /api/resumes": listing})
-    show_screen(ui_page, "resumes")
-    ui_page.wait_for_selector(".resume-compare-check")
+    item = {"id": 1, "company": name, "job_title": name, "platform": "lever", "notes": name,
+            "status": "applied", "match_score": 1, "resume_path": "r.pdf"}
+    open_ui(ui_page, {"GET /api/applications": [item]})
+    show_screen(ui_page, "applications")
+    ui_page.wait_for_selector("#applications-body [data-resume-id]")
 
     assert ui_page.locator("[data-injected]").count() == 0
     assert ui_page.locator("[onmouseover]").count() == 0

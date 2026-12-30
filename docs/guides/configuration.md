@@ -6,8 +6,6 @@ Settings are on the **Settings** screen and saved in `config.json` in the data f
 | Section | Setting | Notes |
 |---|---|---|
 | Language | Language | English or Spanish |
-| AI Provider | Provider, model, API key | Only for the frozen [resume builder](knowledge-base.md). The key is kept in your system keyring when one is available. |
-| | Bio | Only used when AI writes a resume |
 | Checking for jobs | Checks per Day | 1 to 24, default 4 |
 
 ## Set elsewhere
@@ -30,7 +28,8 @@ Where you apply, per platform, is set on **Apply queue → Where to apply, per p
 [Ready queue](ready-queue.md).
 
 Settings in `config.json` only: `monitor.jitter_minutes` (random offset between checks, default
-15). Settings saved by older versions (schedule, apply mode, daily limit, platforms) are ignored.
+15). Settings saved by older versions (schedule, apply mode, daily limit, platforms, AI provider,
+resume building) are ignored, and dropped from the file the next time settings are saved.
 
 Environment variables: `AUTOAPPLY_PORT`, `AUTOAPPLY_DEBUG=1` (more logging),
 `AUTOAPPLY_LOG_FORMAT=json`. Never set `AUTOAPPLY_DEV`; it switches off the access token.

@@ -37,7 +37,7 @@ class TestLocaleFile:
         data = json.loads(path.read_text(encoding="utf-8"))
         required = [
             "app", "nav", "wizard", "form", "placeholder", "button",
-            "ai", "applications", "profile", "settings",
+            "applications", "settings",
             "feed", "analytics", "status",
             "experience_levels", "errors",
         ]
@@ -56,11 +56,7 @@ class TestLocaleFile:
             "request_body_required", "request_body_json",
             "invalid_status", "resume_not_found", "description_not_found",
             "url_required", "invalid_url",
-            "chrome_not_found", "chrome_failed", "provider_key_required",
-            "unsupported_provider", "invalid_config",
-            "filename_content_required", "filename_required",
-            "invalid_filename", "invalid_filename_detail",
-            "content_required", "file_not_found",
+            "chrome_not_found", "chrome_failed", "invalid_config",
         ]
         for key in required_keys:
             assert key in errors, f"Missing error key: {key}"
@@ -136,8 +132,6 @@ class TestLocalesAPI:
     @pytest.fixture()
     def client(self, tmp_path, monkeypatch):
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()
@@ -165,9 +159,7 @@ class TestRoutesUseI18n:
     @pytest.fixture()
     def client(self, tmp_path, monkeypatch):
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("routes.login.get_data_dir", lambda: tmp_path)
-        (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()
@@ -199,17 +191,6 @@ class TestRoutesUseI18n:
         assert rv.status_code == 400
         data = rv.get_json()
         assert data["error"] == "Request body must be valid JSON"
-
-    def test_filename_validation_translated(self, client):
-        """POST experience with invalid filename returns translated error.  # AC-LE3.18"""
-        rv = client.post(
-            "/api/profile/experiences",
-            json={"filename": "../evil.txt", "content": "test"},
-        )
-        assert rv.status_code == 400
-        data = rv.get_json()
-        assert data["error"] == "Invalid filename"
-
 
 # ===================================================================
 # LE-3-05 — Frontend i18n Module
@@ -249,8 +230,6 @@ class TestSetLocaleEndpoint:
     @pytest.fixture()
     def client(self, tmp_path, monkeypatch):
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()
@@ -422,8 +401,6 @@ class TestSpanishTranslation:
     def test_locales_api_includes_es(self, tmp_path, monkeypatch):
         """GET /api/locales includes 'es' in available.  # FR-136"""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()
@@ -436,8 +413,6 @@ class TestSpanishTranslation:
     def test_set_locale_to_es(self, tmp_path, monkeypatch):
         """PUT /api/locale with 'es' succeeds."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        (tmp_path / "profile" / "experiences").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()

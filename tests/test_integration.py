@@ -34,8 +34,6 @@ def env(tmp_path, monkeypatch):
     """Full integration environment with Flask client, real DB, and real filesystem."""
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-    (tmp_path / "profile" / "experiences").mkdir(parents=True)
 
     # Write a minimal config so load_config() returns a valid AppConfig
     import json
@@ -147,73 +145,6 @@ class TestWizardWorkflow:
 
 
 # ===================================================================
-# FR-008, FR-016 — Profile File Workflow
-# ===================================================================
-
-
-class TestProfileFileWorkflow:
-    """FR-008, FR-016: Full CRUD lifecycle for experience files via API and filesystem."""
-
-    def test_experience_file_full_lifecycle(self, env):
-        """Validates FR-008, FR-016: Complete CRUD lifecycle for experience files."""
-        client, db, tmp_path = env
-
-        # Create
-        r = client.post(
-            "/api/profile/experiences",
-            data=json.dumps(
-                {
-                    "filename": "work.txt",
-                    "content": "Worked at Acme for 5 years on backend systems.",
-                }
-            ),
-            content_type="application/json",
-        )
-        assert r.status_code == 200
-
-        # List and verify
-        r = client.get("/api/profile/experiences")
-        files = r.get_json()["files"]
-        assert len(files) == 1
-        assert files[0]["name"] == "work.txt"
-        assert "Worked at Acme" in files[0]["content"]
-
-        # Check file exists on disk
-        assert (tmp_path / "profile" / "experiences" / "work.txt").exists()
-
-        # Update
-        r = client.put(
-            "/api/profile/experiences/work.txt",
-            data=json.dumps({"content": "Updated: Senior at Acme."}),
-            content_type="application/json",
-        )
-        assert r.status_code == 200
-
-        # Verify update persisted
-        r = client.get("/api/profile/experiences")
-        assert "Updated: Senior at Acme." in r.get_json()["files"][0]["content"]
-
-        # Profile status reflects file
-        r = client.get("/api/profile/status")
-        status = r.get_json()
-        assert status["file_count"] >= 1
-        assert status["total_words"] > 0
-
-        # Delete
-        r = client.delete("/api/profile/experiences/work.txt")
-        assert r.status_code == 200
-
-        # Verify gone
-        r = client.get("/api/profile/experiences")
-        # Filter out README.txt if present
-        user_files = [
-            f for f in r.get_json()["files"] if f["name"] != "README.txt"
-        ]
-        assert len(user_files) == 0
-        assert not (tmp_path / "profile" / "experiences" / "work.txt").exists()
-
-
-# ===================================================================
 # FR-007 — Application Workflow
 # ===================================================================
 
@@ -283,11 +214,6 @@ class TestApplicationWorkflow:
         apps = r.get_json()
         assert len(apps) == 1
         assert apps[0]["notes"] == "Phone screen scheduled"
-
-        # View cover letter
-        r = client.get(f"/api/applications/{id1}/cover_letter")
-        assert r.status_code == 200
-        assert "Dear Stripe team" in r.get_json()["cover_letter_text"]
 
         # Export CSV
         r = client.get("/api/applications/export")
@@ -420,50 +346,6 @@ class TestConfigPartialUpdate:
 
 
 # ===================================================================
-# NFR-007 — Security Integration
-# ===================================================================
-
-
-class TestSecurityIntegration:
-    """NFR-007: Path traversal rejected across all file endpoints."""
-
-    def test_path_traversal_all_endpoints(self, env):
-        """Validates NFR-007: All file endpoints reject path traversal."""
-        client, db, tmp_path = env
-
-        payloads = [
-            "../../../etc/passwd",
-            "..\\..\\secret.txt",
-            "foo/bar.txt",
-            "test.py",
-        ]
-
-        for payload in payloads:
-            r = client.post(
-                "/api/profile/experiences",
-                data=json.dumps({"filename": payload, "content": "x"}),
-                content_type="application/json",
-            )
-            assert r.status_code == 400, f"POST should reject '{payload}'"
-
-            r = client.put(
-                f"/api/profile/experiences/{payload}",
-                data=json.dumps({"content": "x"}),
-                content_type="application/json",
-            )
-            assert r.status_code in (
-                400,
-                404,
-            ), f"PUT should reject '{payload}'"
-
-            r = client.delete(f"/api/profile/experiences/{payload}")
-            assert r.status_code in (
-                400,
-                404,
-            ), f"DELETE should reject '{payload}'"
-
-
-# ===================================================================
 # NFR-001 — API Response Time
 # ===================================================================
 
@@ -478,8 +360,6 @@ class TestApiResponseTime:
         endpoints = [
             ("GET", "/api/setup/status"),
             ("GET", "/api/applications"),
-            ("GET", "/api/profile/experiences"),
-            ("GET", "/api/profile/status"),
             ("GET", "/api/config"),
             ("GET", "/api/analytics/summary"),
             ("GET", "/api/analytics/daily"),

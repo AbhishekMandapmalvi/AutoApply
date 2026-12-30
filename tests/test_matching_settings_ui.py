@@ -11,7 +11,7 @@ import pytest
 from tests.ui_harness import open_ui, show_screen, ui_browser, ui_page
 
 CONFIG = {
-    "profile": {"bio": "About me"}, "search_criteria": {"keywords_include": ["python"]},
+    "profile": {}, "search_criteria": {"keywords_include": ["python"]},
     "bot": {"min_match_score": 60}, "monitor": {"polls_per_day": 6},
     "company_blacklist": ["Example, Inc."],
 }
@@ -103,13 +103,10 @@ def test_spanish(ui_page):
 
 def test_settings_hold_only_the_app_s_own_settings(ui_page):
     calls = open_settings(ui_page)
-    assert ui_page.input_value("#set-bio") == "About me"
     ui_page.get_by_label("Checks per Day").fill("8")
     ui_page.click("[data-i18n='button.save_settings']")
     ui_page.wait_for_selector("#settings-saved-msg:not(.hidden)")
-    body = puts(calls)[0]
-    assert set(body) == {"profile", "llm", "monitor"}
-    assert body["profile"] == {"bio": "About me"} and body["monitor"] == {"polls_per_day": 8}
+    assert puts(calls) == [{"monitor": {"polls_per_day": 8}}]
 
 
 def test_invalid_settings_are_not_sent(ui_page):

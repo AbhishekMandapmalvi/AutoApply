@@ -7,20 +7,10 @@ import { showApp } from './navigation.js';
 import { t } from './i18n.js';
 import { apiJson } from './live.js';
 
-export function showWizard(setupData) {
+export function showWizard() {
   document.getElementById('wizard-overlay').classList.remove('hidden');
   document.getElementById('navbar').classList.add('hidden');
   document.getElementById('app-screens').classList.add('hidden');
-
-  // AI status badge
-  const badge = document.getElementById('wizard-ai-status');
-  if (setupData && setupData.ai_available) {
-    badge.className = 'status-badge ok';
-    badge.innerHTML = '<span class="dot dot-green"></span> ' + t('wizard.ai_configured');
-  } else {
-    badge.className = 'status-badge warn';
-    badge.innerHTML = '<span class="dot dot-yellow"></span> ' + t('wizard.ai_not_configured');
-  }
 
   // Build progress dots
   const prog = document.getElementById('wizard-progress');
@@ -114,7 +104,6 @@ export async function wizardFinish() {
       state:              document.getElementById('wiz-state').value,
       zip_code:           document.getElementById('wiz-zip').value,
       country:            document.getElementById('wiz-country').value || 'United States',
-      bio:                document.getElementById('wiz-bio').value,
       linkedin_url:       document.getElementById('wiz-linkedin').value,
       portfolio_url:      document.getElementById('wiz-portfolio').value,
       screening_answers:  _collectWizardScreeningAnswers(),

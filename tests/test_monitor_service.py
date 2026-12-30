@@ -450,7 +450,7 @@ def fake_api(state):
         return answer
 
     return {
-        "GET /api/setup/status": {"is_first_run": False, "ai_available": True},
+        "GET /api/setup/status": {"is_first_run": False},
         "GET /api/monitor/status": lambda _body: monitor_body(state["paused"]),
         "POST /api/monitor/pause": change(True),
         "POST /api/monitor/resume": change(False),
