@@ -55,8 +55,8 @@ class TestLocaleFile:
             "request_too_large", "forbidden", "application_not_found",
             "request_body_required", "request_body_json",
             "invalid_status", "resume_not_found", "description_not_found",
-            "url_required", "invalid_url",
             "chrome_not_found", "chrome_failed", "invalid_config",
+            "provider_key_required",
         ]
         for key in required_keys:
             assert key in errors, f"Missing error key: {key}"
@@ -97,8 +97,8 @@ class TestBackendI18n:
     def test_t_missing_interpolation_kept(self):
         """t() keeps {placeholder} if param not provided.  # AC-LE3.9"""
         from core.i18n import t
-        result = t("errors.chrome_failed")
-        assert "{error}" in result
+        result = t("errors.invalid_status")
+        assert "{valid_statuses}" in result
 
     def test_get_locale_returns_en(self):
         """get_locale() returns 'en' by default.  # AC-LE3.10"""
@@ -159,7 +159,6 @@ class TestRoutesUseI18n:
     @pytest.fixture()
     def client(self, tmp_path, monkeypatch):
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.login.get_data_dir", lambda: tmp_path)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
         from app import create_app
         app, _ = create_app()
@@ -393,7 +392,6 @@ class TestSpanishTranslation:
         """es.json preserves {placeholder} tokens for interpolation."""
         es = json.loads(Path("static/locales/es.json").read_text(encoding="utf-8"))
         assert "{valid_statuses}" in es["errors"]["invalid_status"]
-        assert "{error}" in es["errors"]["chrome_failed"]
         assert "{count}" in es["analytics"]["score_tooltip_interviews"]
         assert "{rate}" in es["analytics"]["score_tooltip_interviews"]
         assert "{days}" in es["analytics"]["response_days"]

@@ -34,10 +34,10 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "static" / "locales"
 AREAS = (
     "common", "watchlist", "postings", "postings-filters", "monitor", "reports", "needs-answer",
-    "stored-info", "legal", "ready-queue", "signin", "resume",
+    "stored-info", "legal", "ready-queue", "resume",
     "dashboard",
 )
-NEW_SCREENS = ("watchlist", "postings", "needs-answer", "stored-info", "queue", "signin")
+NEW_SCREENS = ("watchlist", "postings", "needs-answer", "stored-info", "queue")
 ROOTS = {
     "dashboard": ["dashboard-root", "monitor-control-root"],
     "watchlist": ["watchlist-root", "platform-split-root"],
@@ -45,8 +45,7 @@ ROOTS = {
     "needs-answer": ["needs-answer-root", "legal-approvals-root"],
     "stored-info": ["stored-info-root"],
     "resume": ["resume-root"],
-    "queue": ["ready-queue-root", "needs-signin-root"],
-    "signin": ["signin-panel-root"],
+    "queue": ["ready-queue-root"],
 }
 NEW_TABLES = {
     "watched_companies", "postings", "answers", "answer_aliases", "legal_approvals",
@@ -73,11 +72,10 @@ ENDPOINTS = [
     ("POST", "/api/queue/1/dismiss"), ("POST", "/api/queue/1/outcome"),
     ("GET", "/api/queue/1/evidence"), ("GET", "/api/queue/1/evidence/1/screenshot"),
     ("GET", "/api/queue/approval-preview"), ("POST", "/api/queue/approve-all"),
-    ("GET", "/api/signin"), ("POST", "/api/signin/1/open"), ("GET", "/api/signin/waiting"),
-    ("GET", "/api/signin/report"), ("GET", "/api/dashboard"),
+    ("GET", "/api/dashboard"),
     ("POST", "/api/watchlist/1/confirm-board"),
-    ("GET", "/api/apply-methods"), ("PUT", "/api/apply-methods/ashby"),
-    ("POST", "/api/apply-methods/ashby/explained"), ("GET", "/api/queue/1/answer-sheet"),
+    ("GET", "/api/apply-method"), ("PUT", "/api/apply-method"),
+    ("POST", "/api/apply-method/explained"), ("GET", "/api/queue/1/answer-sheet"),
     ("POST", "/api/queue/1/answer-sheet/open"), ("POST", "/api/queue/1/answer-sheet/applied"),
     ("POST", "/api/queue/1/answer-sheet/answer"), ("POST", "/api/queue/first-application"),
     ("POST", "/api/answer-sheet/resume/show"), ("GET", "/api/resume"),
@@ -122,7 +120,7 @@ def test_importing_new_modules_has_no_side_effects(tmp_path):
                   "postings_store", "answers_store", "coverage_store", "queue_store",
                   "applications_store")]
         names += ["routes." + n for n in ("common", "watchlist", "postings", "monitor",
-                  "reports", "answers", "needs_answer", "legal", "queue", "signin")]
+                  "reports", "answers", "needs_answer", "legal", "queue", "answer_sheet")]
         names += ["core.events", "core.clock", "core.request_guard"]
         for name in names:
             importlib.import_module(name)
@@ -152,7 +150,7 @@ def test_build_services_starts_nothing(services, mock_data_dir):
     assert services.queue.store is services.queue_store
     assert set(services.poller.readers) == {"greenhouse", "ashby", "lever", "workday"}
     assert set(services.coverage.question_readers) == {"greenhouse"}
-    assert set(services.queue.preparers) == {"greenhouse", "ashby", "lever", "workday"}
+    assert set(services.queue.preparers) == {"greenhouse"}
     assert services.queue.human_check.__name__ == "detect_human_check"
 
 

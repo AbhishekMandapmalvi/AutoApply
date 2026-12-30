@@ -15,9 +15,14 @@ from answers.resume_file import ResumeError
 from applyflow.answer_sheet import SheetError
 from applyflow.queue_service import QueueError
 from applyflow.states import InvalidTransition
-from config.settings import apply_method, load_config, save_config
+from config.settings import (
+    APP_FILLED_PLATFORM,
+    AppConfig,
+    apply_method,
+    load_config,
+    save_config,
+)
 from db.errors import NotFound
-from monitor.models import Platform
 from routes.common import api_error, json_body, services
 from routes.needs_answer import _stored_value
 
@@ -41,55 +46,43 @@ def _conflict(error):
     return api_error(error.code, 409)
 
 
-def _platforms() -> dict:
-    config = load_config()
-    explained = config.app_browser_explained if config else []
-    preparers = services().queue.preparers
-    return {"platforms": [{
-        "platform": p.value,
-        "method": apply_method(config, p.value),
-        "app_available": p.value in preparers,
-        "explained": p.value in explained,
-    } for p in Platform]}
+def _choice(config: AppConfig | None) -> dict:
+    return {
+        "method": apply_method(config),
+        "explained": bool(config and APP_FILLED_PLATFORM in config.app_browser_explained),
+    }
 
 
-def _known(platform: str) -> bool:
-    return platform in {p.value for p in Platform}
+@answer_sheet_bp.route("/api/apply-method", methods=["GET"])
+def get_method():
+    """Where the owner applies on hosted Greenhouse forms, the only ones the app fills."""
+    return jsonify(_choice(load_config()))
 
 
-@answer_sheet_bp.route("/api/apply-methods", methods=["GET"])
-def list_methods():
-    return jsonify(_platforms())
-
-
-@answer_sheet_bp.route("/api/apply-methods/<platform>", methods=["PUT"])
-def set_method(platform: str):
+@answer_sheet_bp.route("/api/apply-method", methods=["PUT"])
+def set_method():
     body = json_body()
-    if not _known(platform):
-        return api_error("not_found", 404)
     if body is None or body.get("method") not in _METHODS:
         return api_error("invalid_value", 400)
     config = load_config()
     if config is None:
         return api_error("config_not_found", 409)
-    config.apply_methods[platform] = body["method"]
+    config.apply_methods[APP_FILLED_PLATFORM] = body["method"]
     save_config(config)
     services().queue.refresh()      # postings that only now qualify
-    return jsonify(_platforms())
+    return jsonify(_choice(config))
 
 
-@answer_sheet_bp.route("/api/apply-methods/<platform>/explained", methods=["POST"])
-def mark_explained(platform: str):
-    """The owner has read the risk of the app's browser for this platform."""
-    if not _known(platform):
-        return api_error("not_found", 404)
+@answer_sheet_bp.route("/api/apply-method/explained", methods=["POST"])
+def mark_explained():
+    """The owner has read the risk of the app's browser."""
     config = load_config()
     if config is None:
         return api_error("config_not_found", 409)
-    if platform not in config.app_browser_explained:
-        config.app_browser_explained.append(platform)
+    if APP_FILLED_PLATFORM not in config.app_browser_explained:
+        config.app_browser_explained.append(APP_FILLED_PLATFORM)
         save_config(config)
-    return jsonify(_platforms())
+    return jsonify(_choice(config))
 
 
 @answer_sheet_bp.route("/api/queue/<int:item_id>/answer-sheet", methods=["GET"])

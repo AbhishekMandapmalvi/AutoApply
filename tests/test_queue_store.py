@@ -274,7 +274,8 @@ def test_enqueue_never_resets_a_sent_item(store, db_path, state):
 
 # -- crash recovery -----------------------------------------------------------
 
-RECOVERED = {S.PREPARING: S.PREPARED, S.READY: S.UNKNOWN, S.SUBMITTED: S.UNKNOWN}
+RECOVERED = {S.PREPARING: S.PREPARED, S.READY: S.UNKNOWN, S.SUBMITTED: S.UNKNOWN,
+             S.NEEDS_SIGNIN: S.PREPARED}
 
 
 @pytest.mark.parametrize("state", list(S))

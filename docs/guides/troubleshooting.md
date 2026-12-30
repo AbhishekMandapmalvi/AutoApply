@@ -38,7 +38,7 @@ watched. "Not monitored (site rules)" is final: the app will not work around it.
 
 ## The form was not filled, or filled wrongly
 
-Fix it on the form before you submit. Filling is unproven on most platforms (see
+Fix it on the form before you submit. Filling is not yet proven (see
 [Platforms](platforms.md)). Use **Apply in my browser** instead.
 
 ## "Result unknown" after submitting
@@ -48,7 +48,7 @@ or **Mark as failed**. Do not retry until you know.
 
 ## The site says the application looks like spam
 
-Use your own browser for that platform. Do not expect the app to get around the check.
+Set **Greenhouse forms** to **My own browser** in the apply queue. Do not expect the app to get around the check.
 
 ## Where is my data?
 
@@ -61,7 +61,7 @@ In `.autoapply` in your home directory:
 | `resumes/` | Your resume, and earlier ones that applications were sent with |
 | `default_resume.pdf` / `.docx` | Your resume, if uploaded with an older version |
 | `evidence/` | Confirmation screenshots |
-| `browser_profile/` | The app's browser, including sign-ins |
+| `browser_profile/` | The app's browser |
 | `profile/`, `uploads/` | Frozen features |
 | `backend.log` | Log |
 

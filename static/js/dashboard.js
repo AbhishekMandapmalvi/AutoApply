@@ -7,7 +7,7 @@ import { showNewOnly } from './postings.js';
 import { showThisWeek } from './applications.js';
 
 const EVENTS = ['watchlist_updated', 'postings_updated', 'coverage_updated',
-  'answers_changed', 'legal_updated', 'queue_updated', 'signin_updated'];
+  'answers_changed', 'legal_updated', 'queue_updated'];
 
 const scrollTo = id => document.getElementById(id)?.scrollIntoView({ block: 'start' });
 
@@ -17,7 +17,6 @@ const CARDS = {
   questions: ['needs-answer'],
   legal_texts: ['needs-answer', null, () => scrollTo('legal-approvals-root')],
   ready: ['queue'],
-  needs_signin: ['queue', null, () => scrollTo('needs-signin-root')],
   applied_week: ['applications', () => showThisWeek()],
 };
 const STEPS = {

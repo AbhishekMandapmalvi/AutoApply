@@ -40,7 +40,6 @@ def dashboard():
         "questions": questions,
         "legal_texts": legal,
         "ready": queue[ItemState.PREPARED.value] - len(held),
-        "needs_signin": queue[ItemState.NEEDS_SIGNIN.value],
         "applied_week": app_state.db.count_applications_this_week() if app_state.db else 0,
         "next_step": _next_step(svc, questions + legal),
     })

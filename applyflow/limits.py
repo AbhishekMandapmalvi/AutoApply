@@ -29,7 +29,7 @@ MAX_DAYS = 730
 # "unknown" counts: such an application may well have reached the employer.
 _NOT_RECEIVED = ("failed", "error", "skipped", "saved", "manual_required")
 # Items the owner may still send, so a hold matters to them.
-_HOLDABLE = (ItemState.PREPARED, ItemState.FAILED, ItemState.UNKNOWN, ItemState.NEEDS_SIGNIN)
+_HOLDABLE = (ItemState.PREPARED, ItemState.FAILED, ItemState.UNKNOWN)
 _SUFFIXES = {"inc", "llc", "ltd", "limited", "corp", "corporation", "gmbh"}
 
 _NUMBER = r"(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty)"

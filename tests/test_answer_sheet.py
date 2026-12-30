@@ -5,6 +5,7 @@ No test opens a real browser or file manager: both are replaced for every test.
 
 from __future__ import annotations
 
+import json
 import logging
 from types import SimpleNamespace
 
@@ -26,6 +27,7 @@ from app_services import build_services
 from applyflow import answer_sheet
 from applyflow.models import ItemState
 from applyflow.queue_service import QueueError
+from config import settings
 from config.settings import (
     AppConfig,
     app_can_fill,
@@ -33,13 +35,11 @@ from config.settings import (
     load_config,
     save_config,
 )
+from db.connection import connect
 from db.database import Database
 from monitor.models import FeedResult, Platform, PostingRecord, Resolution, ScoreResult
 from routes.answer_sheet import answer_sheet_bp
 from routes.queue import queue_bp
-from tests.ashby_pages import entry, text_input
-from tests.ashby_pages import page as ashby_page
-from tests.ui_harness import ui_browser  # noqa: F401
 
 S = ItemState
 QUALIFIER = " (job location: Berlin)"
@@ -127,10 +127,57 @@ def by_label(data):
 def test_defaults_and_existing_configs():
     config = AppConfig(**PROFILE)        # saved before these settings existed
     assert config.apply_methods == {} and config.app_browser_explained == []
-    assert apply_method(config, "greenhouse") == "app_browser"
-    for platform in ("lever", "ashby", "workday"):
-        assert apply_method(config, platform) == "own_browser"
-    assert apply_method(None, "greenhouse") == "app_browser"
+    assert apply_method(config) == "app_browser" == apply_method(None)
+
+
+def test_saved_choices_for_other_platforms_are_ignored(world):
+    path = settings.get_data_dir() / "config.json"
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    saved["apply_methods"] = {"ashby": "app_browser", "lever": "app_browser",
+                              "workday": "app_browser"}
+    saved["app_browser_explained"] = ["ashby", "workday"]
+    path.write_text(json.dumps(saved), encoding="utf-8")
+
+    assert world.client.get("/api/apply-method").get_json() == {
+        "method": "app_browser", "explained": False}
+    world.svc.queue.refresh()
+    target = item(world, "ashby")
+    listed = {i["platform"]: i for i in world.client.get("/api/queue").get_json()["items"]}
+    assert listed["ashby"]["app_can_fill"] is False
+    assert listed["ashby"]["employer_hosted"] is False
+    assert listed["greenhouse"]["app_can_fill"] is True
+    with pytest.raises(QueueError, match="unsupported_platform"):
+        world.svc.queue.open(target.id)
+    assert world.svc.queue.open_next().platform == "greenhouse"
+
+    # Another change keeps what an older version saved.
+    world.client.put("/api/apply-method", json={"method": "own_browser"})
+    config = load_config()
+    assert config.apply_methods["ashby"] == "app_browser"
+    assert apply_method(config) == "own_browser"
+
+
+def test_items_an_older_version_left_waiting_for_a_sign_in_return_on_start(world):
+    world.svc.queue.refresh()
+    target = item(world, "ashby")
+    with connect(settings.get_data_dir() / "autoapply.db") as conn:
+        conn.execute("UPDATE application_queue SET state = 'needs_signin',"
+                     " reason_code = 'sign_in_required' WHERE id = ?", (target.id,))
+        conn.execute("INSERT INTO account_sessions (company_id, state, checked_at,"
+                     " history_json) VALUES (?, 'signed_in', 't', '[]')", (target.company_id,))
+    # Readable before the start as well.
+    assert world.client.get("/api/queue").status_code == 200
+
+    world.svc.queue.start()
+    world.svc.queue.stop()
+
+    after = world.svc.queue_store.get(target.id)
+    assert (after.state, after.reason_code) == (S.PREPARED, None)
+    assert world.svc.queue_store.counts()["needs_signin"] == 0
+    reply = world.client.post(f"/api/queue/{target.id}/answer-sheet/open")
+    assert reply.status_code == 200
+    with connect(settings.get_data_dir() / "autoapply.db") as conn:
+        assert conn.execute("SELECT COUNT(*) FROM account_sessions").fetchone()[0] == 1
 
 
 def test_refresh_queues_own_browser_platforms_without_questions(world):
@@ -138,49 +185,10 @@ def test_refresh_queues_own_browser_platforms_without_questions(world):
     assert item(world, "ashby").state == S.PREPARED
 
 
-def test_app_browser_wants_complete_coverage_where_questions_can_be_read(world):
+def test_app_browser_wants_complete_coverage(world):
     world.svc.coverage_store.save(Coverage(world.ids["greenhouse"], "unknown"))
-    world.client.put("/api/apply-methods/ashby", json={"method": "app_browser"})
-    # Ashby has no question reader: preparing the form is what reads its questions.
+    world.svc.queue.refresh()
     assert [i.platform for i in world.svc.queue_store.list_items()] == ["ashby"]
-
-
-def test_the_real_ashby_preparer_reads_the_questions_of_an_unknown_item(
-        world, ui_browser):  # noqa: F811
-    context = ui_browser.new_context()
-    page = context.new_page()
-    body = ashby_page(
-        entry("Name", text_input("_systemfield_name")),
-        entry("Why us?", text_input("why")),
-    )
-    address = "https://jobs.ashbyhq.com/acme/acme-1/application"
-    context.route("**/*", lambda route: (
-        route.fulfill(body=body, content_type="text/html; charset=utf-8")
-        if route.request.url == address else route.abort()))
-    queue = world.svc.queue
-    queue.browser = SimpleNamespace(run=lambda fn, **kwargs: fn(page))
-    queue.guard = SimpleNamespace(check=lambda url: SimpleNamespace(allowed=True),
-                                  wait_turn=lambda url: None)
-    for name, label, value in (("first_name", "First name", "Jane"),
-                               ("last_name", "Last name", "Doe")):
-        answer(world, label, value, kind="profile", key=f"profile.{name}")
-    world.client.put("/api/apply-methods/ashby", json={"method": "app_browser"})
-
-    target = item(world, "ashby")
-    assert queue.open(target.id).state == S.PREPARING
-    queue.run_once()
-
-    done = item(world, "ashby")
-    assert done.state == S.READY, (done.reason_code, done.reason_detail)
-    assert [u["label"] for u in done.unfilled] == ["Why us?"]
-    assert page.input_value("#_systemfield_name") == "Jane Doe"
-    coverage = world.svc.coverage_store.get(world.ids["ashby"])
-    assert (coverage.status, [g.question for g in coverage.gaps]) == ("gaps", ["Why us?"])
-    data = sheet(world, "ashby")
-    assert data["questions_known"]
-    assert by_label(data)["Name"]["value"] == "Jane Doe"
-    assert not by_label(data)["Why us?"]["answered"]
-    context.close()
 
 
 def test_own_browser_still_leaves_gaps_to_needs_your_answer(world):
@@ -192,31 +200,27 @@ def test_open_next_passes_over_own_browser_items(world, monkeypatch):
     world.svc.queue.refresh()
     assert world.svc.queue.open_next().platform == "greenhouse"
     world.svc.queue_store.transition(item(world, "greenhouse").id, S.PREPARED)
-    world.client.put("/api/apply-methods/greenhouse", json={"method": "own_browser"})
+    world.client.put("/api/apply-method", json={"method": "own_browser"})
     with pytest.raises(Exception, match="queue_empty"):
         world.svc.queue.open_next()
     assert world.svc.queue.approval_preview()[0] == []
 
 
 def test_the_setting_is_saved(world):
-    reply = world.client.put("/api/apply-methods/greenhouse", json={"method": "own_browser"})
+    reply = world.client.put("/api/apply-method", json={"method": "own_browser"})
     assert reply.status_code == 200
-    world.client.post("/api/apply-methods/ashby/explained")
+    world.client.post("/api/apply-method/explained")
+    world.client.post("/api/apply-method/explained")
     config = load_config()               # as after a restart
     assert config.apply_methods == {"greenhouse": "own_browser"}
-    assert config.app_browser_explained == ["ashby"]
-    listed = {p["platform"]: p for p in
-              world.client.get("/api/apply-methods").get_json()["platforms"]}
-    assert listed["greenhouse"]["method"] == "own_browser"
-    assert listed["greenhouse"]["app_available"] and listed["ashby"]["app_available"]
-    assert listed["lever"]["app_available"] and listed["workday"]["app_available"]
-    assert listed["workday"]["method"] == "own_browser"    # filling there is opt-in
+    assert config.app_browser_explained == ["greenhouse"]
+    assert world.client.get("/api/apply-method").get_json() == {
+        "method": "own_browser", "explained": True}
 
 
 @pytest.mark.parametrize(("method", "path", "body", "status"), [
-    ("put", "/api/apply-methods/nope", {"method": "own_browser"}, 404),
-    ("put", "/api/apply-methods/ashby", {"method": "robot"}, 400),
-    ("post", "/api/apply-methods/nope/explained", None, 404),
+    ("put", "/api/apply-method", {"method": "robot"}, 400),
+    ("put", "/api/apply-method", None, 400),
     ("get", "/api/queue/99/answer-sheet", None, 404),
     ("post", "/api/queue/99/answer-sheet/open", None, 404),
 ])
@@ -245,7 +249,7 @@ def test_only_web_addresses(url):
 
 def test_nothing_is_opened_without_an_owner_action(world, fakes):
     sheet(world, "ashby")
-    world.client.get("/api/apply-methods")
+    world.client.get("/api/apply-method")
     assert fakes.urls == []
 
 
@@ -428,7 +432,7 @@ def test_the_file_manager_of_each_system(fakes, monkeypatch, tmp_path, platform,
 ])
 def test_only_greenhouse_hosted_pages_are_filled_by_the_app(url, hosted):
     assert app_can_fill("greenhouse", url) is hosted
-    assert app_can_fill("ashby", url)
+    assert not app_can_fill("ashby", url)
 
 
 def test_an_employer_hosted_posting_goes_to_the_owners_browser(world, fakes):

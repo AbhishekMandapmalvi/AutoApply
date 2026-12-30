@@ -1,5 +1,5 @@
 /* ANSWER SHEET (#203): apply in the owner's own browser.
-   Used by ready-queue.js: the per-platform setting, the answers to copy, and the
+   Used by ready-queue.js: where Greenhouse forms are filled in, the answers to copy, and the
    question asked afterwards. The app cannot see that browser, so nothing is
    recorded unless the owner says so. Sensitive values are kept out of the page
    until revealed. An answer typed here is kept for the company's other jobs (#236). */
@@ -10,11 +10,10 @@ import { buildControl } from './needs-answer.js';
 const ASKED_KEY = 'autoapply_own_browser_asked';
 const MASK = '••••••••';
 const WITH_OWN = new Set(['prepared', 'ready', 'failed', 'unknown']);
-const NAMES = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby', workday: 'Workday' };
 
-let methods = new Map();         // platform -> {method, app_available, explained}
-let settings = null;
-let shownSettings = '';
+let choice = null;               // {method, explained} for the forms the app can fill
+let select = null;
+let unproven = null;
 let host = null;                 // {announce, showError, reload}
 const sheets = new Map();        // item id -> panel
 
@@ -37,8 +36,6 @@ function button(action, key, primary) {
   node.dataset.action = action;
   return node;
 }
-
-const name = platform => NAMES[platform] || platform;
 
 // -- "did you apply?" -------------------------------------------------------
 
@@ -63,105 +60,94 @@ function remember(id, state) {
   }
 }
 
-// -- per-platform setting ---------------------------------------------------
+// -- where Greenhouse forms are filled in -------------------------------------
 
 export function init(callbacks) {
   host = callbacks;
-  settings = el('details', 'apply-methods hidden');
-  return settings;
-}
-
-export async function loadMethods() {
-  try {
-    const data = await apiJson('/api/apply-methods');
-    setMethods((data && data.platforms) || []);
-  } catch (e) {
-    console.warn('[answer-sheet] Could not load the apply settings:', e);
+  const box = el('div', 'apply-method');
+  const label = translated('label', '', 'ready-queue.sheet.settings');
+  label.htmlFor = 'apply-method';
+  select = el('select', 'form-control');
+  select.id = 'apply-method';
+  select.disabled = true;          // until the saved choice is known
+  for (const value of ['app_browser', 'own_browser']) {
+    const option = translated('option', '', `ready-queue.sheet.method.${value}`);
+    option.value = value;
+    select.append(option);
   }
+  select.addEventListener('change', changeMethod);
+  const hint = translated('p', 'apply-method-hint', 'ready-queue.sheet.settings_hint');
+  hint.id = 'apply-method-hint';
+  unproven = translated('p', 'apply-method-unproven', 'ready-queue.sheet.unproven');
+  unproven.id = 'apply-method-unproven';
+  select.setAttribute('aria-describedby', `${unproven.id} ${hint.id}`);
+  box.append(label, select, unproven, hint);
+  return box;
 }
 
-function setMethods(list) {
-  methods = new Map(list.map(entry => [entry.platform, entry]));
-  const signature = JSON.stringify([list, document.documentElement.lang]);
-  if (signature === shownSettings) return;
-  shownSettings = signature;
-  const focused = settings.contains(document.activeElement) && document.activeElement.id;
-  const hint = translated('p', 'apply-methods-hint', 'ready-queue.sheet.settings_hint');
-  const rows = list.map(entry => {
-    const label = el('label', 'apply-methods-row');
-    const select = el('select', 'form-control');
-    select.id = `apply-method-${entry.platform}`;
-    for (const value of ['own_browser', 'app_browser']) {
-      // The app can only fill forms of platforms it has a preparer for.
-      if (value === 'app_browser' && !entry.app_available && entry.method !== value) continue;
-      const option = translated('option', '', `ready-queue.sheet.method.${value}`);
-      option.value = value;
-      select.append(option);
-    }
-    select.value = entry.method;
-    select.addEventListener('change', () => changeMethod(entry.platform, select));
-    label.append(el('span', '', name(entry.platform)), select);
-    return label;
-  });
-  settings.replaceChildren(
-    translated('summary', '', 'ready-queue.sheet.settings'), hint, ...rows);
-  settings.classList.toggle('hidden', !list.length);
-  if (focused) document.getElementById(focused)?.focus();
-}
-
-/** Show the risk of the app's browser once per platform. False: the owner declined. */
-export async function explain(platform) {
-  const entry = methods.get(platform);
-  if (!entry || entry.explained) return true;
-  if (!window.confirm(t('ready-queue.sheet.risk', { platform: name(platform) }))) return false;
+export async function loadMethod() {
   try {
-    await apiJson(`/api/apply-methods/${platform}/explained`, { method: 'POST' });
+    choice = await apiJson('/api/apply-method');
+  } catch (e) {
+    console.warn('[answer-sheet] Could not load where to apply:', e);
+    return;
+  }
+  select.disabled = false;
+  showMethod();
+}
+
+function showMethod() {
+  select.value = choice.method;
+  unproven.classList.toggle('hidden', choice.method !== 'app_browser');
+}
+
+/** Show the risk of the app's browser once. False: the owner declined. */
+export async function explain() {
+  if (!choice || choice.explained) return true;
+  if (!window.confirm(t('ready-queue.sheet.risk'))) return false;
+  try {
+    await apiJson('/api/apply-method/explained', { method: 'POST' });
   } catch (e) {
     host.showError(e.message);
     return false;
   }
-  entry.explained = true;
+  choice.explained = true;
   return true;
 }
 
-async function changeMethod(platform, select) {
-  const previous = methods.get(platform).method;
-  if (select.value === 'app_browser' && !(await explain(platform))) {
-    select.value = previous;
+async function changeMethod() {
+  const method = select.value;
+  if (method === 'app_browser' && !(await explain())) {
+    showMethod();
     return;
   }
   host.showError('');
   try {
-    await apiJson(`/api/apply-methods/${platform}`,
-      { method: 'PUT', body: { method: select.value } });
+    choice = await apiJson('/api/apply-method', { method: 'PUT', body: { method } });
   } catch (e) {
-    select.value = previous;
     host.showError(e.message);
   }
+  showMethod();
   await host.reload();
 }
 
 // -- queue rows -------------------------------------------------------------
 
-/** True when this item's own button is the app window's "Open". */
+/** True when the app window fills this item's form. */
 export function appBrowser(item) {
-  if (item.employer_hosted) return false;
-  const entry = methods.get(item.platform);
-  return !entry || (entry.method === 'app_browser' && entry.app_available);
+  return item.app_can_fill && (!choice || choice.method === 'app_browser');
 }
 
 /** The row's buttons, as [action, translation key, primary]. */
 export function actions(item, plain) {
-  const entry = methods.get(item.platform);
   const list = plain.map(a => [a, `ready-queue.action.${a}`, a === 'open' || a === 'submitted']);
   // Held by the company's limit: no way to the form until the owner overrides it.
   if (item.hold) {
     return [['override-limit', 'ready-queue.action.override_limit', false],
       ...list.filter(([action]) => action !== 'open')];
   }
-  if (!WITH_OWN.has(item.state) || (!entry && !item.employer_hosted)) return list;
-  const own = item.employer_hosted || entry.method === 'own_browser';
-  const appAvailable = !item.employer_hosted && entry.app_available;
+  if (!WITH_OWN.has(item.state) || (!choice && item.app_can_fill)) return list;
+  const own = !appBrowser(item);
   const extra = [
     ['own', 'ready-queue.sheet.apply_own',
       item.own_browser_suggested || (own && item.state === 'prepared')],
@@ -169,7 +155,7 @@ export function actions(item, plain) {
   ];
   const open = list.findIndex(([action]) => action === 'open');
   if (open < 0) return [...list, ...extra];
-  const app = appAvailable
+  const app = item.app_can_fill
     ? [['open', own ? 'ready-queue.sheet.open_app' : 'ready-queue.action.open', !own]]
     : [];
   list.splice(open, 1, ...(own ? [...extra, ...app] : [...app, ...extra]));
@@ -178,7 +164,7 @@ export function actions(item, plain) {
 
 /** Everything outside the item that changes how its row looks. */
 export function signature(item) {
-  return [methods.get(item.platform), asked()[item.id], sheets.has(item.id)];
+  return [choice && choice.method, asked()[item.id], sheets.has(item.id)];
 }
 
 /** The question and the open sheet of a row. */

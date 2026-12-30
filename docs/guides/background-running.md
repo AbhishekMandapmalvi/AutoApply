@@ -111,7 +111,7 @@ systemctl --user stop autoapply           # clean stop (SIGTERM)
 loginctl enable-linger "$USER"            # optional: keep running while signed out
 ```
 
-Opening sign-in or application pages needs a graphical session. Checking companies does not.
+Opening application pages needs a graphical session. Checking companies does not.
 
 ## Checking that it works
 

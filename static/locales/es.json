@@ -308,10 +308,6 @@
     "resume_not_found": "CV no encontrado",
     "description_not_found": "Descripción del puesto no encontrada",
     "platform_retired": "{platforms}: esta fuente de empleo se ha retirado y no se puede activar.",
-    "url_required": "La URL es requerida",
-    "invalid_url": "URL inválida",
-    "chrome_not_found": "No se encontró ningún navegador. Instala Google Chrome o ejecuta: playwright install chromium",
-    "chrome_failed": "Error al abrir Chrome: {error}",
     "invalid_config": "Configuración inválida: {count} errores de validación",
     "min_score_range": "La puntuación mínima debe ser un número entero de 0 a 100.",
     "polls_range": "Las revisiones por día deben ser un número entero de 1 a 24."

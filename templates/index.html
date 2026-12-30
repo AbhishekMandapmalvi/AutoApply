@@ -15,7 +15,6 @@
 <link rel="stylesheet" href="/static/css/resume.css">
 <link rel="stylesheet" href="/static/css/ready-queue.css">
 <link rel="stylesheet" href="/static/css/answer-sheet.css">
-<link rel="stylesheet" href="/static/css/signin-panel.css">
 </head>
 <body>
 
@@ -301,7 +300,6 @@
     <div class="nav-more">
       <button type="button" id="nav-more-btn" aria-expanded="false" aria-controls="nav-more-list"><span data-i18n="common.nav.more">More</span> <span aria-hidden="true">&#9662;</span></button>
       <ul id="nav-more-list" class="nav-more-list hidden">
-        <li><a href="#screen-signin" data-screen="signin" data-i18n="common.nav.signin">Sign-ins</a></li>
         <li><a href="#screen-analytics" data-screen="analytics" data-i18n="nav.analytics">Analytics</a></li>
       </ul>
     </div>
@@ -457,14 +455,6 @@
     <h2 id="screen-queue-title" data-i18n="common.nav.queue">Apply queue</h2>
     <p class="sr-only" id="screen-queue-status" role="status" aria-live="polite"></p>
     <div id="ready-queue-root"></div>
-    <div id="needs-signin-root"></div>
-  </div>
-
-  <!-- SIGN-INS -->
-  <div class="screen hidden" id="screen-signin" role="tabpanel" aria-labelledby="screen-signin-title">
-    <h2 id="screen-signin-title" data-i18n="common.nav.signin">Sign-ins</h2>
-    <p class="sr-only" id="screen-signin-status" role="status" aria-live="polite"></p>
-    <div id="signin-panel-root"></div>
   </div>
 
   <!-- APPLICATIONS -->

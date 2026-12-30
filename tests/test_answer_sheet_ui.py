@@ -21,18 +21,17 @@ SHEET = {
 }
 
 
-def methods(own_explained=False, app_explained=False):
-    return {"platforms": [
-        {"platform": "greenhouse", "method": "app_browser", "app_available": True,
-         "explained": app_explained},
-        {"platform": "ashby", "method": "own_browser", "app_available": False,
-         "explained": own_explained},
-    ]}
+def choice(method="app_browser", explained=False):
+    return {"method": method, "explained": explained}
+
+
+def own_item(item_id):
+    return make_item(item_id, platform="ashby", app_can_fill=False)
 
 
 def make_queue(*items):
     queue = FakeQueue(*items)
-    queue.api["GET /api/apply-methods"] = methods()
+    queue.api["GET /api/apply-method"] = choice()
     for item_id in queue.items:
         queue.api[f"GET /api/queue/{item_id}/answer-sheet"] = SHEET
         queue.api[f"POST /api/queue/{item_id}/answer-sheet/open"] = {"opened": True}
@@ -46,7 +45,7 @@ def posts(calls):
 
 
 def test_apply_in_own_browser_from_the_keyboard(ui_page):
-    queue = make_queue(make_item(1, platform="ashby"))
+    queue = make_queue(own_item(1))
     calls = open_queue(ui_page, queue)
     assert action(ui_page, 1, "open").count() == 0      # no app filling for this platform
     assert posts(calls) == []
@@ -86,7 +85,7 @@ def test_apply_in_own_browser_from_the_keyboard(ui_page):
 
 
 def test_saying_no_records_nothing(ui_page):
-    queue = make_queue(make_item(1, platform="ashby"))
+    queue = make_queue(own_item(1))
     calls = open_queue(ui_page, queue)
     action(ui_page, 1, "own").click()
     ui_page.wait_for_selector(".answer-sheet-ask")
@@ -97,7 +96,7 @@ def test_saying_no_records_nothing(ui_page):
 
 def test_the_risk_is_explained_before_the_app_browser_is_used(ui_page):
     queue = make_queue(make_item(1))
-    queue.api["POST /api/apply-methods/greenhouse/explained"] = methods(app_explained=True)
+    queue.api["POST /api/apply-method/explained"] = choice(explained=True)
     calls = open_queue(ui_page, queue)
     messages = []
 
@@ -115,31 +114,59 @@ def test_the_risk_is_explained_before_the_app_browser_is_used(ui_page):
     ui_page.on("dialog", lambda d: d.accept())
     action(ui_page, 1, "open").click()
     ui_page.wait_for_selector('.ready-queue-item[data-state="ready"]')
-    assert posts(calls) == ["/api/apply-methods/greenhouse/explained", "/api/queue/1/open"]
+    assert posts(calls) == ["/api/apply-method/explained", "/api/queue/1/open"]
 
 
 def test_changing_the_setting(ui_page):
-    queue = make_queue(make_item(1))
-    queue.api["PUT /api/apply-methods/greenhouse"] = {}
+    queue = make_queue(make_item(1), own_item(2))
+
+    def change(body):
+        queue.api["GET /api/apply-method"] = choice(body["method"], explained=True)
+        return choice(body["method"], explained=True)
+
+    queue.api["PUT /api/apply-method"] = change
     calls = open_queue(ui_page, queue)
-    ui_page.click(".apply-methods summary")
-    ui_page.select_option("#apply-method-greenhouse", "own_browser")
-    ui_page.wait_for_timeout(200)
-    assert ("PUT", "/api/apply-methods/greenhouse", {"method": "own_browser"}) in calls
+    control = ui_page.get_by_label("Greenhouse forms")
+    warning = ui_page.get_by_text("not yet been proven with a real submission")
+    assert control.input_value() == "app_browser" and warning.count() == 1
+    assert warning.is_visible()
+    assert warning.get_attribute("id") in control.get_attribute("aria-describedby")
+    assert "btn-primary" in action(ui_page, 1, "open").get_attribute("class")
+
+    control.select_option("own_browser")
+    ui_page.wait_for_selector('[data-id="1"] [data-action="own"].btn-primary')
+    assert ("PUT", "/api/apply-method", {"method": "own_browser"}) in calls
+    assert not warning.is_visible()
+    # Still offered for Greenhouse, and never for another platform.
+    assert action(ui_page, 1, "open").count() == 1 and action(ui_page, 2, "open").count() == 0
+    assert "own site" not in row(ui_page, 2).inner_text()
+
+
+def test_a_refused_risk_leaves_the_choice_alone(ui_page):
+    queue = make_queue(make_item(1))
+    queue.api["GET /api/apply-method"] = choice("own_browser")
+    calls = open_queue(ui_page, queue)
+    ui_page.on("dialog", lambda d: d.dismiss())
+    control = ui_page.get_by_label("Greenhouse forms")
+    control.select_option("app_browser")
+    assert control.input_value() == "own_browser"
+    assert not [call for call in calls if call[:2] == ("PUT", "/api/apply-method")]
+    assert posts(calls) == []
 
 
 def test_spanish(ui_page):
-    queue = make_queue(make_item(1, platform="ashby"))
+    queue = make_queue(own_item(1))
     open_queue(ui_page, queue, locale="es")
     action(ui_page, 1, "own").click()
     ui_page.wait_for_selector(".answer-sheet")
     text = ui_page.inner_text("#ready-queue-root")
     assert "Hoja de respuestas" in text and "ready-queue." not in text
+    assert "aún no se ha comprobado con un envío real" in text
 
 
 def test_an_employer_hosted_or_failed_item_offers_the_own_browser(ui_page):
     queue = make_queue(
-        make_item(1, employer_hosted=True),
+        make_item(1, app_can_fill=False, employer_hosted=True),
         make_item(2, "failed", own_browser_suggested=True))
     open_queue(ui_page, queue)
     assert "hosts the form on its own site" in row(ui_page, 1).inner_text()
@@ -151,7 +178,7 @@ def test_an_employer_hosted_or_failed_item_offers_the_own_browser(ui_page):
 
 
 def test_answers_are_saved_for_the_company_on_the_sheet(ui_page):
-    queue = make_queue(make_item(1, platform="ashby"))
+    queue = make_queue(own_item(1))
     path = "/api/queue/1/answer-sheet"
     question = {"label": "Python or Go?", "value": None, "answered": False, "required": True,
                 "sensitive": False, "field_name": "q1", "field_type": "single_select",

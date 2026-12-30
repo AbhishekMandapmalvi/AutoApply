@@ -24,7 +24,7 @@ The filters below it on **Postings** then narrow the matching jobs; see [Monitor
 
 Your resume is set on [Resume](resume.md).
 
-Where you apply, per platform, is set on **Apply queue → Where to apply, per platform**. See
+Who fills in Greenhouse forms is set on **Apply queue → Greenhouse forms**. See
 [Ready queue](ready-queue.md).
 
 Settings in `config.json` only: `monitor.jitter_minutes` (random offset between checks, default

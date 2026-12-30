@@ -308,10 +308,6 @@
     "resume_not_found": "Resume not found",
     "description_not_found": "Job description not found",
     "platform_retired": "{platforms}: this job source has been retired and cannot be enabled.",
-    "url_required": "url is required",
-    "invalid_url": "Invalid URL",
-    "chrome_not_found": "No browser found. Install Google Chrome, or run: playwright install chromium",
-    "chrome_failed": "Failed to open Chrome: {error}",
     "invalid_config": "Invalid configuration: {count} validation errors",
     "min_score_range": "The minimum match score must be a whole number from 0 to 100.",
     "polls_range": "Checks per day must be a whole number from 1 to 24."

@@ -2233,7 +2233,7 @@ invalid_outcome, browser_unavailable, page_closed, internal_error`.
 
 Reason codes: `workday_from_m6, unknown_platform, duplicate_company, disallowed_by_rules,
 rules_unavailable, blocked_address, challenge_page, request_failed, excluded_keyword, blacklisted,
-below_threshold, not_configured, incomplete, human_check, sign_in_required, page_closed,
+below_threshold, not_configured, incomplete, human_check, page_closed,
 restarted, posting_closed, posting_dismissed, applied_by_hand, validation_error,
 no_confirmation, prepare_failed, browser_unavailable, secret, exists`.
 
@@ -2552,6 +2552,9 @@ Other wave-F files are new and need no stub.
 - **Translation**: section 8.1. **Accessibility**: section 8.
 
 ## 13. M6: account portals (Workday) (#131)
+
+**Removed by #242**, except monitoring (13.3): the Ashby, Lever and Workday preparers, the Sign-ins
+screen, `needs_signin` and session tracking. The app fills hosted Greenhouse forms only.
 
 Requirements: SRS section 13. Builders: #164, #165, #166, #182, #183, #184, #188. Sections 0,
 1, 2.1, 3, 11 and 12 apply unchanged. The state machine and the database schema do **not**

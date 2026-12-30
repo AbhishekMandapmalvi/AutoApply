@@ -15,8 +15,7 @@ says what has and has not been tried.
 | [Monitoring](guides/monitoring.md) | Adding companies, checks, postings, scores |
 | [Stored information](guides/stored-information.md) | Your answers, the matching rules, legal texts |
 | [Ready queue](guides/ready-queue.md) | Preparing, submitting, and what counts as applied |
-| [Platforms](guides/platforms.md) | Greenhouse, Ashby, Lever, Workday: what works and what is unproven |
-| [Signing in](guides/signing-in.md) | Employer accounts (Workday) |
+| [Platforms](guides/platforms.md) | Greenhouse, Ashby, Lever, Workday: what the app does on each, and what is unproven |
 | [Resume](guides/resume.md) | The file attached to every application |
 | [Configuration](guides/configuration.md) | Every setting |
 | [Scoring](guides/scoring.md) | How the match score is computed |

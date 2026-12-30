@@ -241,28 +241,3 @@ def test_missing_evidence(store):
         store.get(5)
     with pytest.raises(NotFound):
         store.link_application(5, 1)
-
-
-# Synthetic: no signed-in Workday page has ever been saved.
-def test_workday_patterns_are_unverified_and_have_no_error_selectors():
-    entry = json.loads(PATTERNS_FILE.read_text(encoding="utf-8"))["workday"]
-    assert entry["verified"] is False and "synthetic" in entry["_note"]
-    assert entry["error_selectors"] == [] and entry["confirm_url"] == []
-
-
-@pytest.mark.parametrize("body,signal", [
-    ("<main><h2>Thank you for applying</h2></main>", PageSignal.CONFIRMED),
-    ("<p>Your application has been submitted.</p>", PageSignal.CONFIRMED),
-    ("<ul><li>Role - Your application has been submitted</li></ul>", PageSignal.FORM_GONE),
-    ('<div data-automation-id="applyFlowPage">Thank you for applying</div>',
-     PageSignal.FORM_OPEN),
-    ('<div data-automation-id="applyFlowPage"><p aria-invalid="true">Required</p></div>',
-     PageSignal.FORM_OPEN),
-    ('<button data-automation-id="bottom-navigation-next-button">Submit</button>',
-     PageSignal.FORM_OPEN),
-    ('<p>Thank you for applying</p><input type="password">', PageSignal.FORM_OPEN),
-])
-def test_workday_synthetic_pages(ui_page, body, signal):  # noqa: F811
-    url = "https://tenant.wd0.myworkdayjobs.com/site/done"
-    page = show(ui_page, body, url)
-    assert ConfirmationDetector().classify(page, "workday").signal == signal

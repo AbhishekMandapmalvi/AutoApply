@@ -15,7 +15,7 @@ The local HTTP API the dashboard uses, generated from `routes/` for this version
 Contents: [Watchlist](#watchlist) · [Monitoring](#monitoring) · [Postings](#postings) ·
 [Reports](#reports) · [Stored answers](#stored-answers) · [Needs answers](#needs-answers) ·
 [Legal texts](#legal-texts) · [Apply queue](#apply-queue) · [Own browser](#own-browser) ·
-[Sign-ins](#sign-ins) · [Applications](#applications) · [Settings](#settings-and-setup) ·
+[Applications](#applications) · [Settings](#settings-and-setup) ·
 [Analytics](#analytics-and-feed) · [Frozen features](#frozen-features) · [Events](#events)
 
 ## Watchlist
@@ -144,8 +144,8 @@ its form is gone), `options` (labels). Change or delete it with `/api/answers/<i
 ## Apply queue
 
 **Item**: `id`, `posting_id`, `company_id`, `company`, `title`, `platform`, `apply_url`,
-`employer_hosted`, `own_browser_suggested`, `state` (`prepared`, `preparing`, `ready`,
-`submitted`, `applied`, `failed`, `unknown`, `needs_signin`, `dismissed`), `reason_code`,
+`app_can_fill`, `employer_hosted` (Greenhouse, but on the employer's own site), `own_browser_suggested`, `state` (`prepared`, `preparing`, `ready`,
+`submitted`, `applied`, `failed`, `unknown`, `dismissed`; `needs_signin` in rows of older versions, until the next start), `reason_code`,
 `reason`, `unfilled` (`field_name`, `label`), `human_check`, `submitted_by`, `application_id`,
 `attempts`, `created_at`, `updated_at`.
 
@@ -175,9 +175,9 @@ Errors: 404 `not_found`; 409 `queue_empty`, `queue_busy`, `item_awaiting_owner`,
 
 | Method and path | Body | Response |
 |---|---|---|
-| GET `/api/apply-methods` | | `{"platforms": [{"platform", "method" (own_browser or app_browser), "app_available", "explained"}]}` |
-| PUT `/api/apply-methods/<platform>` | `method` | same; 400, 404, 409 `config_not_found` |
-| POST `/api/apply-methods/<platform>/explained` | | same |
+| GET `/api/apply-method` | | `{"method" (own_browser or app_browser), "explained": bool}`, for hosted Greenhouse forms, the only ones the app fills |
+| PUT `/api/apply-method` | `method` | same; 400 `invalid_value`; 409 `config_not_found` |
+| POST `/api/apply-method/explained` | | same; the owner has read the risk |
 | GET `/api/queue/<id>/answer-sheet` | | `item_id`, `apply_url`, `questions_known`, `entries`, `legal_texts`, `resume` (`path`, `name`, or null) |
 | POST `/api/queue/<id>/answer-sheet/open` | | `{"opened": true}`; 409 `invalid_url`, `browser_not_opened`, `invalid_transition` |
 | POST `/api/queue/<id>/answer-sheet/answer` | `value`, and `field_name` (a question of the form) or `question` (free text) | the saved entry; stored for the item's company; 400 `invalid_value` |
@@ -187,20 +187,6 @@ Errors: 404 `not_found`; 409 `queue_empty`, `queue_busy`, `item_awaiting_owner`,
 An entry: `label`, `value`, `answered`, `required`, `sensitive`, and for a legal acknowledgement
 `approval` and `text`. An unanswered one that can be stored also has `field_name`, `field_type` and
 `options`. A legal text: `text`, `required`, `status`.
-
-## Sign-ins
-
-| Method and path | Response |
-|---|---|
-| GET `/api/signin` | `{"items", "total"}`; item: `company_id`, `name`, `platform`, `status` (`no_session`, `signed_in`, `expired`, `unknown`), `first_seen_at`, `expired_at`, `checked_at`, `available`, `careers_url`, `reason` |
-| POST `/api/signin/<company_id>/open` | 202 `{"success": true}`; 404; 409 `disallowed_by_rules`, `browser_unavailable` |
-| POST `/api/signin/<company_id>/resume` | `{"resumed"}` (number of items) |
-| GET `/api/signin/waiting` | `{"items": [queue Item], "total"}` |
-| GET `/api/signin/report` | `{"items": [{"company_id", "name", "current_state", "lifetimes_hours", "min_lifetimes_hours"}]}` |
-
-A lower-level pair opens a plain browser window on the app's profile; the dashboard does not use
-it: POST `/api/login/open` (`url`) returns `{"status": "opening"}`; POST `/api/login/close`
-returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`.
 
 ## Applications
 
@@ -241,7 +227,7 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 
 | Method and path | Response |
 |---|---|
-| GET `/api/dashboard` | `new_postings`, `questions`, `legal_texts`, `ready`, `needs_signin`, `applied_week`, `next_step` (`add_company`, `add_resume`, `answer_questions` or null) |
+| GET `/api/dashboard` | `new_postings`, `questions`, `legal_texts`, `ready`, `applied_week`, `next_step` (`add_company`, `add_resume`, `answer_questions` or null) |
 
 ## Analytics and feed
 
@@ -266,5 +252,5 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 ## Events
 
 Sent over Socket.IO; treat each as "fetch again": `watchlist_updated`, `postings_updated`,
-`monitor_status`, `coverage_updated`, `answers_changed`, `legal_updated`, `queue_updated`,
-`signin_updated`. Payloads carry ids, states and counts, never answer values.
+`monitor_status`, `coverage_updated`, `answers_changed`, `legal_updated`, `queue_updated`.
+Payloads carry ids, states and counts, never answer values.

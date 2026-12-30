@@ -139,6 +139,5 @@ for that employer, under **Needs answers → Legal texts**. A changed text needs
 
 ## Which questions are known in advance
 
-Only Greenhouse publishes each job's questions. For Ashby and Lever they are read when the app's
-browser first opens the form. When you apply in your own browser, and for Workday, the app may
-not know them; answer those on the form.
+Only Greenhouse publishes each job's questions. For Ashby, Lever and Workday the app does not know
+them; answer them on the form, and save them on the answer sheet for the company's other jobs.
