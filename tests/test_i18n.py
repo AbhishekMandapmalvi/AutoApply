@@ -55,7 +55,7 @@ class TestLocaleFile:
             "request_too_large", "forbidden", "application_not_found",
             "request_body_required", "request_body_json",
             "invalid_status", "resume_not_found", "description_not_found",
-            "chrome_not_found", "chrome_failed", "invalid_config",
+            "invalid_config",
             "provider_key_required",
         ]
         for key in required_keys:

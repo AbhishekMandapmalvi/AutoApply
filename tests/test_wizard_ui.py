@@ -78,6 +78,7 @@ def test_the_whole_setup(ui_page, locale):
         "profile": {
             "first_name": "Jane", "last_name": "Doe", "email": "jane@example.com",
             "phone_country_code": "+1", "phone": "555-0100", "city": "Springfield",
+            "state": "IL", "zip_code": "62701", "country": "United States",
             "linkedin_url": "https://example.com/in/jane",
         },
         "search_criteria": {"job_titles": ["Engineer", "Analyst"],
