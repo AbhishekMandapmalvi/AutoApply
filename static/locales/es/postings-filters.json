@@ -1,5 +1,6 @@
 {
   "title": "Filtros",
+  "on": "activos",
   "clear": "Borrar filtros",
   "any": "Cualquiera",
   "role": "Nombres de puesto",
@@ -20,7 +21,7 @@
   "level_unstated": "No indicado",
   "remote": "Solo en remoto",
   "hint": "La aplicación solo hace preguntas y prepara solicitudes para las ofertas coincidentes que cumplen estos filtros. Los valores salen de lo que dice cada oferta: la mayoría no menciona el patrocinio de visado y muchos títulos no indican el nivel.",
-  "notice": "Aquí solo se usan las ofertas que cumplen tus filtros de la página Ofertas.",
+  "notice": "Aquí solo se usan las ofertas que cumplen tus filtros de Ofertas.",
   "change": "Cambiar filtros",
   "role_placeholder": "Escribe un puesto y pulsa Intro",
   "remove": "Quitar {name}",

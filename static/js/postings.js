@@ -60,7 +60,6 @@ function showNotice(message, { error = false, undo = null } = {}) {
 export function init() {
   root = document.getElementById('postings-root');
   if (!root) return;
-  label(el('p', 'postings-intro', root), 'postings.intro');
   filters.init(root, () => { wanted = PAGE; load(); });
   summary = el('p', 'postings-summary', root);
   const filter = el('label', 'postings-new-only', root);
@@ -226,7 +225,7 @@ function createRow(id) {
     }))) event.preventDefault();
   });
   const row = { node, title, newBadge, company, location, published, score, visa, only, limit, link, posting: null };
-  row.applied = button('btn btn-success btn-sm', null, actions, () => markApplied(row.posting));
+  row.applied = button('btn btn-ghost btn-sm', null, actions, () => markApplied(row.posting));
   row.applied.dataset.role = 'applied';
   row.dismiss = button('btn btn-ghost btn-sm', null, actions, () => dismiss(row.posting));
   row.dismiss.dataset.role = 'dismiss';

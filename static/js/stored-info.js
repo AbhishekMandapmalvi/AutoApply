@@ -806,12 +806,14 @@ export function init() {
   });
 
   root.append(
-    el('p', { class: 'form-hint', i18n: 'intro' }),
+    el('p', { class: 'screen-intro', i18n: 'intro' }),
     el('div', { class: 'stored-info-toolbar' },
       ui.addButton,
-      button('import', 'btn-ghost', importExisting, { id: 'stored-info-import' }),
-      button('export', 'btn-ghost', exportAll, { id: 'stored-info-export' }),
-      button('delete_all', 'btn-danger', deleteAll, { id: 'stored-info-delete-all' })),
+      el('details', { class: 'stored-info-more' }, el('summary', { i18n: 'more' }),
+        el('div', { class: 'stored-info-actions' },
+          button('import', 'btn-ghost', importExisting, { id: 'stored-info-import' }),
+          button('export', 'btn-ghost', exportAll, { id: 'stored-info-export' }),
+          button('delete_all', 'btn-danger', deleteAll, { id: 'stored-info-delete-all' })))),
     ui.error, ui.report, ui.formHost, ui.coreSection, ...sections, ui.saveAll);
 
   subscribe('stored-info', ['answers_changed'], refresh);

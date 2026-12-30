@@ -1,6 +1,8 @@
 /* stored-info screen styles. */
 .stored-info-toolbar, .stored-info-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.stored-info-toolbar { margin: 12px 0; }
+.stored-info-toolbar { margin: 12px 0; align-items: flex-start; }
+.stored-info-more summary { cursor: pointer; color: var(--text-dim); padding: 6px 8px; }
+.stored-info-more[open] summary { margin-bottom: 6px; }
 .stored-info-section, .stored-info-form { margin-bottom: 16px; }
 .stored-info-form { display: flex; flex-direction: column; gap: 12px; }
 .stored-info-form h3 { margin-bottom: 0; }

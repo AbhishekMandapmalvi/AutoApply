@@ -5,10 +5,11 @@
   "add_hint": "Introduce el nombre de una empresa, la dirección de su página de empleo o ambos.",
   "add": "Añadir empresa",
   "load_starting": "Cargar lista inicial",
+  "intro": "La aplicación revisa las páginas de empleo de estas empresas en busca de ofertas nuevas.",
   "loading": "Cargando empresas…",
   "load_failed": "No se pudieron cargar tus empresas. {error}",
   "retry": "Reintentar",
-  "empty": "Aún no hay empresas. Añade una arriba o carga la lista inicial.",
+  "empty": "Aún no hay empresas. Añade una arriba o carga la lista inicial de empresas conocidas.",
   "platform_label": "Plataforma",
   "platform": {
     "greenhouse": "Greenhouse",
@@ -47,6 +48,7 @@
   "board_confirmed": "Se confirmó la bolsa de empleo de {name}.",
   "retry_at": "La búsqueda se volverá a intentar después de {when}.",
   "limit_label": "Límite de solicitudes",
+  "more": "Más detalles",
   "limit_value": "{count} en {days} días",
   "limit_count": "Solicitudes permitidas",
   "limit_days": "En cuántos días"

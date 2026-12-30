@@ -1,5 +1,5 @@
 /* postings screen (TASK-032). Classes are prefixed with the area name. */
-.postings-intro, .postings-summary, .postings-empty { color: var(--text-dim); margin-bottom: 12px; }
+.postings-summary, .postings-empty { color: var(--text-dim); margin-bottom: 12px; }
 .postings-new-only { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .postings-notice {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
@@ -29,8 +29,10 @@ a.postings-apply { text-decoration: none; }
 
 /* Filters (#210) */
 .postings-filters { margin-bottom: 16px; }
-.postings-filters-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-bottom: 8px; }
-.postings-filters-head h3 { margin: 0; }
+.postings-filters > summary { cursor: pointer; }
+.postings-filters > summary h3 { display: inline; margin: 0; }
+.postings-filters[open] > summary { margin-bottom: 12px; }
+.postings-filters-clear { margin-top: 10px; }
 .postings-filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .postings-filters-grid .form-control { width: 100%; min-width: 0; }
 .postings-filters-grid .form-control:disabled { opacity: .55; cursor: not-allowed; }

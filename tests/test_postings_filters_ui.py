@@ -38,6 +38,7 @@ def start(page, postings=None, **kwargs):
            "POST /api/postings/seen": {"updated": 0}}
     calls = open_ui(page, api, **kwargs)
     show_screen(page, "postings")
+    page.click(".postings-filters > summary")        # folded at first
     page.wait_for_selector('#postings-filter-country-list input[value="US"]', state="attached")
     return api, calls
 
@@ -150,6 +151,8 @@ def test_filters_survive_a_reload(ui_page):
     ui_page.reload()
     ui_page.wait_for_selector("html[data-screens-ready]")
     show_screen(ui_page, "postings")
+    assert ui_page.inner_text(".postings-filters > summary").split() == ["Filters", "on"]
+    ui_page.click(".postings-filters > summary")
     assert asked(ui_page, calls) == {"matching": "true", "country": "GB"}
     assert control(ui_page, "country").inner_text() == "United Kingdom"
 
@@ -164,7 +167,7 @@ def test_unusable_saved_filters_are_ignored(ui_page, saved):
 
 def test_nothing_fits(ui_page):
     api, _ = start(ui_page, [])
-    assert "No matching postings" in ui_page.inner_text(".postings-empty")
+    assert "No matching jobs" in ui_page.inner_text(".postings-empty")
     pick(ui_page, "country", "GB")
     ui_page.wait_for_function(
         "document.querySelector('.postings-empty').textContent.includes('fit these filters')")
@@ -200,7 +203,8 @@ def test_list_works_when_choices_fail(ui_page):
 
 def test_every_control_has_a_name_in_spanish(ui_page):
     start(ui_page, locale="es")
-    panel = ui_page.get_by_role("region", name="Filtros")
+    panel = ui_page.locator(".postings-filters")
+    assert panel.locator("summary").inner_text() == "Filtros"
     assert panel.get_by_label("Nombres de puesto", exact=True).count() == 1
     for name in ("País", "Estado o región", "Ciudad", "Empresa"):
         assert panel.get_by_role("button", name=f"{name} Cualquiera").count() == 1
@@ -215,7 +219,7 @@ def test_every_key_used_exists(locale):
                      for name in ("postings-filters.js", "multi-select.js"))
     used = set(re.findall(r"'postings-filters\.([a-z_]+)'", source))
     used |= {"title", "clear", "role", "country", "region", "city", "no_sponsorship", "company",
-             "scope", "level", "remote", "hint", "notice", "change"}
+             "scope", "level", "remote", "hint", "notice", "change", "on"}
     used |= {f"level_{v['value']}" for v in OPTIONS["levels"]}
     used |= {"limits"} | {f"limit_{v['value']}" for v in OPTIONS["limits"]}
     assert used == strings
@@ -396,6 +400,7 @@ def test_a_saved_sponsorship_choice_carries_over_or_is_cleared(ui_page, saved, t
     # What the panel cannot show does not go on filtering in the app either.
     assert puts(calls) == ([] if ticked else [US])
     if ticked:
+        ui_page.click(".postings-filters > summary")
         box.uncheck()
         ui_page.wait_for_timeout(300)
         assert puts(calls) == [US]
