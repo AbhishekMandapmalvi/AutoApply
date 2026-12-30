@@ -537,7 +537,7 @@ class GreenhousePreparer(BasePreparer):
             focused = frame.evaluate("() => document.activeElement?.id || ''")
             found = []
             for item in fields.values():
-                if item.expected is not None or item.prefilled or not self._is_own(item):
+                if item.expected is not None or item.prefilled or not self._is_own(item, known):
                     continue
                 value = self._entered(frame, item)
                 if value == first.setdefault(item.dom["id"], value) or not value:
@@ -557,9 +557,12 @@ class GreenhousePreparer(BasePreparer):
         return read
 
     @staticmethod
-    def _is_own(item: _Field) -> bool:
-        """A question of the employer's, with an answer that can serve its other jobs."""
+    def _is_own(item: _Field, known: dict[str, Question]) -> bool:
+        """A question of the employer's, with an answer that can serve its other jobs.
+        Fields the site adds itself, such as an emailed security code, are not (#250)."""
         name = item.question.field_name
+        if name not in known and not name.startswith("question_"):
+            return False
         if name in FIELD_KEY_MAP or name == "country" or name.startswith("cover_letter"):
             return False
         return name not in _ALTERNATIVES and item.dom["kind"] in (

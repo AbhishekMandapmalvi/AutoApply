@@ -7,6 +7,7 @@ this way, an existing answer is never replaced, and values are never logged.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -34,6 +35,10 @@ _VALUE_TYPES = {
     FieldType.TEXT: "text", FieldType.LONG_TEXT: "text",
     FieldType.SINGLE_SELECT: "choice", FieldType.MULTI_SELECT: "multi_choice",
 }
+# A code that is sent for one submission is a secret and useless afterwards (#250).
+_ONE_TIME_CODE = re.compile(
+    r"\b(security|verification|confirmation|authentication|one[\s-]?time)[\s-]*"
+    r"(code|input|pin|pass(word|code)?)\b|\b(otp|captcha)\b", re.IGNORECASE)
 
 
 class FirstAnswers:
@@ -75,6 +80,8 @@ class FirstAnswers:
 
 def _can_keep(question: Question) -> bool:
     if question.field_type not in _VALUE_TYPES or question.field_name in FIELD_KEY_MAP:
+        return False
+    if _ONE_TIME_CODE.search(f"{question.label} {question.field_name}"):
         return False
     # A choice of one is an attestation, whatever it says.
     if question.field_type == FieldType.SINGLE_SELECT and len(question.options) < 2:

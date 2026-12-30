@@ -781,6 +781,28 @@ def test_reads_what_the_owner_fills_into_the_empty_fields(browser_page, resume):
     assert result.typed() is None
 
 
+def test_a_security_code_the_site_asks_for_is_never_read(browser_page, resume):
+    """Greenhouse adds these fields to the form after Submit (#250)."""
+    Served(browser_page, scripted_page())
+    result = _prepare(browser_page, resume, Stored({}), _listed("job_questions_figma"))
+    browser_page.evaluate("""() => {
+        const form = document.querySelector('form');
+        for (const id of ['security-code', 'security-input-0', 'security-input-1']) {
+            const input = document.createElement('input');
+            input.type = 'text'; input.id = id;
+            const label = document.createElement('label');
+            label.htmlFor = id; label.textContent = id;
+            form.prepend(label, input);
+        }
+    }""")
+    assert result.typed() == []
+    for name in ("security-code", "security-input-0", "security-input-1"):
+        browser_page.fill(f"#{name}", "7")
+    browser_page.fill("#question_20431010004", "Because.")
+    browser_page.locator("#question_20431010004").blur()
+    assert {q.field_name: v for q, v in result.typed()} == {"question_20431010004": "Because."}
+
+
 def test_a_value_the_page_chose_itself_is_not_the_owners(browser_page, resume):
     field = "question_20431009004"
     Served(browser_page, scripted_page(

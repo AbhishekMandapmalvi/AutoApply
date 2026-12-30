@@ -43,6 +43,8 @@ store. It skips empty fields and anything that looks like a password.
   that only one company asks is saved for that company, unless you untick **Use this answer only for**.
   Its other jobs then use the same answer. **Saved answers** in each section can be changed or deleted
   at any time. Questions that suit every company are in the first section.
+- **Applying** saves what you fill in yourself on a company's form, once it was submitted. A one-time
+  security code that the site asks for is never saved.
 - **Export** downloads all answers and approvals as a file. It contains your sensitive values.
 - **Delete all** removes every answer and legal approval.
 
