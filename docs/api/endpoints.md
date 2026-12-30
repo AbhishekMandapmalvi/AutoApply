@@ -16,7 +16,7 @@ Contents: [Watchlist](#watchlist) · [Monitoring](#monitoring) · [Postings](#po
 [Reports](#reports) · [Stored answers](#stored-answers) · [Needs answers](#needs-answers) ·
 [Legal texts](#legal-texts) · [Apply queue](#apply-queue) · [Own browser](#own-browser) ·
 [Sign-ins](#sign-ins) · [Applications](#applications) · [Settings](#settings-and-setup) ·
-[Analytics](#analytics-and-feed) · [Frozen features](#frozen-features) · [Events](#events)
+[Frozen features](#frozen-features) · [Events](#events)
 
 ## Watchlist
 
@@ -244,27 +244,6 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 | Method and path | Response |
 |---|---|
 | GET `/api/dashboard` | `new_postings`, `questions`, `legal_texts`, `ready`, `needs_signin`, `applied_week`, `next_step` (`add_company`, `add_resume`, `answer_questions` or null) |
-
-## Analytics and feed
-
-| Method and path | Response |
-|---|---|
-| GET `/api/analytics/summary` | `total`, `by_status`, `by_platform` |
-| GET `/api/analytics/daily?days=30` | `[{"date", "count"}]` |
-| GET `/api/analytics/enhanced?days=30` | see below |
-| GET `/api/analytics/reuse-stats` | `total_assemblies`, `total_entries_used`, `unique_entries_used`, `interviews_from_kb`, `avg_effectiveness`, `top_categories` |
-| GET `/api/feed?limit=50` | `[{"id", "event_type", "job_title", "company", "platform", "message", "created_at"}]` |
-
-`enhanced` returns:
-
-- `summary`: `total`, `interview_rate`, `avg_score`, `this_week`
-- `funnel`: `applied`, `interview`, `offer`, `applied_to_interview_rate`, `interview_to_offer_rate`
-- `platforms[]`: `platform`, `total`, `interviews`, `interview_rate`, `avg_score`, `offers`
-- `score_distribution[]`: `bucket`, `count`, `interview_count`, `interview_rate`
-- `weekly`: `current`, `previous`, `changes`, each with `applications`, `interviews`, `avg_score`
-- `top_companies[]`: `company`, `total`, `statuses`
-- `response_times`: `to_interview`, `to_rejected`, each with `median_days`, `avg_days`
-- `daily[]`: `date`, `count`
 
 ## Frozen features
 

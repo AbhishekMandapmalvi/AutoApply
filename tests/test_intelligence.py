@@ -1,11 +1,10 @@
 """Tests for TASK-030 M9 — Intelligence: outcome learning, cover letter assembly,
-reuse stats, JD classifier integration.
+JD classifier integration.
 
-Covers: db/database.py (usage log, feedback, effectiveness, reuse stats),
+Covers: db/database.py (usage log, feedback, effectiveness),
         core/cover_letter_assembler.py, core/resume_assembler.py (JD pre-filter),
         core/resume_scorer.py (effectiveness weighting),
-        routes/knowledge_base.py (feedback, effectiveness endpoints),
-        routes/analytics.py (reuse-stats endpoint).
+        routes/knowledge_base.py (feedback, effectiveness endpoints).
 """
 
 from __future__ import annotations
@@ -133,36 +132,6 @@ class TestKBUsageLog:
         result = db.get_kb_effectiveness(limit=10)
         assert len(result) == 2
         assert result[0]["effectiveness_score"] == 1.0
-
-
-class TestReuseStats:
-    """Tests for get_reuse_stats()."""
-
-    @pytest.fixture()
-    def db(self, tmp_path):
-        return Database(tmp_path / "test.db")
-
-    def test_reuse_stats_empty(self, db):
-        stats = db.get_reuse_stats()
-        assert stats["total_assemblies"] == 0
-        assert stats["total_entries_used"] == 0
-        assert stats["unique_entries_used"] == 0
-
-    def test_reuse_stats_with_data(self, db):
-        e1 = db.save_kb_entry("experience", "Built APIs", subsection="Dev")
-        e2 = db.save_kb_entry("skill", "Python", subsection="Lang")
-
-        db.log_kb_usage([e1, e2], application_id=1)
-        db.log_kb_usage([e1], application_id=2)
-        db.update_kb_outcome(1, "interview")
-
-        stats = db.get_reuse_stats()
-        assert stats["total_assemblies"] == 2
-        assert stats["total_entries_used"] == 3
-        assert stats["unique_entries_used"] == 2
-        assert stats["interviews_from_kb"] == 1
-        assert stats["avg_effectiveness"] > 0
-        assert "experience" in stats["top_categories"]
 
 
 # ---------------------------------------------------------------------------
@@ -411,25 +380,3 @@ class TestEffectivenessAPI:
         entries = resp.get_json()
         assert len(entries) == 1
         assert entries[0]["id"] == eid
-
-
-class TestReuseStatsAPI:
-    """Tests for GET /api/analytics/reuse-stats endpoint."""
-
-    def test_reuse_stats_empty(self, m9_client):
-        client, _ = m9_client
-        resp = client.get("/api/analytics/reuse-stats")
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["total_assemblies"] == 0
-
-    def test_reuse_stats_with_data(self, m9_client):
-        client, db = m9_client
-        eid = db.save_kb_entry("skill", "Python", subsection="Lang")
-        db.log_kb_usage([eid], application_id=1)
-
-        resp = client.get("/api/analytics/reuse-stats")
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["total_assemblies"] == 1
-        assert body["total_entries_used"] == 1

@@ -163,13 +163,12 @@ def test_more_menu_works_by_keyboard(ui_page):
     assert button.get_attribute("aria-expanded") == "true"
     ui_page.keyboard.press("Escape")
     assert button.get_attribute("aria-expanded") == "false"
-    ui_page.keyboard.press("ArrowDown")
-    ui_page.keyboard.press("ArrowDown")          # Sign-ins, then Analytics
+    ui_page.keyboard.press("ArrowDown")          # Sign-ins
     ui_page.keyboard.press("Enter")
-    ui_page.wait_for_selector("#screen-analytics:not(.hidden)")
+    ui_page.wait_for_selector("#screen-signin:not(.hidden)")
     assert button.get_attribute("aria-expanded") == "false"
     assert "active" in button.get_attribute("class")
-    link = ui_page.locator('#nav-more-list a[data-screen="analytics"]')
+    link = ui_page.locator('#nav-more-list a[data-screen="signin"]')
     assert link.get_attribute("aria-current") == "page"
     assert ui_page.locator('#navbar .nav-tabs a[tabindex="0"]').count() == 1
 

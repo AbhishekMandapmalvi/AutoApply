@@ -38,7 +38,7 @@ class TestLocaleFile:
         required = [
             "app", "nav", "wizard", "form", "placeholder", "button",
             "ai", "applications", "profile", "settings",
-            "feed", "analytics", "status",
+            "feed", "status",
             "experience_levels", "errors",
         ]
         for section in required:
@@ -415,9 +415,6 @@ class TestSpanishTranslation:
         es = json.loads(Path("static/locales/es.json").read_text(encoding="utf-8"))
         assert "{valid_statuses}" in es["errors"]["invalid_status"]
         assert "{error}" in es["errors"]["chrome_failed"]
-        assert "{count}" in es["analytics"]["score_tooltip_interviews"]
-        assert "{rate}" in es["analytics"]["score_tooltip_interviews"]
-        assert "{days}" in es["analytics"]["response_days"]
 
     def test_locales_api_includes_es(self, tmp_path, monkeypatch):
         """GET /api/locales includes 'es' in available.  # FR-136"""

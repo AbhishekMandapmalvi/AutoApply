@@ -8,7 +8,6 @@ Requirement traceability:
     FR-007  Application lifecycle (DB -> API -> export)
     FR-008  Experience file CRUD lifecycle (API -> filesystem)
     FR-009  Configuration partial update / merge
-    FR-010  Analytics aggregation from application data
     FR-013  Setup wizard end-to-end flow
     FR-016  Profile file management
     NFR-001 API response time SLA
@@ -299,81 +298,6 @@ class TestApplicationWorkflow:
 
 
 # ===================================================================
-# FR-010 — Analytics Integration
-# ===================================================================
-
-
-class TestAnalyticsIntegration:
-    """FR-010: Analytics correctly aggregate data inserted via DB."""
-
-    def test_analytics_reflect_application_data(self, env):
-        """Validates FR-010 AC-010-1, AC-010-2: Analytics correctly aggregate application data."""
-        client, db, tmp_path = env
-
-        # Insert varied data
-        db.save_application(
-            external_id="j1",
-            platform="linkedin",
-            job_title="Eng",
-            company="A",
-            location=None,
-            salary=None,
-            apply_url="https://x.com/1",
-            match_score=90,
-            resume_path=None,
-            cover_letter_path=None,
-            cover_letter_text=None,
-            status="applied",
-            error_message=None,
-        )
-        db.save_application(
-            external_id="j2",
-            platform="indeed",
-            job_title="Eng",
-            company="B",
-            location=None,
-            salary=None,
-            apply_url="https://x.com/2",
-            match_score=80,
-            resume_path=None,
-            cover_letter_path=None,
-            cover_letter_text=None,
-            status="interview",
-            error_message=None,
-        )
-        db.save_application(
-            external_id="j3",
-            platform="linkedin",
-            job_title="Eng",
-            company="C",
-            location=None,
-            salary=None,
-            apply_url="https://x.com/3",
-            match_score=70,
-            resume_path=None,
-            cover_letter_path=None,
-            cover_letter_text=None,
-            status="applied",
-            error_message=None,
-        )
-
-        # Summary
-        r = client.get("/api/analytics/summary")
-        data = r.get_json()
-        assert data["total"] == 3
-        assert data["by_status"]["applied"] == 2
-        assert data["by_status"]["interview"] == 1
-        assert data["by_platform"]["linkedin"] == 2
-        assert data["by_platform"]["indeed"] == 1
-
-        # Daily
-        r = client.get("/api/analytics/daily?days=1")
-        daily = r.get_json()
-        assert len(daily) >= 1
-        assert daily[0]["count"] == 3
-
-
-# ===================================================================
 # FR-009 — Config Partial Update
 # ===================================================================
 
@@ -481,8 +405,6 @@ class TestApiResponseTime:
             ("GET", "/api/profile/experiences"),
             ("GET", "/api/profile/status"),
             ("GET", "/api/config"),
-            ("GET", "/api/analytics/summary"),
-            ("GET", "/api/analytics/daily"),
         ]
 
         for method, path in endpoints:

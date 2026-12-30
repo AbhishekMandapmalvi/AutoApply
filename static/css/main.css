@@ -800,29 +800,8 @@ tr.clickable-row:focus-visible { outline: 2px solid var(--info); outline-offset:
 .file-card .actions { display: flex; gap: 8px; }
 
 /* ═══════════════════════════════════════════════════════════════
-   ANALYTICS CHARTS
+   SUMMARY CARDS AND SMALL TABLES
    ═══════════════════════════════════════════════════════════════ */
-.chart-container {
-  position: relative;
-  height: 220px;
-}
-.analytics-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  margin-bottom: 20px;
-}
-@media (max-width: 768px) {
-  .analytics-grid { grid-template-columns: 1fr; }
-}
-
-/* Summary cards row (FR-090) */
-.analytics-summary-cards {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  margin-bottom: 20px;
-}
 .summary-card {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -843,48 +822,6 @@ tr.clickable-row:focus-visible { outline: 2px solid var(--info); outline-offset:
   text-transform: uppercase;
   letter-spacing: .3px;
 }
-@media (max-width: 768px) {
-  .analytics-summary-cards { grid-template-columns: repeat(2, 1fr); }
-}
-@media (max-width: 480px) {
-  .analytics-summary-cards { grid-template-columns: 1fr; }
-}
-
-/* Period selector (FR-100) */
-.analytics-period-selector {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 20px;
-}
-.period-btn {
-  padding: 6px 16px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--text-dim);
-  cursor: pointer;
-  font-size: 0.9rem;
-}
-.period-btn.active {
-  background: var(--accent);
-  color: var(--text-bright);
-  border-color: var(--accent);
-}
-.period-btn:hover:not(.active) {
-  border-color: var(--info);
-  color: var(--text);
-}
-.period-btn:focus-visible {
-  outline: 2px solid var(--info);
-  outline-offset: 2px;
-}
-
-/* Trend indicators (FR-096) */
-.trend-up { color: var(--success); }
-.trend-down { color: var(--danger); }
-.trend-neutral { color: var(--text-dim); }
-
-/* Analytics tables (FR-093, FR-097) */
 .analytics-table {
   width: 100%;
   border-collapse: collapse;
@@ -904,43 +841,6 @@ tr.clickable-row:focus-visible { outline: 2px solid var(--info); outline-offset:
 }
 .analytics-table tr:last-child td { border-bottom: none; }
 
-/* Weekly summary grid (FR-096) */
-.weekly-grid {
-  display: grid;
-  grid-template-columns: auto 1fr 1fr 1fr;
-  gap: 8px 16px;
-  align-items: center;
-}
-.weekly-grid .weekly-header {
-  font-weight: 600;
-  color: var(--text-dim);
-  font-size: 0.85rem;
-}
-.weekly-grid .weekly-val {
-  text-align: center;
-  color: var(--text);
-}
-
-/* Response times display (FR-098) */
-.response-metrics {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.response-metric-group h4 {
-  color: var(--text-dim);
-  font-size: 0.85rem;
-  margin-bottom: 8px;
-}
-.response-metric-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 4px 0;
-}
-.response-metric-row .metric-label { color: var(--text-dim); }
-.response-metric-row .metric-value { color: var(--text-bright); font-weight: 600; }
-
-/* Status mini badges for top companies */
 .status-mini-badge {
   display: inline-block;
   padding: 2px 8px;
@@ -949,7 +849,6 @@ tr.clickable-row:focus-visible { outline: 2px solid var(--info); outline-offset:
   margin: 2px;
 }
 
-/* Empty state for analytics */
 .analytics-empty {
   text-align: center;
   padding: 24px;

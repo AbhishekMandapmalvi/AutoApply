@@ -25,8 +25,6 @@ Uses tmp_path for full isolation — no shared database state between tests.
 | AC-004-8  | test_save_feed_event_returns_id                    |
 | AC-004-9  | test_get_feed_events_ordered_desc                  |
 | AC-004-9  | test_get_feed_events_respects_limit                |
-| AC-004-10 | test_get_analytics_summary                         |
-| AC-004-11 | test_get_daily_analytics                           |
 """
 
 from __future__ import annotations
@@ -375,43 +373,6 @@ class TestFeedEvents:
         events = db.get_feed_events(limit=3)
         # Assert
         assert len(events) == 3
-
-
-# ---------------------------------------------------------------------------
-# Analytics tests
-# ---------------------------------------------------------------------------
-
-class TestAnalytics:
-    """AC-004-10 / AC-004-11: Analytics summaries."""
-
-    def test_get_analytics_summary(self, db: Database):
-        """AC-004-10: Summary returns total, by_status, and by_platform breakdowns."""
-        # Arrange
-        insert_sample(db, external_id="an1", platform="linkedin", status="applied")
-        insert_sample(db, external_id="an2", platform="indeed", status="applied")
-        insert_sample(db, external_id="an3", platform="linkedin", status="rejected")
-        # Act
-        summary = db.get_analytics_summary()
-        # Assert
-        assert summary["total"] == 3
-        assert summary["by_status"]["applied"] == 2
-        assert summary["by_status"]["rejected"] == 1
-        assert summary["by_platform"]["linkedin"] == 2
-        assert summary["by_platform"]["indeed"] == 1
-
-    def test_get_daily_analytics(self, db: Database):
-        """AC-004-11: Daily analytics groups counts by date within the window."""
-        # Arrange — insert rows with today's date (default CURRENT_TIMESTAMP)
-        insert_sample(db, external_id="d1")
-        insert_sample(db, external_id="d2")
-        # Act
-        daily = db.get_daily_analytics(days=7)
-        # Assert
-        assert isinstance(daily, list)
-        assert len(daily) >= 1
-        today_entry = daily[-1]
-        assert "date" in today_entry
-        assert today_entry["count"] == 2
 
 
 # ===================================================================

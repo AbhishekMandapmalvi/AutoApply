@@ -17,7 +17,6 @@ import { loadProfileFiles, showFileModal, editFile, saveFile, confirmDeleteFile 
 import { loadSettings, saveSettings, onLLMProviderChange, validateLLMKey, onLocaleChange } from './settings.js';
 import { closeModal } from './modals.js';
 import { updateAIIndicators } from './ai-status.js';
-import { switchAnalyticsPeriod } from './analytics.js';
 import { loadResumes, viewResume, closeResumeDetail, previewResumePdf, downloadResume, switchResumePage, initResumeSearch, toggleFavorite, compareSelected, closeCompareView, onCompareCheck } from './resumes.js';
 import { loadKnowledgeBase, loadKBEntries, uploadKBDocument, editKBEntry, saveKBEntry, closeKBEdit, deleteKBEntry, filterKBCategory, searchKB, switchKBPage, loadKBDocuments, initKnowledgeBase, analyzeATS } from './knowledge-base.js';
 import { previewKBResume, closeKBPreview, initResumePreview } from './resume-preview.js';
@@ -52,7 +51,6 @@ window.onLLMProviderChange = onLLMProviderChange;
 window.validateLLMKey = validateLLMKey;
 window.onLocaleChange = onLocaleChange;
 window.closeModal = closeModal;
-window.switchAnalyticsPeriod = switchAnalyticsPeriod;
 window.viewResume = viewResume;
 window.closeResumeDetail = closeResumeDetail;
 window.previewResumePdf = previewResumePdf;

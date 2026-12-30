@@ -498,7 +498,7 @@ def test_screens_and_navigation(ui_page):
         assert ui_page.locator(f"#screen-{screen}-status[aria-live=polite]").count() == 1
     assert ui_page.inner_text('a[data-screen="needs-answer"]') == "Needs answers"
     assert ui_page.locator("#approve-all-btn").count() == 0
-    for screen in ("applications", "profile", "analytics", "resumes",
+    for screen in ("applications", "profile", "resumes",
                    "knowledge-base", "settings", "dashboard"):
         show_screen(ui_page, screen)
     assert ui_page.locator("#btn-start").count() == 0

@@ -56,6 +56,8 @@ unverified.
 ### Removed
 - LinkedIn and Indeed search and apply, the old bot loop, scheduling, apply modes and
   unattended submission.
+- The Analytics screen, its API routes and the activity log of the old bot. The applications and logged
+  events stay in the database. (#243)
 
 ### Changed
 - The resume builder and desktop packaging are frozen.
