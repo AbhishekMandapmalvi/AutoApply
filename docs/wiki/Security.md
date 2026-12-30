@@ -4,7 +4,8 @@
 - Every `/api/` request except `/api/health`, and the Socket.IO connection, needs the token in
   `.autoapply/.api_token`. `AUTOAPPLY_DEV=1` switches this off; never set it.
 - Requests are rate limited (60 reads and 30 writes a minute) and capped at 16 MB.
-- An AI provider key is kept in the system keyring, or in `config.json` if no keyring works.
+- No AI provider key is used. One saved by an earlier version stays in the system keyring (service
+  `autoapply`, name `llm_api_key`) until you delete it there.
 - No job-site password is stored, typed or read. Passwords saved by earlier versions are deleted
   on first start.
 - Stored answers are kept unencrypted in the local database. Protect your computer account and

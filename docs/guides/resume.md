@@ -17,3 +17,6 @@ A replaced or removed file is deleted unless an application was sent with it or 
 
 A resume uploaded with an older version keeps working, but employers see it as `default_resume.pdf`.
 Upload it again under its own name to change that.
+
+Resumes, documents and Knowledge Base entries made by the AI features of older versions are no longer
+shown. They are not deleted: the files stay in the data folder and the entries in the database.
