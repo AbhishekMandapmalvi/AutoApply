@@ -72,9 +72,10 @@ People stay on this computer and are remembered for the company's other jobs. **
 
 ## Choosing where to apply
 
-The app fills only forms hosted by Greenhouse. **Greenhouse forms**, at the top of the queue, sets who
-fills them: **The app's browser** (the default), **My own browser, filled in by the helper**, or **My own browser**. All other forms, on Ashby, Lever
-and Workday too, always open in your own browser, with an answer sheet to copy from.
+**Filling in forms**, at the top of the queue, sets who fills them: **The app's browser** (the default; forms
+hosted by Greenhouse only), **My own browser, filled in by the helper** (Greenhouse and Ashby), or **My own
+browser**. All other forms, on Lever and Workday too, always open in your own browser, with an answer sheet to
+copy from.
 
 Filling has not yet been proven with a real submission: check every field. The first time you use the
 app's browser, you are told the risk: the window is controlled by software, some sites check for that,
@@ -111,7 +112,13 @@ After an update of AutoApply, press the reload arrow of the helper on the extens
    site asks for a code from your email, type it in; it is not read or saved.
 4. A recognised confirmation is recorded with its text, without a screenshot. Otherwise answer **Did you apply?**.
 
-The helper works only on Greenhouse forms inside this page. It asks for no other sites, stores nothing, and gets
+If the site refuses the application, for example as possible spam, the page shows what the site says and nothing is
+recorded. Try again, or use **Apply in my browser**.
+
+An Ashby form saves each entry with the employer's system as it is filled in, and your resume too, before you press
+Submit. Its date and education fields are left to you.
+
+The helper works only on Greenhouse and Ashby forms inside this page. It asks for no other sites, stores nothing, and gets
 its answers from the app while the form is open. It does not hide that a script filled in the form. No real
 application has been sent with it yet. Some employers do not allow their form inside another page: use
 **Apply in my browser** for those.

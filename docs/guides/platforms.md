@@ -9,11 +9,11 @@ response kept with the code, not the live site.
 | Platform | What is monitored | How you apply |
 |---|---|---|
 | Greenhouse | The public job feed and each job's question list | The app's browser fills the hosted form, or your own browser: your choice. Your own browser when the form is on the employer's site |
-| Ashby | The public job feed | Your own browser, with the answer sheet |
+| Ashby | The public job feed | Your own browser: filled in by the helper extension, or with the answer sheet |
 | Lever | The public job feed | Your own browser, with the answer sheet |
 | Workday | The employer's sitemap | Your own browser, with the answer sheet |
 
-The app fills Greenhouse forms only. That was checked on one real form with made-up data and nothing
+The app's browser fills Greenhouse forms only; the helper extension also fills Ashby's. Greenhouse filling was checked on one real form with made-up data and nothing
 sent; **it has not yet been proven with a real submission**, so check every field.
 
 Any other system (and LinkedIn or Indeed) is not supported.
@@ -29,7 +29,7 @@ Submit. An application sent from your own browser is an ordinary one.
 - **Monitoring:** feed reading and question lists are tested on saved real responses.
 - **Applying:** the hosted form on `greenhouse.io` is filled in the app's browser. The two forms
   inspected on real sites load an invisible reCAPTCHA, so flagging is possible; switch to your own
-  browser under **Greenhouse forms** in the apply queue if that worries you.
+  browser under **Filling in forms** in the apply queue if that worries you.
 - Your resume is uploaded to Greenhouse as soon as it is attached to the form, before you press
   Submit. To avoid that, apply in your own browser and attach it yourself.
 - Some employers limit applications. Figma's postings, for example, allow 5 in 30 days. Read the
@@ -41,8 +41,12 @@ Submit. An application sent from your own browser is an ordinary one.
 ## Ashby
 
 - **Monitoring:** tested on saved real feeds.
-- **Applying:** in your own browser. Ashby documents spam protection on submitted applications, and
-  its pages load reCAPTCHA. Its questions are not known ahead of time.
+- **Applying:** in your own browser, filled in by the helper extension if you chose it. This was tested with
+  Ashby's own page script and made-up questions, away from Ashby's servers; **no real application has been sent
+  this way**. Ashby documents spam protection on submitted applications, and its pages load reCAPTCHA; an
+  application may be refused, and Ashby then suggests pausing browser extensions. Its questions are not known
+  ahead of time.
+- Each entry and your resume are saved with Ashby as they are filled in, before you press Submit.
 
 ## Lever
 

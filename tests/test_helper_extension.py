@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -41,7 +42,7 @@ class Queue:
     """What HelperService uses of the queue."""
 
     def __init__(self, resume, stored, questions=None, approved=()):
-        self.item = _item(state=ItemState.PREPARED)
+        self.item = replace(_item(state=ItemState.PREPARED), apply_url=URL)
         self.applied: list = []
         self.given = None
         self.store = SimpleNamespace(get=lambda item_id: self.item)
@@ -51,7 +52,6 @@ class Queue:
         self.legal = SimpleNamespace(require=lambda company, text: SimpleNamespace(
             status="approved" if stored.is_approved(text) else "pending"))
         self._questions = lambda item: questions
-        self.app_can_fill = lambda platform, url: True
         self.referrals = None
 
     def resolve(self, item, question, form=()):
@@ -70,10 +70,11 @@ class Queue:
 def test_the_extension_asks_for_nothing_more_than_it_needs():
     manifest = json.loads((EXTENSION_DIR / "manifest.json").read_text(encoding="utf-8"))
     assert not {"permissions", "host_permissions", "externally_connectable"} & manifest.keys()
-    app, form = manifest["content_scripts"]
+    app, form, ashby = manifest["content_scripts"]
     assert all(m.startswith(("http://localhost:50", "http://127.0.0.1:50"))
                for m in app["matches"])
     assert all(m.split("/")[2].endswith("greenhouse.io") for m in form["matches"])
+    assert ashby["matches"] == ["https://jobs.ashbyhq.com/*"]
     code = "".join(p.read_text(encoding="utf-8") for p in EXTENSION_DIR.glob("*.js"))
     for forbidden in ("requestSubmit", ".submit(", "'Enter'", "chrome.storage", "fetch(",
                       "XMLHttpRequest", "innerHTML", "eval("):
@@ -166,6 +167,8 @@ def helper_context(tmp_path):
 class App:
     """The real page and the real HelperService around made-up data."""
 
+    url, headers = URL, {}
+
     def __init__(self, context, queue, form, *, after=CONFIRMED, learn=None):
         self.queue, self.form, self.after = queue, form, after
         self.helper = HelperService(queue, learn)
@@ -178,8 +181,9 @@ class App:
     def entry(self):
         state = "applied" if self.queue.applied else "prepared"
         return {"id": 1, "company": "Example", "title": "Role", "state": state,
-                "platform": "greenhouse", "app_can_fill": True, "unfilled": [], "hold": None,
-                "reason": None, "reason_code": None, "human_check": None, "apply_url": URL}
+                "platform": self.queue.item.platform, "app_can_fill": self.url == URL,
+                "helper_can_fill": True, "unfilled": [], "hold": None,
+                "reason": None, "reason_code": None, "human_check": None, "apply_url": self.url}
 
     def handle(self, route):
         url = route.request.url
@@ -187,11 +191,15 @@ class App:
             return self.app(route, url.removeprefix(APP).split("?")[0])
         if "socket.io" in url:
             return route.fulfill(body=_SOCKET_STUB, content_type="application/javascript")
-        page = {URL: self.form, URL + "/confirmation": self.after}.get(url)
+        return self.site(route, url)
+
+    def site(self, route, url):
+        page = {self.url: self.form, self.url + "/confirmation": self.after}.get(url)
         if page is None:
             self.outside.append(url)
             return route.abort()
-        return route.fulfill(body=page, content_type="text/html; charset=utf-8")
+        return route.fulfill(body=page, headers={
+            "Content-Type": "text/html; charset=utf-8", **self.headers})
 
     def app(self, route, path):
         if path == "/":
@@ -223,7 +231,7 @@ class App:
             answer = {"label": self.helper.place(1, clean_field(body["field"]), body["labels"])}
         elif path.endswith("/helper/finished"):
             answer = {"applied": self.helper.finished(1, body["url"], body["text"], [
-                (clean_field(t["field"]), t["value"]) for t in body["typed"]])}
+                (clean_field(t["field"]), t["value"]) for t in body["typed"]], body["confirmed"])}
         return route.fulfill(body=json.dumps(answer), content_type="application/json")
 
     def load(self):
@@ -248,7 +256,7 @@ class App:
         page.click('.ready-queue-item [data-action="helper"]')
         page.wait_for_function("""() => /Filled in|could not be/.test(
             document.querySelector('.helper-view-status')?.textContent || '')""", timeout=90_000)
-        return next(f for f in page.frames if f.url.startswith(URL))
+        return next(f for f in page.frames if f.url.startswith(self.url))
 
     def status(self):
         return self.page.locator(".helper-view-status").inner_text()

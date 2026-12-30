@@ -48,7 +48,7 @@ or **Mark as failed**. Do not retry until you know.
 
 ## The site says the application looks like spam
 
-Set **Greenhouse forms** to **My own browser** in the apply queue. Do not expect the app to get around the check.
+Set **Filling in forms** to **My own browser** in the apply queue. Do not expect the app to get around the check.
 
 ## Where is my data?
 

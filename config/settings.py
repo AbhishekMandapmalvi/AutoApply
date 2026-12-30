@@ -96,8 +96,9 @@ class MonitorConfig(BaseModel):
     jitter_minutes: int = Field(default=15, ge=0, le=60)
 
 
-# How the owner applies on a hosted Greenhouse form, the only one the app fills (#242).
-# Every other form is applied to in the owner's own browser.
+# How the owner applies where a form can be filled in. The app's browser fills hosted
+# Greenhouse forms only (#242), the helper extension Ashby's too (#258). Every other form
+# is applied to in the owner's own browser.
 ApplyMethod = Literal["own_browser", "app_browser", "helper"]
 APP_FILLED_PLATFORM = "greenhouse"
 
@@ -115,7 +116,7 @@ class AppConfig(BaseModel):
 
 
 def apply_method(config: AppConfig | None) -> ApplyMethod:
-    """The owner's choice for hosted Greenhouse forms."""
+    """The owner's choice for forms that can be filled in."""
     chosen = config.apply_methods.get(APP_FILLED_PLATFORM) if config else None
     return chosen or "app_browser"
 
@@ -138,6 +139,17 @@ def app_can_fill(platform: str, apply_url: str) -> bool:
         _logger.info("A posting address could not be parsed")
         return False
     return host in _GREENHOUSE_HOSTS
+
+
+def helper_can_fill(platform: str, apply_url: str) -> bool:
+    """Whether the helper extension knows this posting's form (#254, #258)."""
+    if platform != "ashby":
+        return app_can_fill(platform, apply_url)
+    try:
+        return urlsplit(apply_url).hostname == "jobs.ashbyhq.com"
+    except ValueError:
+        _logger.info("A posting address could not be parsed")
+        return False
 
 
 def get_data_dir() -> Path:

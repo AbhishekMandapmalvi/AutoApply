@@ -1,5 +1,5 @@
 /* ANSWER SHEET (#203): apply in the owner's own browser.
-   Used by ready-queue.js: where Greenhouse forms are filled in, the answers to copy, and the
+   Used by ready-queue.js: where forms are filled in, the answers to copy, and the
    question asked afterwards. The app cannot see that browser, so nothing is
    recorded unless the owner says so. Sensitive values are kept out of the page
    until revealed. An answer typed here is kept for the company's other jobs (#236). */
@@ -61,7 +61,7 @@ export function remember(id, state) {
   }
 }
 
-// -- where Greenhouse forms are filled in -------------------------------------
+// -- where forms are filled in ------------------------------------------------
 
 export function init(callbacks) {
   host = callbacks;
@@ -145,7 +145,7 @@ export function appBrowser(item) {
 
 /** True when the helper extension fills this item's form inside this page (#254). */
 export function helper(item) {
-  return item.app_can_fill && !!choice && choice.method === 'helper';
+  return item.helper_can_fill && !!choice && choice.method === 'helper';
 }
 
 /** The row's buttons, as [action, translation key, primary]. */
@@ -156,7 +156,7 @@ export function actions(item, plain) {
     return [['override-limit', 'ready-queue.action.override_limit', false],
       ...list.filter(([action]) => action !== 'open')];
   }
-  if (!WITH_OWN.has(item.state) || (!choice && item.app_can_fill)) return list;
+  if (!WITH_OWN.has(item.state) || (!choice && item.helper_can_fill)) return list;
   const inPage = helper(item) && item.state === 'prepared';
   const own = !appBrowser(item) && !inPage;
   const extra = [

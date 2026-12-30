@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 logger = logging.getLogger(__name__)
 
 _GREENHOUSE_HOST = re.compile(r"(?:job-boards|boards)(?:\.eu)?\.greenhouse\.io")
+ASHBY_HOST = "jobs.ashbyhq.com"
 
 
 def is_employer_page(url: str, item: Any) -> bool:
@@ -27,16 +28,18 @@ def is_employer_page(url: str, item: Any) -> bool:
     host = (page.hostname or "").rstrip(".")
     if page.scheme not in ("http", "https") or not host:
         return False
-    if _GREENHOUSE_HOST.fullmatch(host):
+    if _GREENHOUSE_HOST.fullmatch(host) or host == ASHBY_HOST:
         # A shared host: the path has to name this board and this job.
         board, job = item.board_id.casefold(), str(item.external_id)
         path = [unquote(part).casefold() for part in page.path.split("/") if part]
+        if host == ASHBY_HOST:
+            return path in ([board, job.casefold()], [board, job.casefold(), "application"])
         if path[:2] == ["embed", "job_app"]:
             query = parse_qs(page.query)
             return (query.get("for", [""])[0].casefold() == board
                     and query.get("token", [""])[0] == job)
         return path[:3] == [board, "jobs", job]
     employer = (own.hostname or "").rstrip(".")
-    if _GREENHOUSE_HOST.fullmatch(employer):
+    if _GREENHOUSE_HOST.fullmatch(employer) or employer == ASHBY_HOST:
         return False
     return bool(employer) and host.removeprefix("www.") == employer.removeprefix("www.")

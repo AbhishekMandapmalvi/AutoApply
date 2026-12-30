@@ -55,7 +55,7 @@ def _choice(config: AppConfig | None) -> dict:
 
 @answer_sheet_bp.route("/api/apply-method", methods=["GET"])
 def get_method():
-    """Where the owner applies on hosted Greenhouse forms, the only ones the app fills."""
+    """Where the owner applies on forms that can be filled in."""
     return jsonify(_choice(load_config()))
 
 

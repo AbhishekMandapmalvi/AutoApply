@@ -32,6 +32,7 @@ from config.settings import (
     AppConfig,
     app_can_fill,
     apply_method,
+    helper_can_fill,
     load_config,
     save_config,
 )
@@ -145,6 +146,7 @@ def test_saved_choices_for_other_platforms_are_ignored(world):
     listed = {i["platform"]: i for i in world.client.get("/api/queue").get_json()["items"]}
     assert listed["ashby"]["app_can_fill"] is False
     assert listed["ashby"]["employer_hosted"] is False
+    assert listed["ashby"]["helper_can_fill"] is helper_can_fill("ashby", target.apply_url)
     assert listed["greenhouse"]["app_can_fill"] is True
     with pytest.raises(QueueError, match="unsupported_platform"):
         world.svc.queue.open(target.id)
@@ -433,6 +435,15 @@ def test_the_file_manager_of_each_system(fakes, monkeypatch, tmp_path, platform,
 def test_only_greenhouse_hosted_pages_are_filled_by_the_app(url, hosted):
     assert app_can_fill("greenhouse", url) is hosted
     assert not app_can_fill("ashby", url)
+    assert helper_can_fill("greenhouse", url) is hosted
+    assert not helper_can_fill("ashby", url)
+
+
+def test_the_helper_also_fills_ashby_s_own_pages():
+    assert helper_can_fill("ashby", "https://jobs.ashbyhq.com/example/1/application")
+    for url in ("https://example.com/jobs/1", "http://[bad", ""):
+        assert not helper_can_fill("ashby", url)
+    assert not helper_can_fill("lever", "https://jobs.lever.co/example/1")
 
 
 def test_an_employer_hosted_posting_goes_to_the_owners_browser(world, fakes):

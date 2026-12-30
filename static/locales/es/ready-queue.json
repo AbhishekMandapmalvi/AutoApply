@@ -69,12 +69,12 @@
     "open_app": "Abrir en el navegador de la app",
     "show": "Hoja de respuestas",
     "title": "Hoja de respuestas",
-    "settings": "Formularios de Greenhouse",
-    "settings_hint": "Navegador de la app: la app rellena el formulario y tú pulsas Enviar. Ayudante: el formulario se rellena en esta página, en tu propio navegador. Tu navegador: copias las respuestas de la hoja de respuestas. Los demás formularios siempre se abren en tu navegador.",
+    "settings": "Rellenar formularios",
+    "settings_hint": "Ayudante: los formularios de Greenhouse y Ashby se rellenan en esta página, en tu propio navegador, y tú pulsas Enviar. Navegador de la app: la app solo rellena formularios de Greenhouse. Tu navegador: copias las respuestas de la hoja de respuestas. Los demás formularios siempre se abren en tu navegador.",
     "unproven": "El relleno de formularios de Greenhouse aún no se ha comprobado con un envío real. Revisa cada campo antes de pulsar Enviar.",
     "method": {
       "own_browser": "Mi propio navegador",
-      "app_browser": "El navegador de la app",
+      "app_browser": "El navegador de la app (solo Greenhouse)",
       "helper": "Mi propio navegador, con el ayudante"
     },
     "risk": "La app controlaría la ventana del navegador. Algunos sitios detectan navegadores automatizados y pueden marcar tu solicitud como spam o rechazarla, aunque pulses Enviar tú mismo. La app no lo oculta. Postular en tu propio navegador lo evita. ¿Usar el navegador de la app?",
@@ -133,9 +133,9 @@
   },
   "helper": {
     "open": "Abrir el formulario aquí",
-    "note": "El ayudante es una extensión para tu propio navegador. Rellena el formulario de la empresa en esta página y tú pulsas Enviar. Es nuevo: aún no se ha enviado ninguna solicitud real con él, así que revisa cada campo.",
+    "note": "El ayudante es una extensión para tu propio navegador. Rellena el formulario de la empresa en esta página y tú pulsas Enviar. Es nuevo: aún no se ha enviado ninguna solicitud real con él, así que revisa cada campo. Un formulario de Ashby guarda cada dato en el sistema de la empresa a medida que se rellena, antes de que pulses Enviar.",
     "install": "Añade el ayudante de AutoApply a tu navegador",
-    "install_why": "Se hace una sola vez, en Chrome o Edge. El ayudante solo funciona con formularios de Greenhouse mostrados en esta página. No guarda nada y nunca pulsa Enviar.",
+    "install_why": "Se hace una sola vez, en Chrome o Edge. El ayudante solo funciona con formularios de Greenhouse y Ashby mostrados en esta página. No guarda nada y nunca pulsa Enviar.",
     "step_page": "Abre chrome://extensions en una pestaña nueva (edge://extensions en Edge).",
     "step_mode": "Activa el modo de desarrollador.",
     "step_load": "Pulsa \"Cargar descomprimida\" y elige esta carpeta:",
@@ -152,6 +152,7 @@
     "no_form": "No hay formulario de solicitud en esta página. Puede que el puesto esté cerrado.",
     "sent": "Pulsaste Enviar. Esperando la confirmación. Si el formulario pide un código o muestra un error, continúa allí.",
     "unsure": "No se reconoció ninguna confirmación. Mira la página de abajo y responde en la lista si postulaste.",
+    "refused": "El sitio no aceptó la solicitud, así que no queda registrada. Corrige el formulario y vuelve a pulsar Enviar, o usa \"Postular en mi navegador\". El sitio dice:",
     "applied": "La empresa confirmó tu solicitud. Queda registrada.",
     "leave": "Pulsaste Enviar, pero aún no se ha visto la confirmación. ¿Salir de este formulario?"
   },

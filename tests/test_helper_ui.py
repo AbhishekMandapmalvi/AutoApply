@@ -6,7 +6,7 @@ from __future__ import annotations
 from tests.ui_harness import open_ui, show_screen, ui_browser, ui_page
 
 _ITEM = {"id": 7, "company": "Example", "title": "Engineer", "state": "prepared",
-         "platform": "greenhouse", "app_can_fill": True, "unfilled": [], "hold": None,
+         "platform": "greenhouse", "app_can_fill": True, "helper_can_fill": True, "unfilled": [], "hold": None,
          "reason": None, "reason_code": None, "human_check": None, "apply_url": "https://x.example/1"}
 
 
@@ -45,6 +45,6 @@ def test_choosing_the_helper_shows_the_steps_and_open_next_uses_it(ui_page):
 
 
 def test_a_form_on_the_employers_site_has_no_helper_button(ui_page):
-    _start(ui_page, "helper", {**_ITEM, "app_can_fill": False})
+    _start(ui_page, "helper", {**_ITEM, "app_can_fill": False, "helper_can_fill": False})
     assert ui_page.locator('[data-action="helper"]').count() == 0
     assert ui_page.locator('[data-action="own"]').is_visible()

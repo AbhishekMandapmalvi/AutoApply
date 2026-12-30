@@ -17,7 +17,7 @@ PERSON = {"id": 4, "name": "Sam Example", "profile_url": "https://www.linkedin.c
 
 def _item(**change):
     return {"id": 7, "company": "Example", "title": "Engineer", "state": "prepared",
-            "platform": "greenhouse", "app_can_fill": True, "unfilled": [], "hold": None,
+            "platform": "greenhouse", "app_can_fill": True, "helper_can_fill": True, "unfilled": [], "hold": None,
             "reason": None, "reason_code": None, "human_check": None, "fit": FIT, "referral": None,
             "apply_url": "https://x.example/1", **change}
 
