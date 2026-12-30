@@ -144,7 +144,7 @@ its form is gone), `options` (labels). Change or delete it with `/api/answers/<i
 ## Apply queue
 
 **Item**: `id`, `posting_id`, `company_id`, `company`, `title`, `platform`, `apply_url`,
-`app_can_fill`, `employer_hosted` (Greenhouse, but on the employer's own site), `own_browser_suggested`, `state` (`prepared`, `preparing`, `ready`,
+`app_can_fill` (the app's browser), `helper_can_fill` (the helper extension), `employer_hosted` (Greenhouse, but on the employer's own site), `own_browser_suggested`, `state` (`prepared`, `preparing`, `ready`,
 `submitted`, `applied`, `failed`, `unknown`, `dismissed`; `needs_signin` in rows of older versions, until the next start), `reason_code`,
 `reason`, `unfilled` (`field_name`, `label`), `human_check`, `submitted_by`, `application_id`,
 `attempts`, `created_at`, `updated_at`, `fit` (in the list, for prepared items; else null: `score`, `level` strong, fair or
@@ -188,7 +188,7 @@ Live view of the open form, over the Socket.IO connection (refused without the t
 
 | Method and path | Body | Response |
 |---|---|---|
-| GET `/api/apply-method` | | `{"method" (own_browser, app_browser or helper), "explained": bool}`, for hosted Greenhouse forms, the only ones the app fills |
+| GET `/api/apply-method` | | `{"method" (own_browser, app_browser or helper), "explained": bool}`, for forms that can be filled in |
 | PUT `/api/apply-method` | `method` | same; 400 `invalid_value`; 409 `config_not_found` |
 | POST `/api/apply-method/explained` | | same; the owner has read the risk |
 | GET `/api/queue/<id>/answer-sheet` | | `item_id`, `apply_url`, `questions_known`, `entries`, `legal_texts`, `resume` (`path`, `name`, or null) |
@@ -208,7 +208,7 @@ Called by the Apply page; the extension has no token. All: 409 `employer_hosted`
 | POST `/api/queue/<id>/helper/start` | | `item_id`, `url`, `title`, `company`, `resume` (file name); 409 `company_limit` |
 | POST `/api/queue/<id>/helper/answers` | `url`, `fields` (as found on the form) | `actions` (`id`, `do`: text, tick, boxes, choose, resume or place), `left` (required fields for the owner), `keep` (fields to read when the owner submits) |
 | POST `/api/queue/<id>/helper/place` | `field`, `labels` (suggestions shown) | `label`, or null |
-| POST `/api/queue/<id>/helper/finished` | `url`, `text` of the page after the form, `typed` | `{"applied": bool}`; true: recorded with that text as proof |
+| POST `/api/queue/<id>/helper/finished` | `url`, `text` of the page after the form, `typed`, `confirmed` (Ashby: its success message is shown) | `{"applied": bool}`; true: recorded with that text as proof |
 
 An entry: `label`, `value`, `answered`, `required`, `sensitive`, and for a legal acknowledgement
 `approval` and `text`. An unanswered one that can be stored also has `field_name`, `field_type` and

@@ -126,7 +126,7 @@ def test_changing_the_setting(ui_page):
 
     queue.api["PUT /api/apply-method"] = change
     calls = open_queue(ui_page, queue)
-    control = ui_page.get_by_label("Greenhouse forms")
+    control = ui_page.get_by_label("Filling in forms")
     warning = ui_page.get_by_text("not yet been proven with a real submission")
     assert control.input_value() == "app_browser" and warning.count() == 1
     assert warning.is_visible()
@@ -147,7 +147,7 @@ def test_a_refused_risk_leaves_the_choice_alone(ui_page):
     queue.api["GET /api/apply-method"] = choice("own_browser")
     calls = open_queue(ui_page, queue)
     ui_page.on("dialog", lambda d: d.dismiss())
-    control = ui_page.get_by_label("Greenhouse forms")
+    control = ui_page.get_by_label("Filling in forms")
     control.select_option("app_browser")
     assert control.input_value() == "own_browser"
     assert not [call for call in calls if call[:2] == ("PUT", "/api/apply-method")]

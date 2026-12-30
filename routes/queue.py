@@ -15,7 +15,7 @@ from applyflow.limits import Hold, stated_limit
 from applyflow.models import Evidence, ItemState, QueueItem
 from applyflow.queue_service import QueueError
 from applyflow.states import EvidenceRequired, InvalidTransition
-from config.settings import APP_FILLED_PLATFORM, app_can_fill
+from config.settings import APP_FILLED_PLATFORM, app_can_fill, helper_can_fill
 from core.i18n import t
 from core.resume_fit import Fit
 from db.errors import NotFound
@@ -81,6 +81,8 @@ def _item(item: QueueItem, holds: dict[int, Hold] | None = None,
         "platform": item.platform,
         "apply_url": item.apply_url,
         "app_can_fill": fillable,
+        "helper_can_fill": helper_can_fill(item.platform, item.apply_url)
+        and not (referral and referral["link"]),
         # A Greenhouse posting whose form is on the employer's own site.
         "employer_hosted": item.platform == APP_FILLED_PLATFORM and not hosted,
         # The app window could not use this page: offer the owner's browser (#203).

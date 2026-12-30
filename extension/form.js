@@ -1,15 +1,14 @@
-/* In the Greenhouse form shown inside the AutoApply page: lists the fields and puts in
+/* In the employer's form shown inside the AutoApply page: lists the fields and puts in
    what AutoApply decided. It never submits, never presses Enter, never touches a human
    check, and reads back only the fields AutoApply names, never a one-time code. */
 (() => {
   if (window.top === window) return;             // a form in its own tab is left alone
-  const FORM = 'form#application-form, form:has(#first_name)';
-  const known = new Map();                       // field id -> what scanForm found
+  const known = new Map();                       // field id -> what site.scan found
   const expected = new Map();                    // field id -> what the page must show
   let keep = [];
   let seen = false;
+  let sent = 0;                                  // when the owner pressed Submit
 
-  const form = () => document.querySelector(FORM);
   const sleep = ms => new Promise(done => setTimeout(done, ms));
   const tidy = text => text.replace(/\s+/g, ' ').trim();
   const address = () => location.href.split('#')[0];
@@ -28,82 +27,21 @@
   // -- text ---------------------------------------------------------------------
 
   /** Set a value the way typing does, so that the page's own scripts notice it. */
-  function type(input, value) {
+  function type(input, value, leave = true) {
     const kind = input.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement;
     Object.getOwnPropertyDescriptor(kind.prototype, 'value').set.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
-  // -- selects ------------------------------------------------------------------
-
-  const optionNodes = id => [...document.querySelectorAll(
-    `[id^="${CSS.escape(`react-select-${id}-option-`)}"]`)].filter(n => n.checkVisibility());
-
-  async function options(id, wait) {
-    for (const end = Date.now() + wait; ;) {
-      const nodes = optionNodes(id);
-      if (nodes.length || Date.now() > end) return nodes;
-      await sleep(50);
-    }
-  }
-
-  function key(input, name) {                    // ArrowDown and Escape only
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: name, code: name, bubbles: true }));
-  }
-
-  function press(input) {
-    const control = input.closest('.select__control');
-    if (!control || input.getAttribute('aria-expanded') === 'true') return;
-    for (const name of ['mousedown', 'mouseup', 'click']) {
-      control.dispatchEvent(new MouseEvent(name, { bubbles: true, cancelable: true, button: 0 }));
-    }
-  }
-
-  async function openMenu(id) {
-    const input = find(id);
-    press(input);
-    const nodes = await options(id, 1500);
-    if (nodes.length || input.getAttribute('aria-expanded') === 'true') return nodes;
-    key(input, 'ArrowDown');
-    return options(id, 1500);
-  }
-
-  function closeMenu(id) {
-    const input = find(id);
-    if (input.getAttribute('aria-expanded') !== 'true') return;
-    key(input, 'Escape');
-    input.blur();                                // the real form ignores the key
-  }
-
-  const isMulti = id => !!find(id).closest('.select__value-container--is-multi');
-
-  function selected(id) {
-    const box = find(id).closest('.select__value-container');
-    return box ? [...box.querySelectorAll('.select__multi-value__label, .select__single-value')]
-      .map(n => tidy(n.textContent)) : [];
-  }
-
-  async function choose(id, labels) {
-    for (const label of labels) {
-      const option = (await openMenu(id)).find(n => tidy(n.innerText) === label);
-      if (option) option.click();                // a list of several drops what is chosen
-      await sleep(30);
-    }
-    closeMenu(id);
+    if (leave) site.typed(input);
   }
 
   // -- commands from the AutoApply page -------------------------------------------
 
   async function scan() {
-    const fresh = scanForm(form()).filter(field => !known.has(field.id));
+    const fresh = site.scan(site.form()).filter(field => !known.has(field.id));
     for (const field of fresh) {
       known.set(field.id, field);
-      if (field.kind !== 'select') continue;
-      field.multi = isMulti(field.id);
-      if (field.id === 'candidate-location') continue;       // looked up by typing
-      field.options = (await openMenu(field.id)).map(n => ({ label: tidy(n.innerText) }));
-      closeMenu(field.id);
+      await site.complete(field);
     }
     return { fields: fresh.map(field => ({
       ...field, selector: undefined, options: field.options.map(o => o.label) })) };
@@ -125,7 +63,7 @@
       }
       expected.set(action.id, action.labels);
     } else if (action.do === 'choose') {
-      await choose(action.id, action.labels);
+      await site.choose(field, action.labels);
       expected.set(action.id, action.labels);
     } else if (action.do === 'resume') {
       const bytes = Uint8Array.from(atob(file.data), c => c.charCodeAt(0));
@@ -135,6 +73,7 @@
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
       expected.set(action.id, file.name);
+      await site.attached(field);
     }
   }
 
@@ -149,18 +88,18 @@
         expected.set(action.id, null);
       }
     }
+    if (actions.length) await site.settle();
     return {};
   }
 
   /** The suggestions of the place list for this text. */
   async function look({ id, term }) {
-    const input = find(id);
-    const labels = () => optionNodes(id).map(n => tidy(n.innerText));
+    const field = known.get(id);
+    const labels = () => site.places(field).map(n => tidy(n.innerText));
     const old = labels().join('\n');              // of the text before; may still be there
     for (let attempt = 0; attempt < 2; attempt++) {   // the first text may open no list
-      press(input);                              // otherwise the list stays shut
-      type(input, '');
-      type(input, term);
+      site.openPlaces(field, type);
+      type(find(id), term, false);
       for (const end = Date.now() + 3000; Date.now() < end;) {
         const now = labels();
         if (now.length && now.join('\n') !== old) return { labels: now };
@@ -171,12 +110,13 @@
   }
 
   async function pick({ id, label }) {
-    const option = label && optionNodes(id).find(n => tidy(n.innerText) === label);
+    const field = known.get(id);
+    const option = label && site.places(field).find(n => tidy(n.innerText) === label);
     if (option) {
       option.click();
       expected.set(id, [label]);
     } else {
-      closeMenu(id);
+      site.closePlaces(field);
       type(find(id), '');
     }
     return {};
@@ -187,7 +127,7 @@
     if (kind === 'checkbox_group') {
       return boxes.filter(o => document.querySelector(o.selector).checked).map(o => o.label);
     }
-    if (kind === 'select') return selected(id);
+    if (kind === 'select') return site.selected(known.get(id));
     const input = find(id);
     return kind === 'checkbox' ? input.checked : input.value.trim();
   }
@@ -195,13 +135,7 @@
   function holds(id, value) {
     if (value === null) return false;
     const { kind, type: inputType } = known.get(id);
-    if (kind === 'file') {                       // the page may replace the input
-      const input = find(id);
-      const error = input && document.getElementById(`${id}-error`);
-      if (error && error.textContent.trim()) return false;
-      return !!(input && input.files.length && input.files[0].name === value)
-        || [...document.querySelectorAll('[role="group"]')].some(g => g.textContent.includes(value));
-    }
+    if (kind === 'file') return site.holdsFile(known.get(id), value);
     const now = shown(id);
     if (id === 'country') return now.length > 0;  // may show the flag and dial code only
     if (Array.isArray(value)) return [...now].sort().join('\n') === [...value].sort().join('\n');
@@ -232,7 +166,7 @@
     if (message.to !== 'form' || !Object.hasOwn(commands, message.type)) return;
     // The answers were made for this page. Another one must not get them.
     let answer = { error: 'other_page' };
-    if (message.url === address() && form()) {
+    if (message.url === address() && site.form()) {
       try {
         answer = await commands[message.type](message);
       } catch (e) {
@@ -246,6 +180,7 @@
   // -- what the owner does ----------------------------------------------------------
 
   function sending() {
+    sent = Date.now() + (site.refusal() ? 8000 : 0);   // an older refusal may still show
     const values = [];
     for (const id of keep) {
       try {
@@ -262,10 +197,10 @@
   }
 
   document.addEventListener('submit', event => {
-    if (event.target.matches(FORM)) sending();
+    if (event.target === site.form()) sending();
   }, true);
   document.addEventListener('click', event => {
-    if (event.isTrusted && event.target.closest?.('button[type="submit"]')) sending();
+    if (event.isTrusted && event.target.closest && site.submits(event.target)) sending();
   }, true);
 
   async function start() {
@@ -275,18 +210,24 @@
     let last = null;
     let told = 0;
     for (let waited = 0; ; waited += 500) {
-      if (form()) {
+      const refusal = sent && Date.now() > sent && site.refusal();
+      if (refusal) {                             // the form is still there to try again
+        sent = 0;
+        tell('refused', { text: refusal.innerText.trim().slice(0, 1000) });
+      }
+      if (site.form()) {
         if (!seen) {
           await sleep(1500);                     // the page's scripts take over first
           seen = true;
           tell('hello', {});
         }
-      } else if ((seen || waited >= 1000) && told < 8) {
-        const text = document.body.innerText.trim().slice(0, 5000);
+      } else if ((seen || waited >= site.patience) && told < 8) {
+        const confirmed = site.confirmation();
+        const text = (confirmed || document.body).innerText.trim().slice(0, 5000);
         if (text && text !== last) {
           last = text;
           told += 1;
-          tell('gone', { text });
+          tell('gone', { text, confirmed: !!confirmed });
         }
       }
       await sleep(500);

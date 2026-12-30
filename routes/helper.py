@@ -94,5 +94,6 @@ def finished(item_id: int):
         if not plain:
             raise ValueError("typed")
         entries.append((clean_field(entry.get("field")), value))
-    applied = services().helper.finished(item_id, _url(body), text[:20_000], entries)
+    applied = services().helper.finished(
+        item_id, _url(body), text[:20_000], entries, body.get("confirmed") is True)
     return jsonify({"applied": applied})

@@ -24,7 +24,7 @@ The filters below it on **Jobs** then narrow the matching jobs; see [Monitoring]
 
 Your resume is set under [My info → Resume](resume.md).
 
-Who fills in Greenhouse forms is set on **Apply → Greenhouse forms**. See
+Who fills in forms is set on **Apply → Filling in forms**. See
 [Apply](ready-queue.md).
 
 Settings in `config.json` only: `monitor.jitter_minutes` (random offset between checks, default

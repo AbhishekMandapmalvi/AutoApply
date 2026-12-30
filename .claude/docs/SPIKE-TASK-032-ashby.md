@@ -204,3 +204,23 @@ together cover the types in 5.4. Until then, control-level selectors are guesses
   employer's own confirmation text.
 - `applyflow/confirmation_patterns.json` has no `ashby` entry; confirmation detection
   needs one (not owned by #177's file list).
+
+## 7. Update, 2026-12-30 (#258)
+
+- **Markup now read (fact).** Ashby's public page script was run offline: the page and script
+  files were served locally, `/api/` was answered by a stand-in with made-up questions, and
+  everything else was refused. No live form was opened and no `/api/` request was made. This replaces
+  the guesses of 5.5. The script itself is not in this repository.
+- Each question is `[data-field-path]`; the required mark is a `_required_` class with a `*` in
+  `::after`. Yes/no is two `button[data-option]` with `aria-pressed`. Lists of more than 8 choices
+  and places are `role="combobox"` with a popup of `role="option"`. There is no `<form>` element.
+- **Each entry is saved with Ashby as it is made**, and a file is uploaded when it is attached.
+- Success replaces the form with `.ashby-application-form-success-container` at the same address; the
+  text is the employer's choice, so the container counts, not the wording. Refusals appear in
+  `-failure-container` or `-blocked-application-container`. For a low reCAPTCHA score the page suggests,
+  among other things, pausing browser extensions.
+- **Framing (fact).** Application pages send `X-Frame-Options: DENY` and `frame-ancestors *`. Browsers
+  follow `frame-ancestors` where both are present (CSP Level 2), so any site may show the page. No
+  header is changed or removed.
+- Section 4 still applies: the helper works in the owner's browser on the owner's action and never submits.
+- **Unproven:** a real submission through the helper.

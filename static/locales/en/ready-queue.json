@@ -69,12 +69,12 @@
     "open_app": "Open in the app's browser",
     "show": "Answer sheet",
     "title": "Answer sheet",
-    "settings": "Greenhouse forms",
-    "settings_hint": "App's browser: the app fills the form and you press Submit. Helper: the form is filled in on this page, in your own browser. Your own browser: you copy the answers from the answer sheet. Every other form always opens in your own browser.",
+    "settings": "Filling in forms",
+    "settings_hint": "Helper: Greenhouse and Ashby forms are filled in on this page, in your own browser, and you press Submit. App's browser: the app fills Greenhouse forms only. Your own browser: you copy the answers from the answer sheet. Every other form always opens in your own browser.",
     "unproven": "Filling Greenhouse forms has not yet been proven with a real submission. Check every field before you press Submit.",
     "method": {
       "own_browser": "My own browser",
-      "app_browser": "The app's browser",
+      "app_browser": "The app's browser (Greenhouse only)",
       "helper": "My own browser, filled in by the helper"
     },
     "risk": "The app would control the browser window. Some sites check for automated browsers and may mark your application as spam or reject it, even though you press Submit yourself. The app does not hide this. Applying in your own browser avoids it. Use the app's browser?",
@@ -133,9 +133,9 @@
   },
   "helper": {
     "open": "Open the form here",
-    "note": "The helper is an extension for your own browser. It fills in the employer's form on this page and you press Submit. It is new: no real application has been sent with it yet, so check every field.",
+    "note": "The helper is an extension for your own browser. It fills in the employer's form on this page and you press Submit. It is new: no real application has been sent with it yet, so check every field. An Ashby form saves each entry with the employer's system as it is filled in, before you press Submit.",
     "install": "Add the AutoApply helper to your browser",
-    "install_why": "You do this once, in Chrome or Edge. The helper works only on Greenhouse forms shown on this page. It stores nothing and never presses Submit.",
+    "install_why": "You do this once, in Chrome or Edge. The helper works only on Greenhouse and Ashby forms shown on this page. It stores nothing and never presses Submit.",
     "step_page": "Open chrome://extensions in a new tab (edge://extensions in Edge).",
     "step_mode": "Turn on Developer mode.",
     "step_load": "Press \"Load unpacked\" and choose this folder:",
@@ -152,6 +152,7 @@
     "no_form": "There is no application form on this page. The job may be closed.",
     "sent": "You pressed Submit. Waiting for the confirmation. If the form asks for a code or shows an error, continue there.",
     "unsure": "No confirmation was recognised. Look at the page below and answer \"Did you apply?\" in the list.",
+    "refused": "The site did not accept the application, so it is not recorded. Correct the form and press Submit again, or use \"Apply in my browser\". The site says:",
     "applied": "The employer confirmed your application. It is recorded.",
     "leave": "You pressed Submit but no confirmation was seen yet. Leave this form?"
   },

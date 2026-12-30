@@ -21,13 +21,12 @@ from answers.models import (
     FIELD_KEY_MAP,
     Category,
     FieldType,
-    MatchStatus,
     Option,
     Question,
 )
 from applyflow.employer_page import is_employer_page
 from applyflow.models import Page, PrepareOutcome, PrepareRequest, PrepareResult, QueueItem
-from applyflow.preparers._common import BasePreparer, as_text, words
+from applyflow.preparers._common import BasePreparer, words
 from applyflow.preparers._common import Field as _Field
 from core.filter import same_place
 
@@ -323,41 +322,6 @@ class GreenhousePreparer(BasePreparer):
                     value, timeout=self.action_timeout_ms,
                 )
                 item.expected = value
-
-    # -- decisions, shared with the helper extension (applyflow/helper.py) --------
-
-    @staticmethod
-    def wanted_text(item: _Field, request: PrepareRequest) -> str:
-        if item.question.field_type not in (FieldType.TEXT, FieldType.LONG_TEXT):
-            item.question = replace(item.question, field_type=FieldType.TEXT)
-        match = request.resolve(item.question)
-        return as_text(match.value) if match.status == MatchStatus.FILLED else ""
-
-    def wanted_tick(self, item: _Field, request: PrepareRequest,
-                    listed: Question | None) -> bool:
-        if item.question.category == Category.LEGAL:
-            return self._approved_legal(item, request, listed, [])
-        match = request.resolve(item.question)
-        return match.status == MatchStatus.FILLED and match.value in (True, "yes", "Yes")
-
-    def wanted_boxes(self, item: _Field, request: PrepareRequest, listed: Question | None,
-                     labels: list[str]) -> list[str]:
-        item.question = self._with_options(item.question, labels, listed)
-        if len(labels) == 1 and item.question.category == Category.LEGAL:
-            return labels if self._approved_legal(item, request, listed, labels) else []
-        return self._chosen(item, request, labels)
-
-    def wanted_options(self, item: _Field, request: PrepareRequest, listed: Question | None,
-                       labels: list[str], multi: bool) -> list[str]:
-        item.question = self._with_options(item.question, labels, listed)
-        if multi:
-            item.question = replace(item.question, field_type=FieldType.MULTI_SELECT)
-        if len(labels) == 1:
-            # A select with one option is an attestation, whatever its label says.
-            wanted = labels if self._approved_legal(item, request, listed, labels) else []
-        else:
-            wanted = self._chosen(item, request, labels)
-        return wanted if multi or len(wanted) < 2 else []
 
     # -- acting on the page ---------------------------------------------------
 

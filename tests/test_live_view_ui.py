@@ -6,7 +6,7 @@ from __future__ import annotations
 from tests.ui_harness import emit, open_ui, show_screen, ui_browser, ui_page
 
 _ITEM = {"id": 7, "company": "Example", "title": "Engineer", "state": "ready",
-         "platform": "greenhouse", "app_can_fill": True, "unfilled": [], "hold": None,
+         "platform": "greenhouse", "app_can_fill": True, "helper_can_fill": True, "unfilled": [], "hold": None,
          "reason": None, "reason_code": None, "human_check": None, "apply_url": "https://x.example/1"}
 _FRAME = {"seq": 3, "image": "", "width": 500, "height": 400, "links": [],
           "file_asked": False, "window": False}

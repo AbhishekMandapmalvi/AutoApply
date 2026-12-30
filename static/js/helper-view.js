@@ -82,6 +82,7 @@ function onMessage(event) {
   } else if (session) {
     if (message.type === 'hello') onForm(session, message);
     else if (message.type === 'sent') onSent(session, message);
+    else if (message.type === 'refused') onRefused(session, message);
     else if (message.type === 'gone') onGone(session, message);
   }
 }
@@ -271,6 +272,15 @@ function onSent(mine, message) {
   say('sent');
 }
 
+/** The site said no, for example because it suspects spam. That is no application. */
+function onRefused(mine, message) {
+  if (mine.done || !mine.sent) return;
+  mine.sent = false;
+  host.ask(mine.item.id, false);
+  say('refused');
+  mine.left.replaceChildren(el('li', '', String(message.text || '')));
+}
+
 async function onGone(mine, message) {
   clearTimeout(mine.timer);
   if (mine.done) return;
@@ -282,7 +292,8 @@ async function onGone(mine, message) {
     .map(v => ({ field: mine.fields.get(v.id), value: v.value }));
   try {
     const { applied } = await apiJson(`/api/queue/${mine.item.id}/helper/finished`,
-      { method: 'POST', body: { url: message.url, text: message.text, typed } });
+      { method: 'POST', body: { url: message.url, text: message.text, typed,
+        confirmed: message.confirmed === true } });
     if (!applied || mine.done) {
       if (!mine.done && mine === session) say('unsure');
       return;

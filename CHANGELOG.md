@@ -11,6 +11,8 @@ been submitted with this version yet. Greenhouse filling was checked on one real
 and nothing sent. Confirmation recognition is unverified.
 
 ### Added
+- The helper extension also fills Ashby forms, inside the Apply page. A refusal by the site is shown and never
+  recorded as applied. (#258)
 - The Apply queue puts the jobs that fit your resume best first and says why: skills, years asked, age and visa
   sponsorship, compared on your computer. (#256)
 - Ask for a referral before applying: up to three suggested jobs a day, LinkedIn search links that you open, your own

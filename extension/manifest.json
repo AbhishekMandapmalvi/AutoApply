@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "AutoApply helper",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minimum_chrome_version": "120",
-  "description": "Fills in Greenhouse application forms shown inside your own AutoApply page. It never presses Submit.",
+  "description": "Fills in Greenhouse and Ashby application forms shown inside your own AutoApply page. It never presses Submit.",
   "background": {
     "service_worker": "background.js"
   },
@@ -47,6 +47,18 @@
       ],
       "js": [
         "scan.js",
+        "greenhouse.js",
+        "form.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://jobs.ashbyhq.com/*"
+      ],
+      "js": [
+        "ashby.js",
         "form.js"
       ],
       "all_frames": true,
