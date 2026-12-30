@@ -28,6 +28,7 @@ _DEFAULT_SIZE = (900, 720)
 _WATCH_SECONDS = 15.0                   # the Apply page renews its watch before this
 _PUMP_MS = 12
 _POPUP_SECONDS = 3.0
+_SETTLE_SECONDS = 0.4
 _MAX_EVENTS = 200
 _MAX_TEXT = 10_000
 _MAX_SIDE = 4000.0
@@ -111,6 +112,7 @@ class LiveView:
         self._cdp: Any = None
         self._applied: tuple[Any, ...] | None = None
         self._popups: list[tuple[Any, float]] = []
+        self._look_at: float | None = None      # when to take a picture ourselves
 
     # -- any thread -----------------------------------------------------------
 
@@ -176,7 +178,7 @@ class LiveView:
 
     def detach(self) -> None:
         """The page is gone: forget its picture and anything not yet passed on."""
-        self._page = self._cdp = self._applied = None
+        self._page = self._cdp = self._applied = self._look_at = None
         self._popups.clear()
         with self._lock:
             self._frame = None
@@ -201,18 +203,36 @@ class LiveView:
                 event = self._events.popleft()
             self._apply(page, event)
         self._close_popups()
+        if self._look_at is not None and time.monotonic() >= self._look_at:
+            self._look_at = None
+            self._look()
         page.wait_for_timeout(_PUMP_MS)
 
     def _on_frame(self, event: dict[str, Any]) -> None:
         cdp, meta = self._cdp, event["metadata"]
         if cdp is None:
             return
+        self._store(event["data"], meta["deviceWidth"], meta["deviceHeight"])
+        cdp.send("Page.screencastFrameAck", {"sessionId": event["sessionId"]})
+
+    def _store(self, data: str, width: float, height: float) -> None:
         with self._lock:
             self._seq += 1
-            self._frame = Frame(
-                self._seq, base64.b64decode(event["data"]), meta["deviceWidth"],
-                meta["deviceHeight"], self._links, self._file_asked, self._window_wanted)
-        cdp.send("Page.screencastFrameAck", {"sessionId": event["sessionId"]})
+            self._frame = Frame(self._seq, base64.b64decode(data), width, height,
+                                self._links, self._file_asked, self._window_wanted)
+
+    def _look(self) -> None:
+        """The browser sends pictures only of changes: a page that stands still after a
+        new size would keep its old one."""
+        try:
+            width, height = self._page.evaluate("() => [innerWidth, innerHeight]")
+            shot = self._cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 70})
+        except Exception as e:
+            if self._page is None or self._page.is_closed():
+                raise
+            logger.debug("No picture was taken: %s", type(e).__name__)
+            return
+        self._store(shot["data"], width, height)
 
     def _restate(self) -> None:
         """Send the last picture again: something beside it changed."""
@@ -262,6 +282,7 @@ class LiveView:
             else:
                 page.on("filechooser", self._on_file_dialog)
             self._file_asked = False
+        self._look_at = time.monotonic() + _SETTLE_SECONDS
         self._restate()
 
     def _on_file_dialog(self, _chooser: Any) -> None:

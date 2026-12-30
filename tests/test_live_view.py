@@ -89,6 +89,15 @@ def test_the_picture_shows_the_page_in_the_wanted_size(live):
     _until(lambda: live.frame().width == 640 and live.frame().seq > frame.seq)
 
 
+def test_a_still_page_is_pictured_again_after_a_new_size(browser, live, monkeypatch):
+    _until(lambda: live.frame() is not None)
+    monkeypatch.setattr(live, "_on_frame", lambda event: None)
+    browser.run(lambda page: live.attach(page))         # the browser's own pictures are lost
+    live.watch(700, 550)
+    _until(lambda: live.frame() is not None and live.frame().width == 700)
+    assert live.frame().image[:2] == b"\xff\xd8" and live.frame().height == 550
+
+
 def test_what_the_owner_does_reaches_the_form_in_order(browser, live, caplog):
     with caplog.at_level(logging.DEBUG):
         _type(live, *_click(20, 20), *({"t": "key", "key": k} for k in "Ab@1"),
