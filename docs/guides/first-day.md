@@ -9,11 +9,9 @@ texts to read, applications ready to open and those sent in the last 7 days. Eac
 
 On first start the wizard asks for:
 
-- your name, email, phone and city (**Your Profile**), and optionally **Application Answers**
-  such as work authorization and salary;
-- the job titles and locations you want (**Job Preferences**);
-- your resume, PDF or DOCX up to 5 MB (**Your Resume**). This is the file attached to every
-  application.
+- your name and email, and optionally your phone, place and LinkedIn address;
+- the job titles and locations you want, and whether you only want remote work;
+- your resume, PDF or DOCX up to 5 MB. This is the file attached to every application.
 
 ## 2. Add your resume, if you skipped it
 
@@ -22,7 +20,7 @@ receive. Without a resume the app cannot prepare an application. See [Resume](re
 
 ## 3. Check your stored information
 
-Open **Stored info**. Your profile and application answers are already there. Check the values,
+Open **Stored info**. Your contact details are already there. Check the values,
 and use **Add** for anything marked **Not set**.
 
 ## 4. Add companies

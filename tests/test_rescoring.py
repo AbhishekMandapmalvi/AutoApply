@@ -143,7 +143,7 @@ def test_request_runs_on_the_worker_thread(store, filled):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-    save_config(settings(bot={"enabled_platforms": ["lever"]}))
+    save_config(settings())
     app = Flask(__name__)
     app.register_blueprint(config_bp)
     services = SimpleNamespace(rescorer=MagicMock(), monitor=MagicMock())
@@ -163,7 +163,7 @@ def test_all_five_settings_are_saved_and_applied(client):
     assert saved.search_criteria.keywords_include == ["python"]
     assert saved.search_criteria.keywords_exclude == ["intern"]
     assert saved.search_criteria.job_titles == ["Role"]
-    assert (saved.bot.min_match_score, saved.bot.enabled_platforms) == (40, ["lever"])
+    assert saved.bot.min_match_score == 40
     assert saved.company_blacklist == ["Example, Inc."]
     assert (saved.monitor.polls_per_day, saved.monitor.jitter_minutes) == (12, 15)
     services.rescorer.request.assert_called_once_with()

@@ -260,7 +260,6 @@ def create_app() -> tuple[Flask, SocketIO]:
     flask_app.extensions["autoapply"] = app_state.services
 
     # Register blueprints
-    from routes.analytics import analytics_bp
     from routes.answer_sheet import answer_sheet_bp
     from routes.answers import answers_bp
     from routes.applications import applications_bp
@@ -279,7 +278,6 @@ def create_app() -> tuple[Flask, SocketIO]:
 
     flask_app.register_blueprint(applications_bp)
     flask_app.register_blueprint(config_bp)
-    flask_app.register_blueprint(analytics_bp)
     flask_app.register_blueprint(lifecycle_bp)
     register_socketio_handlers(sio)
     for blueprint in (

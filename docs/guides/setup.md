@@ -39,7 +39,7 @@ Run one copy at a time: two would share one database and check the same companie
 
 ## First start
 
-A setup wizard asks for your name and contact details, job preferences and the resume to attach.
+A setup wizard asks for your name and contact details, the jobs you want and the resume to attach.
 Then follow [Your first day](first-day.md). You can change your
 details later on **Stored info**, and the job preferences on **Postings**.
 

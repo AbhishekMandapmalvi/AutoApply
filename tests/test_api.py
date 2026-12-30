@@ -4,7 +4,6 @@ Requirement traceability:
     FR-006  Bot control endpoints
     FR-007  Application management endpoints
     FR-009  Configuration endpoints
-    FR-010  Analytics endpoints
     FR-011  Setup status endpoint
     NFR-009 Error handler JSON responses
 """
@@ -60,7 +59,6 @@ def _make_config_payload() -> dict:
             "job_titles": ["Engineer"],
             "locations": ["NYC"],
         },
-        "bot": {},
     }
 
 
@@ -94,9 +92,6 @@ def app_client(tmp_path, monkeypatch):
         "search_criteria": {
             "job_titles": ["Software Engineer"],
             "locations": ["Remote"],
-        },
-        "bot": {
-            "enabled_platforms": ["test-source"],
         },
     }
     (tmp_path / "config.json").write_text(json.dumps(minimal_config), encoding="utf-8")
@@ -266,104 +261,6 @@ class TestConfig:
         # The merged profile should carry the updated name and original email
         assert data["profile"]["first_name"] == "Updated"
         assert data["profile"]["email"] == "test@example.com"
-
-
-# ===================================================================
-# FR-010 — Analytics
-# ===================================================================
-
-
-class TestAnalytics:
-    """FR-010: Analytics summary and daily breakdown."""
-
-    def test_analytics_summary_empty(self, app_client):
-        """AC-010-1: Summary with no data returns zero total."""
-        client, _db, _tmp = app_client
-        resp = client.get("/api/analytics/summary")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["total"] == 0
-        assert data["by_status"] == {}
-        assert data["by_platform"] == {}
-
-    def test_analytics_summary_with_data(self, app_client):
-        """AC-010-1: Summary reflects inserted applications."""
-        client, db, _tmp = app_client
-        insert_app(db, external_id="a1", status="applied", platform="linkedin")
-        insert_app(db, external_id="a2", status="rejected", platform="indeed")
-        resp = client.get("/api/analytics/summary")
-        data = resp.get_json()
-        assert data["total"] == 2
-        assert data["by_status"]["applied"] == 1
-        assert data["by_platform"]["indeed"] == 1
-
-    def test_analytics_daily(self, app_client):
-        """AC-010-2: Daily analytics returns list (may be empty)."""
-        client, _db, _tmp = app_client
-        resp = client.get("/api/analytics/daily")
-        assert resp.status_code == 200
-        assert isinstance(resp.get_json(), list)
-
-    def test_analytics_daily_with_data(self, app_client):
-        """AC-010-2: Daily analytics includes today's applications."""
-        client, db, _tmp = app_client
-        insert_app(db, external_id="d1")
-        resp = client.get("/api/analytics/daily?days=1")
-        data = resp.get_json()
-        assert isinstance(data, list)
-        if data:  # Depending on timezone the row may land on today
-            assert "date" in data[0]
-            assert "count" in data[0]
-
-
-# ===================================================================
-# FR-051 — Feed Events
-# ===================================================================
-
-
-class TestFeedEvents:
-    """FR-051: Feed event API returns recent activity."""
-
-    def test_feed_empty(self, app_client):
-        """No events returns empty list."""
-        client, _db, _tmp = app_client
-        resp = client.get("/api/feed")
-        assert resp.status_code == 200
-        assert resp.get_json() == []
-
-    def test_feed_returns_saved_events(self, app_client):
-        """Saved feed events appear in API response."""
-        client, db, _tmp = app_client
-        db.save_feed_event(
-            event_type="APPLIED",
-            job_title="Software Engineer",
-            company="Acme Corp",
-            platform="linkedin",
-            message="Applied to Software Engineer at Acme Corp",
-        )
-        db.save_feed_event(
-            event_type="ERROR",
-            message="Search cycle error: timeout",
-        )
-        resp = client.get("/api/feed?limit=10")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert len(data) == 2
-        types = {e["event_type"] for e in data}
-        assert "APPLIED" in types
-        assert "ERROR" in types
-        applied = next(e for e in data if e["event_type"] == "APPLIED")
-        assert applied["job_title"] == "Software Engineer"
-        assert applied["company"] == "Acme Corp"
-
-    def test_feed_limit_parameter(self, app_client):
-        """Limit parameter caps results."""
-        client, db, _tmp = app_client
-        for i in range(5):
-            db.save_feed_event(event_type="FOUND", job_title=f"Job {i}")
-        resp = client.get("/api/feed?limit=3")
-        data = resp.get_json()
-        assert len(data) == 3
 
 
 # ===================================================================

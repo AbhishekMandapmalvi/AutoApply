@@ -17,4 +17,4 @@ and redirects are checked only after they happen.
 
 **Your own browser** is yours; the app only opens an address in it.
 
-Other traffic: the dashboard loads two scripts from public CDNs.
+Other traffic: the dashboard loads one script from a public CDN.

@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title data-i18n="app.page_title">AutoApply — Smart Job Application Dashboard</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.4/socket.io.min.js" integrity="sha512-skuhu6jj+sQnhLq1Txsack8VfnIrX8wL+MTFilYlFFT/NuLJm7eya7zOROs39Jy5cjASMEWqxLzijRVmKhsqWQ==" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="/static/css/main.css">
 <link rel="stylesheet" href="/static/css/dashboard.css">
 <link rel="stylesheet" href="/static/css/watchlist.css">
@@ -24,142 +23,69 @@
 <!-- ════════════════════════════════════════════════════════════════
      SETUP WIZARD OVERLAY
      ════════════════════════════════════════════════════════════════ -->
-<div id="wizard-overlay" class="hidden" role="region" aria-label="Setup Wizard">
-  <div id="wizard-box" role="form" aria-label="Setup Wizard Form">
-    <div class="wizard-progress" id="wizard-progress" role="progressbar" aria-label="Setup progress" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1"></div>
+<div id="wizard-overlay" class="hidden" role="region" aria-label="Setup" data-i18n-aria-label="wizard.setup">
+  <div id="wizard-box">
+    <div class="wizard-progress" id="wizard-progress" role="progressbar" aria-label="Setup progress" data-i18n-aria-label="wizard.progress" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"></div>
 
-    <!-- Step 1: Welcome -->
+    <!-- Step 1: Contact details -->
     <div class="wizard-step" data-step="0">
-      <h2 data-i18n="wizard.welcome_title">Welcome to AutoApply</h2>
-      <p class="subtitle" data-i18n="wizard.welcome_subtitle">
-        AutoApply watches the career sites of the companies you choose, matches new postings to your profile
-        and prepares applications for you to review. Let's get you set up in a few quick steps.
-      </p>
-      <div class="wizard-nav">
-        <button class="btn btn-primary btn-lg" onclick="wizardNext()" data-i18n="wizard.get_started">Get Started</button>
-      </div>
-    </div>
-
-    <!-- Step 2: Profile -->
-    <div class="wizard-step" data-step="1">
-      <h2 data-i18n="wizard.profile_title">Your Profile</h2>
-      <p class="subtitle" data-i18n="wizard.profile_subtitle">Basic information used across your applications.</p>
-      <div class="flex-col gap-md">
+      <h2 tabindex="-1" data-i18n="wizard.contact_title">Welcome! How can employers reach you?</h2>
+      <p class="subtitle" data-i18n="wizard.contact_subtitle">AutoApply watches the career sites of companies you choose and helps you apply. It uses these details; you can change them later.</p>
+      <div class="flex flex-col gap-md">
         <div class="settings-grid">
           <div class="form-group">
             <label for="wiz-first-name" data-i18n="form.first_name_required">First Name *</label>
-            <input type="text" class="form-control" id="wiz-first-name" placeholder="Jane" data-i18n-placeholder="placeholder.first_name" aria-required="true">
+            <input type="text" class="form-control" id="wiz-first-name" placeholder="Jane" data-i18n-placeholder="placeholder.first_name" required>
           </div>
           <div class="form-group">
             <label for="wiz-last-name" data-i18n="form.last_name_required">Last Name *</label>
-            <input type="text" class="form-control" id="wiz-last-name" placeholder="Doe" data-i18n-placeholder="placeholder.last_name" aria-required="true">
+            <input type="text" class="form-control" id="wiz-last-name" placeholder="Doe" data-i18n-placeholder="placeholder.last_name" required>
           </div>
           <div class="form-group">
             <label for="wiz-email" data-i18n="form.email_required">Email *</label>
-            <input type="email" class="form-control" id="wiz-email" placeholder="jane@example.com" data-i18n-placeholder="placeholder.email" aria-required="true">
+            <input type="email" class="form-control" id="wiz-email" placeholder="jane@example.com" data-i18n-placeholder="placeholder.email" required>
           </div>
           <div class="form-group">
-            <label data-i18n="form.phone">Phone</label>
+            <label for="wiz-phone" data-i18n="form.phone">Phone</label>
             <div style="display:flex; gap:8px;">
-              <input type="text" class="form-control" id="wiz-phone-code" placeholder="+1" data-i18n-placeholder="placeholder.phone_code" style="width:70px; flex-shrink:0;">
+              <input type="text" class="form-control" id="wiz-phone-code" value="+1" aria-label="Country calling code" data-i18n-aria-label="form.phone_code" style="width:70px; flex-shrink:0;">
               <input type="tel" class="form-control" id="wiz-phone" placeholder="555-0123" data-i18n-placeholder="placeholder.phone" style="flex:1;">
             </div>
           </div>
-        </div>
-        <div class="settings-grid">
           <div class="form-group">
-            <label data-i18n="form.address_line1">Address Line 1</label>
-            <input type="text" class="form-control" id="wiz-address1" placeholder="123 Main St" data-i18n-placeholder="placeholder.address1">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.address_line2">Address Line 2</label>
-            <input type="text" class="form-control" id="wiz-address2" placeholder="Apt 4B" data-i18n-placeholder="placeholder.address2">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.city_required">City *</label>
+            <label for="wiz-city" data-i18n="form.city">City</label>
             <input type="text" class="form-control" id="wiz-city" placeholder="San Francisco" data-i18n-placeholder="placeholder.city">
           </div>
           <div class="form-group">
-            <label data-i18n="form.state_required">State *</label>
+            <label for="wiz-state" data-i18n="form.state">State</label>
             <input type="text" class="form-control" id="wiz-state" placeholder="CA" data-i18n-placeholder="placeholder.state">
           </div>
           <div class="form-group">
-            <label data-i18n="form.zip_code">ZIP Code</label>
+            <label for="wiz-zip" data-i18n="form.zip_code">ZIP Code</label>
             <input type="text" class="form-control" id="wiz-zip" placeholder="94105" data-i18n-placeholder="placeholder.zip">
           </div>
           <div class="form-group">
-            <label data-i18n="form.country">Country</label>
+            <label for="wiz-country" data-i18n="form.country">Country</label>
             <input type="text" class="form-control" id="wiz-country" placeholder="United States" data-i18n-placeholder="placeholder.country" value="United States">
           </div>
         </div>
-        <div class="settings-grid">
-          <div class="form-group">
-            <label data-i18n="form.linkedin_url">LinkedIn URL (optional)</label>
-            <input type="url" class="form-control" id="wiz-linkedin" placeholder="https://linkedin.com/in/..." data-i18n-placeholder="placeholder.linkedin">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.portfolio_url">Portfolio URL (optional)</label>
-            <input type="url" class="form-control" id="wiz-portfolio" placeholder="https://..." data-i18n-placeholder="placeholder.portfolio">
-          </div>
+        <div class="form-group">
+          <label for="wiz-linkedin" data-i18n="form.linkedin_url">LinkedIn URL</label>
+          <input type="url" class="form-control" id="wiz-linkedin" placeholder="https://linkedin.com/in/..." data-i18n-placeholder="placeholder.linkedin">
         </div>
-        <details style="margin-top:4px;">
-          <summary style="cursor:pointer; font-weight:600; font-size:.9rem; color:var(--primary);" data-i18n="wizard.app_answers_summary">Application Answers (recommended)</summary>
-          <p style="color:var(--text-dim); font-size:.82rem; margin:8px 0 12px;" data-i18n="wizard.app_answers_hint">
-            Pre-fill answers for common screening questions on Workday, Ashby, and other portals.
-          </p>
-          <div class="settings-grid">
-            <div class="form-group">
-              <label data-i18n="form.work_authorization">Work Authorization</label>
-              <select class="form-control" id="wiz-work-authorization">
-                <option value="">— Select —</option>
-                <option value="Yes">Yes — authorized to work</option>
-                <option value="No">No — not authorized</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.visa_sponsorship">Visa Sponsorship Needed?</label>
-              <select class="form-control" id="wiz-visa-sponsorship">
-                <option value="">— Select —</option>
-                <option value="Yes">Yes — need sponsorship</option>
-                <option value="No">No — don't need sponsorship</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.years_experience">Years of Experience</label>
-              <input type="text" class="form-control" id="wiz-years-experience" placeholder="e.g. 5" data-i18n-placeholder="placeholder.years_experience">
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.desired_salary">Desired Salary</label>
-              <input type="text" class="form-control" id="wiz-desired-salary" placeholder="e.g. 150000" data-i18n-placeholder="placeholder.salary">
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.willing_relocate">Willing to Relocate?</label>
-              <select class="form-control" id="wiz-willing-relocate">
-                <option value="">— Select —</option>
-                <option value="Yes">Yes</option>
-                <option value="No">No</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.start_date">Earliest Start Date</label>
-              <input type="text" class="form-control" id="wiz-start-date" placeholder="e.g. Immediately, 2 weeks" data-i18n-placeholder="placeholder.start_date">
-            </div>
-          </div>
-        </details>
       </div>
-      <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <button class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
+      <div class="wizard-nav" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
       </div>
     </div>
 
-    <!-- Step 3: Job Preferences -->
-    <div class="wizard-step" data-step="2">
-      <h2 data-i18n="wizard.preferences_title">Job Preferences</h2>
-      <p class="subtitle" data-i18n="wizard.preferences_subtitle">Tell us what you're looking for.</p>
-      <div class="flex-col gap-md">
+    <!-- Step 2: Wanted jobs -->
+    <div class="wizard-step" data-step="1">
+      <h2 tabindex="-1" data-i18n="wizard.preferences_title">Jobs you want</h2>
+      <p class="subtitle" data-i18n="wizard.preferences_subtitle">Every new job at your companies is compared with this.</p>
+      <div class="flex flex-col gap-md">
         <div class="form-group">
-          <label data-i18n="form.job_titles">Job Titles</label>
+          <span class="form-label" id="wiz-titles-label" data-i18n="form.job_titles">Job Titles</span>
           <div class="tag-input-container">
             <div class="tag-input-row">
               <div class="tag-input-wrap" id="wiz-titles-tags" data-field="titles" data-placeholder="e.g. Software Engineer"></div>
@@ -173,11 +99,11 @@
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-titles-tags','UX Designer')">UX Designer</button>
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-titles-tags','DevOps Engineer')">DevOps Engineer</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_titles">Add each job title you want. Postings are matched against all of them.</div>
+            <div class="form-hint" id="wiz-titles-hint" data-i18n="form.hint_titles">Add each job title you want. Postings are matched against all of them.</div>
           </div>
         </div>
         <div class="form-group">
-          <label data-i18n="form.locations">Preferred Locations</label>
+          <span class="form-label" id="wiz-locations-label" data-i18n="form.locations">Preferred Locations</span>
           <div class="tag-input-container">
             <div class="tag-input-row">
               <div class="tag-input-wrap" id="wiz-locations-tags" data-field="locations" data-keep-commas data-placeholder="e.g. New York, NY"></div>
@@ -191,7 +117,7 @@
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-locations-tags','Austin, TX')">Austin, TX</button>
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-locations-tags','Seattle, WA')">Seattle, WA</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_locations">Add cities or "Remote". Postings are matched against all locations.</div>
+            <div class="form-hint" id="wiz-locations-hint" data-i18n="form.hint_locations">Add cities or "Remote". Postings are matched against all locations.</div>
           </div>
         </div>
         <div class="flex items-center gap-md">
@@ -201,44 +127,20 @@
             <span class="slider" aria-hidden="true"></span>
           </label>
         </div>
-        <div class="form-group">
-          <label data-i18n="form.salary_min">Minimum Salary (optional)</label>
-          <input type="number" class="form-control" id="wiz-salary" placeholder="e.g. 100000" data-i18n-placeholder="placeholder.salary_input" style="max-width:220px">
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.keywords_include">Keywords to Include</label>
-          <div class="tag-input-container">
-            <div class="tag-input-row">
-              <div class="tag-input-wrap" id="wiz-include-tags" data-field="include_keywords" data-placeholder="e.g. Python, AWS"></div>
-              <button type="button" class="tag-add-btn" onclick="addTagFromInput('wiz-include-tags')" data-i18n="button.add_tag">Add</button>
-            </div>
-            <div class="form-hint" data-i18n="form.hint_include">Jobs must mention these keywords to pass the filter.</div>
-          </div>
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.keywords_exclude">Keywords to Exclude</label>
-          <div class="tag-input-container">
-            <div class="tag-input-row">
-              <div class="tag-input-wrap" id="wiz-exclude-tags" data-field="exclude_keywords" data-placeholder="e.g. Intern, Unpaid"></div>
-              <button type="button" class="tag-add-btn" onclick="addTagFromInput('wiz-exclude-tags')" data-i18n="button.add_tag">Add</button>
-            </div>
-            <div class="form-hint" data-i18n="form.hint_exclude">Jobs with these keywords are automatically skipped.</div>
-          </div>
-        </div>
       </div>
       <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <button class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
+        <button type="button" class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
+        <button type="button" class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
       </div>
     </div>
 
-    <!-- Step 4: Fallback Resume -->
-    <div class="wizard-step" data-step="3">
-      <h2 data-i18n="wizard.resume_title">Your Resume</h2>
+    <!-- Step 3: Resume -->
+    <div class="wizard-step" data-step="2">
+      <h2 tabindex="-1" data-i18n="wizard.resume_title">Your Resume</h2>
       <p class="subtitle" data-i18n="wizard.resume_subtitle">
         Upload the resume to attach to your applications. You can also add it later.
       </p>
-      <div class="file-upload-zone" id="wiz-resume-zone" role="button" tabindex="0" aria-label="Upload resume file. Click or drag and drop. PDF or DOCX, max 5MB" onclick="document.getElementById('wiz-resume-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('wiz-resume-input').click();}">
+      <div class="file-upload-zone" id="wiz-resume-zone" role="button" tabindex="0" aria-label="Upload resume file. Click or drag and drop. PDF or DOCX, max 5MB" data-i18n-aria-label="wizard.resume_upload_aria" onclick="document.getElementById('wiz-resume-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('wiz-resume-input').click();}">
         <input type="file" id="wiz-resume-input" accept=".pdf,.docx" aria-label="Resume file input">
         <div id="wiz-resume-label" aria-hidden="true">
           <div style="font-size:2rem; margin-bottom:8px; opacity:.5;">&#128196;</div>
@@ -247,34 +149,22 @@
         </div>
       </div>
       <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <div class="flex gap-sm">
-          <button class="btn btn-ghost" onclick="wizardNext()" data-i18n="wizard.skip">Skip</button>
-          <button class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
-        </div>
+        <button type="button" class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
+        <button type="button" class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
       </div>
     </div>
 
-    <!-- Step 5: Retired job sources -->
-    <div class="wizard-step" data-step="4">
-      <h2 data-i18n="retired.title">LinkedIn and Indeed retired</h2>
-      <p class="subtitle" role="note" data-i18n="retired.notice">AutoApply no longer searches or applies on LinkedIn or Indeed. Company career sites will replace them.</p>
-      <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <button class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
-      </div>
-    </div>
-
-    <!-- Step 6: Done -->
-    <div class="wizard-step" data-step="5">
-      <h2 style="color:var(--success);" data-i18n="wizard.done_title">You're All Set!</h2>
+    <!-- Step 4: Done -->
+    <div class="wizard-step" data-step="3">
+      <h2 tabindex="-1" style="color:var(--success);" data-i18n="wizard.done_title">Check and finish</h2>
       <p class="subtitle" data-i18n="wizard.done_subtitle">
-        AutoApply is configured and ready to help you land your next role. Here's a summary:
+        This is what will be saved.
       </p>
       <div id="wizard-summary" class="card" style="font-size:.9rem; line-height:1.8; margin-bottom:8px;"></div>
+      <p id="wizard-error" class="wizard-error" role="alert"></p>
       <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <button class="btn btn-success btn-lg" onclick="wizardFinish()" data-i18n="wizard.finish">Go to Dashboard</button>
+        <button type="button" class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
+        <button type="button" class="btn btn-success btn-lg" id="wizard-finish" onclick="wizardFinish()" data-i18n="wizard.finish">Save and start</button>
       </div>
     </div>
   </div>
@@ -300,7 +190,6 @@
     <div class="nav-more">
       <button type="button" id="nav-more-btn" aria-expanded="false" aria-controls="nav-more-list"><span data-i18n="common.nav.more">More</span> <span aria-hidden="true">&#9662;</span></button>
       <ul id="nav-more-list" class="nav-more-list hidden">
-        <li><a href="#screen-analytics" data-screen="analytics" data-i18n="nav.analytics">Analytics</a></li>
       </ul>
     </div>
   </div>
@@ -515,81 +404,6 @@
     </div>
   </div>
 
-  <!-- ANALYTICS -->
-  <div class="screen hidden" id="screen-analytics">
-    <h2 data-i18n="analytics.screen_title">Analytics</h2>
-
-    <!-- Summary Cards (FR-090) -->
-    <div class="analytics-summary-cards" id="analytics-summary" role="region" aria-label="Summary metrics">
-      <div class="summary-card">
-        <div class="summary-value" id="summary-total">—</div>
-        <div class="summary-label" data-i18n="analytics.summary_total">Total Applications</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-value" id="summary-interview-rate">—</div>
-        <div class="summary-label" data-i18n="analytics.summary_interview_rate">Interview Rate</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-value" id="summary-avg-score">—</div>
-        <div class="summary-label" data-i18n="analytics.summary_avg_score">Avg Match Score</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-value" id="summary-this-week">—</div>
-        <div class="summary-label" data-i18n="analytics.summary_this_week">This Week</div>
-      </div>
-    </div>
-
-    <!-- Period Selector (FR-100) -->
-    <div class="analytics-period-selector" role="group" aria-label="Time period">
-      <button class="period-btn" data-days="7" data-i18n="analytics.period_7d" onclick="window.switchAnalyticsPeriod(7)">7d</button>
-      <button class="period-btn active" data-days="30" data-i18n="analytics.period_30d" onclick="window.switchAnalyticsPeriod(30)">30d</button>
-      <button class="period-btn" data-days="90" data-i18n="analytics.period_90d" onclick="window.switchAnalyticsPeriod(90)">90d</button>
-      <button class="period-btn" data-days="0" data-i18n="analytics.period_all" onclick="window.switchAnalyticsPeriod(0)">All</button>
-    </div>
-
-    <!-- Trend Chart (FR-091) -->
-    <div class="card" style="margin-bottom:20px">
-      <h3 style="margin-bottom:16px;" data-i18n="analytics.chart_daily_title">Applications Over Time</h3>
-      <div class="chart-container"><canvas id="chart-daily"></canvas></div>
-    </div>
-
-    <!-- Funnel + Platform Table (FR-092, FR-093) -->
-    <div class="analytics-grid">
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.funnel_title">Conversion Funnel</h3>
-        <div class="chart-container"><canvas id="chart-funnel"></canvas></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.platform_title">Platform Performance</h3>
-        <div id="platform-table-container"></div>
-      </div>
-    </div>
-
-    <!-- Score Distribution + Weekly Summary (FR-095, FR-096) -->
-    <div class="analytics-grid">
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.score_title">Score Distribution</h3>
-        <div class="chart-container"><canvas id="chart-score"></canvas></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.weekly_title">Weekly Summary</h3>
-        <div id="weekly-summary-container"></div>
-      </div>
-    </div>
-
-    <!-- Top Companies + Response Times (FR-097, FR-098) -->
-    <div class="analytics-grid">
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.companies_title">Top Companies</h3>
-        <div id="top-companies-container"></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.response_title">Response Times</h3>
-        <div id="response-times-container"></div>
-      </div>
-    </div>
-  </div>
-
   <!-- SETTINGS -->
   <div class="screen hidden" id="screen-settings">
     <h2 data-i18n="settings.screen_title">Settings</h2>
@@ -611,9 +425,6 @@
           <input type="number" class="form-control" id="set-polls-per-day" min="1" max="24" step="1" aria-describedby="set-polls-hint" style="max-width:220px">
           <div class="form-hint" id="set-polls-hint" data-i18n="settings.hint_polls_per_day">How often each watched company is checked for postings, from 1 to 24.</div>
         </div>
-        <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
-        <h3 data-i18n="retired.title">LinkedIn and Indeed retired</h3>
-        <p role="note" style="color:var(--text-dim); font-size:.85rem; margin-bottom:12px;" data-i18n="retired.notice">AutoApply no longer searches or applies on LinkedIn or Indeed. Company career sites will replace them.</p>
 
         <div style="margin-top:12px;">
           <button class="btn btn-success" onclick="saveSettings()" data-i18n="button.save_settings">Save Settings</button>

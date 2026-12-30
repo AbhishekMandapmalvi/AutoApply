@@ -50,7 +50,6 @@ window.io = () => {
   return { on(name, f) { (handlers[name] = handlers[name] || []).push(f); }, emit() {} };
 };
 """
-_CHART_STUB = "window.Chart = class { destroy() {} update() {} };"
 
 # Existing screens expect lists from these.
 _DEFAULTS: dict[str, object] = {"GET /api/applications": []}
@@ -124,8 +123,6 @@ def open_ui(page, api: dict[str, object], *, locale: str = "en") -> list[tuple[s
         if f"{url.scheme}://{url.netloc}" != ORIGIN:
             if "socket.io" in url.path:
                 route.fulfill(body=_SOCKET_STUB, content_type="application/javascript")
-            elif "chart" in url.path.lower():
-                route.fulfill(body=_CHART_STUB, content_type="application/javascript")
             else:
                 route.abort()
             return

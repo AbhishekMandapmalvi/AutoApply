@@ -25,7 +25,6 @@ APPLICATION = {
 API = {
     "GET /api/applications": [APPLICATION],
     "GET /api/applications/1": APPLICATION,
-    "GET /api/applications/1/events": [],
 }
 
 

@@ -16,7 +16,7 @@ Contents: [Watchlist](#watchlist) · [Monitoring](#monitoring) · [Postings](#po
 [Reports](#reports) · [Stored answers](#stored-answers) · [Needs answers](#needs-answers) ·
 [Legal texts](#legal-texts) · [Apply queue](#apply-queue) · [Own browser](#own-browser) ·
 [Applications](#applications) · [Settings](#settings-and-setup) ·
-[Analytics](#analytics-and-feed) · [Frozen features](#frozen-features) · [Events](#events)
+[Events](#events)
 
 ## Watchlist
 
@@ -201,7 +201,6 @@ An entry: `label`, `value`, `answered`, `required`, `sensitive`, and for a legal
 | POST `/api/applications` | `posting_id`, or `job_title` and `company` with `apply_url?`, `location?`, `platform?`; `status?` (`applied`, `failed`, `unknown`), `applied_at?`, `notes?` | 201 Application; 400 `invalid_status`, `invalid_date`, `invalid_value`, `missing_fields`, `invalid_url`; 404 `posting_not_found`; 409 `already_applied` |
 | GET `/api/applications/<id>` | | Application |
 | PATCH `/api/applications/<id>` | `status?`, `notes?` | `{"success": true}`; 409 `already_applied` |
-| GET `/api/applications/<id>/events` | | feed events |
 | GET `/api/applications/<id>/resume` | | file |
 | GET `/api/applications/<id>/description` | | HTML |
 | GET `/api/applications/export` | | CSV |
@@ -228,26 +227,6 @@ An entry: `label`, `value`, `answered`, `required`, `sensitive`, and for a legal
 | Method and path | Response |
 |---|---|
 | GET `/api/dashboard` | `new_postings`, `questions`, `legal_texts`, `ready`, `applied_week`, `next_step` (`add_company`, `add_resume`, `answer_questions` or null) |
-
-## Analytics and feed
-
-| Method and path | Response |
-|---|---|
-| GET `/api/analytics/summary` | `total`, `by_status`, `by_platform` |
-| GET `/api/analytics/daily?days=30` | `[{"date", "count"}]` |
-| GET `/api/analytics/enhanced?days=30` | see below |
-| GET `/api/feed?limit=50` | `[{"id", "event_type", "job_title", "company", "platform", "message", "created_at"}]` |
-
-`enhanced` returns:
-
-- `summary`: `total`, `interview_rate`, `avg_score`, `this_week`
-- `funnel`: `applied`, `interview`, `offer`, `applied_to_interview_rate`, `interview_to_offer_rate`
-- `platforms[]`: `platform`, `total`, `interviews`, `interview_rate`, `avg_score`, `offers`
-- `score_distribution[]`: `bucket`, `count`, `interview_count`, `interview_rate`
-- `weekly`: `current`, `previous`, `changes`, each with `applications`, `interviews`, `avg_score`
-- `top_companies[]`: `company`, `total`, `statuses`
-- `response_times`: `to_interview`, `to_rejected`, each with `median_days`, `avg_days`
-- `daily[]`: `date`, `count`
 
 ## Events
 

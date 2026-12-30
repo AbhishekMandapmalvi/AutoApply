@@ -191,15 +191,6 @@ def get_application_detail(app_id: int):
     return jsonify(application.model_dump())
 
 
-@applications_bp.route("/api/applications/<int:app_id>/events", methods=["GET"])
-def get_application_events(app_id: int):
-    application = _get_db().get_application(app_id)
-    if not application:
-        return jsonify({"error": t("errors.application_not_found")}), 404
-    events = _get_db().get_feed_events_for_job(application.job_title, application.company)
-    return jsonify([e.model_dump() for e in events])
-
-
 def _csv_cell(value: object) -> object:
     """Company names, titles and notes come from outside: keep them as text."""
     if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):

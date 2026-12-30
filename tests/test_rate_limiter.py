@@ -70,7 +70,7 @@ class TestRateLimiterUnit:
 
     def test_classify_read_bucket(self, rate_limiter):
         assert rate_limiter._classify("/api/applications", "GET") == "read"
-        assert rate_limiter._classify("/api/analytics/summary", "GET") == "read"
+        assert rate_limiter._classify("/api/dashboard", "GET") == "read"
 
     def test_classify_exempt(self, rate_limiter):
         assert rate_limiter._classify("/", "GET") is None

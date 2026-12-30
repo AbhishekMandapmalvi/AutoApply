@@ -163,13 +163,12 @@ def test_more_menu_works_by_keyboard(ui_page):
     assert button.get_attribute("aria-expanded") == "true"
     ui_page.keyboard.press("Escape")
     assert button.get_attribute("aria-expanded") == "false"
-    ui_page.keyboard.press("ArrowDown")
-    ui_page.keyboard.press("ArrowDown")          # Sign-ins, then Analytics
+    ui_page.keyboard.press("ArrowDown")          # Sign-ins
     ui_page.keyboard.press("Enter")
-    ui_page.wait_for_selector("#screen-analytics:not(.hidden)")
+    ui_page.wait_for_selector("#screen-signin:not(.hidden)")
     assert button.get_attribute("aria-expanded") == "false"
     assert "active" in button.get_attribute("class")
-    link = ui_page.locator('#nav-more-list a[data-screen="analytics"]')
+    link = ui_page.locator('#nav-more-list a[data-screen="signin"]')
     assert link.get_attribute("aria-current") == "page"
     assert ui_page.locator('#navbar .nav-tabs a[tabindex="0"]').count() == 1
 
@@ -191,13 +190,10 @@ def test_navigation_fits(ui_page, width, locale):
 def test_no_leftovers_of_the_old_bot(ui_page):
     open_ui(ui_page, {"GET /api/setup/status": {"is_first_run": True}})
     ui_page.wait_for_selector("#wizard-overlay:not(.hidden)")
-    assert ui_page.locator(".wizard-step").count() == 6
-    assert ui_page.locator("#wizard-progress .step-dot").count() == 6
+    assert ui_page.locator(".wizard-step").count() == 4
+    assert ui_page.locator("#wizard-progress .step-dot").count() == 4
     assert "experiences" not in ui_page.content().split('id="wizard-box"')[1].split("</nav>")[0]
     platforms = ui_page.eval_on_selector_all(
         "#filter-platform option", "options => options.map(o => o.value)")
     assert platforms == [
         "", "greenhouse", "ashby", "lever", "workday", "linkedin", "indeed", "manual"]
-    for _ in range(5):
-        ui_page.click(".wizard-step.active .btn-primary")
-    assert ui_page.is_visible('.wizard-step.active[data-step="5"] #wizard-summary')

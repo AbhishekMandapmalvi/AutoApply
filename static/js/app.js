@@ -11,16 +11,14 @@ import { initSocket } from './socket.js';
 import { initTagInputs, addTag, addTagFromInput, removeTag } from './tag-input.js';
 import { initFileUpload } from './file-upload.js';
 import { initNavTabs, showApp, switchScreen, initScreens } from './navigation.js';
-import { showWizard, setWizardStep, wizardNext, wizardPrev, wizardFinish } from './wizard.js';
+import { showWizard, wizardNext, wizardPrev, wizardFinish } from './wizard.js';
 import { debounceSearch, loadApplications, goAppPage, updateAppStatus, updateAppNotes, viewApplicationDetail, updateDetailStatus, saveDetailNotes, exportCSV, downloadApplicationResume, toggleDescription } from './applications.js';
 import { loadSettings, saveSettings, onLocaleChange } from './settings.js';
 import { closeModal } from './modals.js';
-import { switchAnalyticsPeriod } from './analytics.js';
 
 // ── Expose globals for inline onclick handlers in HTML ──────────
 // These are used by onclick attributes in the HTML template.
 // As modules have their own scope, we must attach them to window.
-window.setWizardStep = setWizardStep;
 window.wizardNext = wizardNext;
 window.wizardPrev = wizardPrev;
 window.wizardFinish = wizardFinish;
@@ -39,7 +37,6 @@ window.exportCSV = exportCSV;
 window.saveSettings = saveSettings;
 window.onLocaleChange = onLocaleChange;
 window.closeModal = closeModal;
-window.switchAnalyticsPeriod = switchAnalyticsPeriod;
 window.switchScreen = switchScreen;
 window.showScreen = switchScreen;
 window.t = t;

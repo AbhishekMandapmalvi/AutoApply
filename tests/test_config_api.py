@@ -75,17 +75,3 @@ def app_client(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Retired job sources
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("name,label", [("linkedin", "LinkedIn"), ("Indeed", "Indeed")])
-def test_put_config_rejects_retired_source(app_client, name, label):
-    client, tmp_path = app_client
-    before = (tmp_path / "config.json").read_text(encoding="utf-8")
-
-    resp = client.put("/api/config", json={"bot": {"enabled_platforms": [name]}})
-
-    assert resp.status_code == 400
-    assert label in resp.get_json()["error"]
-    assert (tmp_path / "config.json").read_text(encoding="utf-8") == before

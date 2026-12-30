@@ -56,8 +56,8 @@ See [docs/README.md](docs/README.md).
 
 Everything is stored in the `.autoapply` folder of your home directory and stays on your
 computer. The app contacts the job sites you add (see
-[Outbound requests](docs/guides/outbound-requests.md)). The dashboard loads two scripts from
-public CDNs.
+[Outbound requests](docs/guides/outbound-requests.md)). The dashboard loads one script from a
+public CDN.
 
 ## Disclaimer
 

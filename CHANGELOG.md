@@ -62,9 +62,15 @@ and nothing sent. Confirmation recognition is unverified.
   Sign-ins screen. Apply there in your own browser with the answer sheet; monitoring is unchanged. The
   app's browser is offered for Greenhouse only, with one setting instead of one per platform. Choices
   saved for other platforms are ignored, and items that waited for a sign-in return to the queue. (#242)
+- The Analytics screen, its API routes and the activity log of the old bot. The applications and logged
+  events stay in the database. (#243)
+- The `bot.enabled_platforms` and `search_criteria.experience_levels` settings, which nothing used. Old
+  settings files still load. (#243)
 
 ### Changed
 - Desktop packaging is frozen.
+- First-run setup has four steps: contact details, wanted jobs, resume, done. A setup that cannot be saved
+  says so instead of opening the app. (#243)
 
 ### Security
 - A posting's description page can no longer be taken for a confirmation on Ashby, Lever or Workday, which marked an application as applied without it being sent. (#186)
