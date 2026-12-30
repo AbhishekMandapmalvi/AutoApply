@@ -1,0 +1,14 @@
+/* resume screen styles. */
+.resume-card { margin: 16px 0; }
+.resume-label, .resume-added, .resume-hint { font-size: .85rem; color: var(--text-dim); }
+.resume-name { color: var(--text-bright); font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
+.resume-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.resume-error { margin-top: 8px; }
+.resume-error:empty { display: none; }
+.resume-preview-frame {
+  width: 100%;
+  height: 80vh;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}

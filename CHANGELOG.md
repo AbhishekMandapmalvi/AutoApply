@@ -49,6 +49,9 @@ unverified.
 - A request guard: site rules, pacing and no working around human checks.
 - Guides: first day, monitoring, stored information, ready queue, platforms, signing in,
   outbound requests; a new API reference.
+- A Resume screen for the one file attached to every application, sent unchanged under its own name, with
+  a preview. Damaged files are refused, and each application keeps the file it was sent with. The AI resume
+  screens are no longer in the menu; their data is kept. (#239)
 
 ### Removed
 - LinkedIn and Indeed search and apply, the old bot loop, scheduling, apply modes and

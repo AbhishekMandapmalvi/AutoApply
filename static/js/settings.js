@@ -117,8 +117,6 @@ export async function saveSettings() {
       const statusData = await statusRes.json();
       state.aiAvailable = !!statusData.ai_available;
       updateAIIndicators();
-      const banner = document.getElementById('ai-warning-banner');
-      if (banner) banner.classList.toggle('hidden', state.aiAvailable);
     } catch { /* non-critical */ }
 
     const msg = document.getElementById('settings-saved-msg');
@@ -127,57 +125,6 @@ export async function saveSettings() {
   } catch {
     alert(t('settings.save_error'));
   }
-}
-
-// ---------------------------------------------------------------------------
-// Default Resume
-// ---------------------------------------------------------------------------
-
-export async function uploadDefaultResume(input) {
-  const file = input.files?.[0];
-  if (!file) return;
-  const form = new FormData();
-  form.append('file', file);
-  try {
-    const res = await fetch('/api/config/default-resume', { method: 'POST', body: form });
-    const data = await res.json();
-    if (data.success) {
-      _updateDefaultResumeUI(data.filename);
-    } else {
-      alert(data.error || 'Upload failed');
-    }
-  } catch (e) {
-    console.warn('Default resume upload failed:', e);
-  }
-  input.value = '';
-}
-
-export async function removeDefaultResume() {
-  try {
-    await fetch('/api/config/default-resume', { method: 'DELETE' });
-    _updateDefaultResumeUI(null);
-  } catch (e) {
-    console.warn('Default resume remove failed:', e);
-  }
-}
-
-export async function loadDefaultResume() {
-  try {
-    const res = await fetch('/api/config/default-resume');
-    const data = await res.json();
-    _updateDefaultResumeUI(data.filename);
-  } catch { }
-}
-
-function _updateDefaultResumeUI(filename) {
-  const nameEl = document.getElementById('default-resume-name');
-  const removeBtn = document.getElementById('btn-remove-default-resume');
-  if (nameEl) {
-    if (filename) delete nameEl.dataset.i18n;
-    else nameEl.dataset.i18n = 'settings.no_default_resume';
-    nameEl.textContent = filename || t('settings.no_default_resume');
-  }
-  if (removeBtn) removeBtn.classList.toggle('hidden', !filename);
 }
 
 export function onLLMProviderChange() {
@@ -222,8 +169,6 @@ export async function validateLLMKey() {
         });
         state.aiAvailable = true;
         updateAIIndicators();
-        const banner = document.getElementById('ai-warning-banner');
-        if (banner) banner.classList.toggle('hidden', true);
       } catch { /* save failed silently — user can still use main Save */ }
     } else {
       status.textContent = t('settings.key_invalid');

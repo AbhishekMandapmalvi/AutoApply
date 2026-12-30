@@ -75,7 +75,7 @@
     "risk": "For {platform}, the app would control the browser window. Some sites check for automated browsers and may mark your application as spam or reject it, even though you press Submit yourself. The app does not hide this. Applying in your own browser avoids it. Use the app's browser?",
     "unknown_questions": "The questions of this form could not be read ahead. These are your stored profile and standing answers; check the form for anything else.",
     "resume": "Resume file",
-    "no_resume": "No usable default resume is set.",
+    "no_resume": "No usable resume. Upload one on Resume.",
     "show_folder": "Show in folder",
     "copy": "Copy",
     "copied": "Copied.",

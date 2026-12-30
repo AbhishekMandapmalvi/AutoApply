@@ -2,20 +2,13 @@
 
 from __future__ import annotations
 
-import io
-import re
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from flask import Flask
 
-import routes.config
 from answers.resume_file import MAX_BYTES, ResumeError, ResumeFile, ResumeNotSet
-from config import settings
 from core.i18n import get_locale, set_locale, t
-
-ROOT = Path(__file__).resolve().parent.parent
 
 
 def _resume(configured: object) -> ResumeFile:
@@ -87,46 +80,7 @@ def test_error_is_translated(tmp_path):
     previous = get_locale()
     set_locale("es")
     try:
-        with pytest.raises(ResumeNotSet, match="Elige primero"):
+        with pytest.raises(ResumeNotSet, match="Sube primero"):
             _resume(None).path()
     finally:
         set_locale(previous)
-
-
-@pytest.fixture
-def upload_client(tmp_path, monkeypatch):
-    """The real default-resume upload route, writing to a temporary data directory."""
-    monkeypatch.setattr(settings, "get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr(routes.config, "get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr(settings, "_check_keyring", lambda: False)
-    settings.save_config(settings.AppConfig(
-        profile={"first_name": "A", "last_name": "B", "email": "a@example.com",
-                 "phone": "0", "city": "C", "state": "S", "bio": "bio"},
-        search_criteria={"job_titles": ["x"], "locations": ["y"]},
-    ))
-    app = Flask(__name__)
-    app.register_blueprint(routes.config.config_bp)
-    return app.test_client()
-
-
-def test_finds_the_file_saved_by_the_default_resume_upload(upload_client, tmp_path):
-    resume = ResumeFile(settings.load_config)
-    assert resume.available() is False
-
-    for name in ("first.pdf", "second.docx"):
-        response = upload_client.post(
-            "/api/config/default-resume",
-            data={"file": (io.BytesIO(b"content"), name)},
-        )
-        assert response.status_code == 200
-        assert resume.path() == tmp_path / f"default_resume{Path(name).suffix}"
-
-    upload_client.delete("/api/config/default-resume")
-    with pytest.raises(ResumeNotSet):
-        resume.path()
-
-
-def test_setup_wizard_uploads_to_the_default_resume_route():
-    source = (ROOT / "static" / "js" / "wizard.js").read_text(encoding="utf-8")
-    posted = re.findall(r"fetch\('([^']+)', \{ method: 'POST', body: fd \}\)", source)
-    assert posted == ["/api/config/default-resume"]

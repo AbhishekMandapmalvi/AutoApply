@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "static" / "locales"
 AREAS = (
     "common", "watchlist", "postings", "postings-filters", "monitor", "reports", "needs-answer",
-    "stored-info", "legal", "ready-queue", "signin",
+    "stored-info", "legal", "ready-queue", "signin", "resume",
     "dashboard",
 )
 NEW_SCREENS = ("watchlist", "postings", "needs-answer", "stored-info", "queue", "signin")
@@ -44,6 +44,7 @@ ROOTS = {
     "postings": ["postings-root"],
     "needs-answer": ["needs-answer-root", "legal-approvals-root"],
     "stored-info": ["stored-info-root"],
+    "resume": ["resume-root"],
     "queue": ["ready-queue-root", "needs-signin-root"],
     "signin": ["signin-panel-root"],
 }
@@ -79,7 +80,8 @@ ENDPOINTS = [
     ("POST", "/api/apply-methods/ashby/explained"), ("GET", "/api/queue/1/answer-sheet"),
     ("POST", "/api/queue/1/answer-sheet/open"), ("POST", "/api/queue/1/answer-sheet/applied"),
     ("POST", "/api/queue/1/answer-sheet/answer"), ("POST", "/api/queue/first-application"),
-    ("POST", "/api/answer-sheet/resume/show"),
+    ("POST", "/api/answer-sheet/resume/show"), ("GET", "/api/resume"),
+    ("POST", "/api/resume"), ("DELETE", "/api/resume"), ("GET", "/api/resume/file"),
 ]
 
 
@@ -500,7 +502,8 @@ def test_screens_and_navigation(ui_page):
                    "knowledge-base", "settings", "dashboard"):
         show_screen(ui_page, screen)
     assert ui_page.locator("#btn-start").count() == 0
-    assert ui_page.is_visible("#btn-upload-default-resume")
+    for hidden in ("resumes", "knowledge-base", "profile"):     # AI writing (#239)
+        assert ui_page.locator(f'#navbar a[data-screen="{hidden}"]').count() == 0
     assert errors == []
 
 

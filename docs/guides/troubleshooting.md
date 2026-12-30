@@ -32,7 +32,7 @@ watched. "Not monitored (site rules)" is final: the app will not work around it.
 
 - Check **Needs answers** for unanswered questions and legal texts.
 - A guessed job board must be confirmed on **Companies**.
-- Set a default resume on the Dashboard.
+- Upload your resume on **Resume**.
 - Already applied or dismissed jobs are not queued.
 - Choose **Check for new**.
 
@@ -58,7 +58,8 @@ In `.autoapply` in your home directory:
 |---|---|
 | `config.json` | Settings |
 | `autoapply.db` | Companies, postings, answers, queue, applications |
-| `default_resume.pdf` / `.docx` | Your resume |
+| `resumes/` | Your resume, and earlier ones that applications were sent with |
+| `default_resume.pdf` / `.docx` | Your resume, if uploaded with an older version |
 | `evidence/` | Confirmation screenshots |
 | `browser_profile/` | The app's browser, including sign-ins |
 | `profile/`, `uploads/` | Frozen features |

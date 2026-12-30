@@ -15,7 +15,7 @@ A matching, open job you have not dismissed or applied to, from a board you have
 - you apply in **your own browser** and the questions are all answered or not known in advance.
 
 A job with unanswered questions waits on **Needs answers**. **Check for new** looks again at once.
-You also need a default resume.
+You also need a [resume](resume.md).
 
 ## The first application at a company
 

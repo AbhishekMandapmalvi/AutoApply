@@ -7,7 +7,7 @@ import { loadProfileFiles } from './profile.js';
 import { loadAnalytics } from './analytics.js';
 import { loadResumes } from './resumes.js';
 import { loadKnowledgeBase } from './knowledge-base.js';
-import { loadSettings, loadDefaultResume } from './settings.js';
+import { loadSettings } from './settings.js';
 import * as monitorControl from './monitor-control.js';
 import * as watchlist from './watchlist.js';
 import * as platformSplit from './platform-split.js';
@@ -16,6 +16,7 @@ import * as jobPreferences from './job-preferences.js';
 import * as needsAnswer from './needs-answer.js';
 import * as legalApprovals from './legal-approvals.js';
 import * as storedInfo from './stored-info.js';
+import * as resume from './resume.js';
 import * as readyQueue from './ready-queue.js';
 import * as needsSignin from './needs-signin.js';
 import * as signinPanel from './signin-panel.js';
@@ -28,6 +29,7 @@ const SCREEN_MODULES = {
   postings: [postings, jobPreferences],
   'needs-answer': [needsAnswer, legalApprovals],
   'stored-info': [storedInfo],
+  resume: [resume],
   queue: [readyQueue, needsSignin],
   signin: [signinPanel],
 };
@@ -145,7 +147,6 @@ export function switchScreen(name) {
   if (el) el.classList.remove('hidden');
 
   // Load data for the screen
-  if (name === 'dashboard') loadDefaultResume();
   if (name === 'applications') loadApplications();
   if (name === 'profile') loadProfileFiles();
   if (name === 'analytics') loadAnalytics();

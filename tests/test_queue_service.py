@@ -663,6 +663,36 @@ def test_outcome_without_a_posting_or_resume(svc):
     assert svc.record_outcome(1, "applied").state == S.APPLIED
 
 
+def _recorded_resume(svc, monkeypatch):
+    """The resume of each application recorded from now on."""
+    seen, original = [], svc.applications.create_from_queue
+
+    def record(item, status, resume_path):
+        seen.append(resume_path)
+        return original(item, status, resume_path)
+
+    monkeypatch.setattr(svc.applications, "create_from_queue", record)
+    return seen
+
+
+def test_the_attached_resume_is_recorded_after_a_new_upload(svc, monkeypatch, tmp_path):
+    seen = _recorded_resume(svc, monkeypatch)
+    ready(svc)
+    assert preparer(svc).requests[-1].resume_path == tmp_path / "resume.pdf"
+    svc.resume.file = tmp_path / "newer.pdf"
+    svc.record_outcome(1, "applied")
+    assert seen == [str(tmp_path / "resume.pdf")]
+
+
+def test_a_form_given_back_no_longer_decides_the_recorded_resume(svc, monkeypatch, tmp_path):
+    seen = _recorded_resume(svc, monkeypatch)
+    ready(svc)
+    svc.release(1)
+    svc.resume.file = tmp_path / "newer.pdf"
+    svc.applied_in_own_browser(1)
+    assert seen == [str(tmp_path / "newer.pdf")]
+
+
 def test_move_rules(svc):
     with pytest.raises(InvalidTransition):
         svc.release(1)

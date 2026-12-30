@@ -128,6 +128,7 @@ class QueueService:
         # Keeps what the owner filled in, for the company's other jobs (#236).
         self.learn = learn
         self._typed: dict[int, list[tuple[Any, Any]]] = {}    # item id; memory only
+        self._attached: dict[int, Path] = {}    # item id -> resume given to its form
         # Automatic steps a sign-in held back (queue thread only).
         self._deferred: tuple[int, bool] | None = None
         self._advance_pending = False
@@ -304,7 +305,9 @@ class QueueService:
         return item
 
     def release(self, item_id: int) -> QueueItem:        # ready -> prepared
-        return self._move(item_id, ItemState.PREPARED, (ItemState.READY,), unfilled=())
+        item = self._move(item_id, ItemState.PREPARED, (ItemState.READY,), unfilled=())
+        self._attached.pop(item_id, None)
+        return item
 
     def mark_submitted(self, item_id: int) -> QueueItem:
         with self._lock:
@@ -346,7 +349,9 @@ class QueueService:
             return self.store.get(item_id)
 
     def retry(self, item_id: int) -> QueueItem:          # -> prepared
-        return self._move(item_id, ItemState.PREPARED, _RETRYABLE, unfilled=())
+        item = self._move(item_id, ItemState.PREPARED, _RETRYABLE, unfilled=())
+        self._attached.pop(item_id, None)
+        return item
 
     def dismiss(self, item_id: int) -> QueueItem:
         self._typed.pop(item_id, None)
@@ -471,6 +476,7 @@ class QueueService:
             return
         self._watch = None
         self._typed.pop(item_id, None)
+        self._attached.pop(item_id, None)
         try:
             proofs = self.evidence.for_queue(item_id)
             if proofs:      # confirmed while this item was being reopened
@@ -511,10 +517,12 @@ class QueueService:
         self.guard.wait_turn(url)
         questions = self._questions(item)
         form = questions.questions if questions else ()
+        resume = self.resume.path()
+        self._attached[item.id] = resume
         request = PrepareRequest(
             item=item,
             url=url,
-            resume_path=self.resume.path(),
+            resume_path=resume,
             resolve=lambda question: self.coverage.resolve(question, item.company, form),
             is_approved=lambda text: (
                 self.legal.require(item.company, text).status == "approved"),
@@ -798,8 +806,10 @@ class QueueService:
         return application_id
 
     def _record_application(self, item: QueueItem, status: str) -> int | None:
+        # The resume may have been replaced since the form was filled.
+        attached = self._attached.get(item.id)
         try:
-            resume_path: str | None = str(self.resume.path())
+            resume_path = str(attached or self.resume.path())
         except ResumeError:
             logger.info("No usable resume to record for queue item %s", item.id)
             resume_path = None

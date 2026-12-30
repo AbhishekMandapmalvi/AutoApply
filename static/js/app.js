@@ -14,7 +14,7 @@ import { initNavTabs, showApp, switchScreen, initScreens } from './navigation.js
 import { showWizard, setWizardStep, wizardNext, wizardPrev, wizardFinish } from './wizard.js';
 import { debounceSearch, loadApplications, goAppPage, updateAppStatus, updateAppNotes, viewCoverLetter, viewApplicationDetail, updateDetailStatus, saveDetailNotes, exportCSV, downloadApplicationResume, toggleDescription } from './applications.js';
 import { loadProfileFiles, showFileModal, editFile, saveFile, confirmDeleteFile } from './profile.js';
-import { loadSettings, saveSettings, uploadDefaultResume, removeDefaultResume, loadDefaultResume, onLLMProviderChange, validateLLMKey, onLocaleChange } from './settings.js';
+import { loadSettings, saveSettings, onLLMProviderChange, validateLLMKey, onLocaleChange } from './settings.js';
 import { closeModal } from './modals.js';
 import { updateAIIndicators } from './ai-status.js';
 import { switchAnalyticsPeriod } from './analytics.js';
@@ -48,8 +48,6 @@ window.editFile = editFile;
 window.saveFile = saveFile;
 window.confirmDeleteFile = confirmDeleteFile;
 window.saveSettings = saveSettings;
-window.uploadDefaultResume = uploadDefaultResume;
-window.removeDefaultResume = removeDefaultResume;
 window.onLLMProviderChange = onLLMProviderChange;
 window.validateLLMKey = validateLLMKey;
 window.onLocaleChange = onLocaleChange;
@@ -188,8 +186,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const data = await res.json();
     state.aiAvailable = !!data.ai_available;
     updateAIIndicators();
-    const banner = document.getElementById('ai-warning-banner');
-    if (banner) banner.classList.toggle('hidden', state.aiAvailable);
 
     if (data.is_first_run) {
       showWizard(data);

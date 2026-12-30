@@ -1,0 +1,17 @@
+{
+  "intro": "Este archivo se adjunta a todas las solicitudes, tal como lo subes. La aplicación nunca lo escribe ni lo cambia.",
+  "empty": "Aún no hay currículum. Sin él no se puede preparar ninguna solicitud.",
+  "employers_see": "Las empresas reciben este archivo con este nombre:",
+  "added": "Añadido el {date}, {size} KB",
+  "upload": "Subir currículum",
+  "replace": "Reemplazar currículum",
+  "remove": "Quitar",
+  "show_in_folder": "Mostrar en la carpeta",
+  "limits": "PDF o DOCX, 5 MB como máximo. Las empresas ven el nombre del archivo: ponle el nombre adecuado antes de subirlo.",
+  "confirm_remove": "¿Quitar este currículum? No se podrá preparar ninguna solicitud hasta que subas otro.",
+  "uploaded": "Currículum guardado.",
+  "removed": "Currículum quitado.",
+  "no_preview": "Aquí solo se pueden mostrar archivos PDF. Elige Mostrar en la carpeta y abre el archivo para revisarlo.",
+  "preview_failed": "No se pudo cargar la vista previa.",
+  "preview_title": "Vista previa de tu currículum"
+}

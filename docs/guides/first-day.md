@@ -13,13 +13,13 @@ On first start the wizard asks for:
 - your name, email, phone and city (**Your Profile**), and optionally **Application Answers**
   such as work authorization and salary;
 - the job titles and locations you want (**Job Preferences**);
-- your resume, PDF or DOCX up to 5 MB (**Fallback Resume**). This is the file attached to every
+- your resume, PDF or DOCX up to 5 MB (**Your Resume**). This is the file attached to every
   application.
 
 ## 2. Add your resume, if you skipped it
 
-On the **Dashboard**, next to **Default Resume**, choose **Upload**. Without a resume the app
-cannot prepare an application.
+Open **Resume** and choose **Upload resume**, then read the preview: that file is what employers
+receive. Without a resume the app cannot prepare an application. See [Resume](resume.md).
 
 ## 3. Check your stored information
 

@@ -22,7 +22,7 @@ const CARDS = {
 };
 const STEPS = {
   add_company: () => switchScreen('watchlist'),
-  add_resume: () => document.getElementById('default-resume-input')?.click(),
+  add_resume: () => switchScreen('resume'),
   answer_questions: () => switchScreen('needs-answer'),
 };
 
