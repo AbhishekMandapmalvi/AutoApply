@@ -1,12 +1,13 @@
 {
   "nav": {
-    "more": "Más",
     "watchlist": "Empresas",
     "postings": "Ofertas",
-    "needs_answer": "Sin respuesta",
-    "stored_info": "Datos guardados",
+    "needs_answer": "Preguntas",
+    "stored_info": "Mis datos",
     "resume": "Currículum",
-    "queue": "Cola de envío",
+    "queue": "Solicitar",
+    "label": "Navegación principal",
+    "details": "Datos personales",
     "signin": "Sesiones"
   },
   "errors": {
@@ -66,7 +67,7 @@
     "page_closed": "Se cerró la página de la solicitud.",
     "internal_error": "Error interno del servidor.",
     "not_implemented": "Esta función aún no está disponible.",
-    "company_limit": "Se alcanzó el límite de solicitudes de esta empresa. Continúa con una oferta concreta desde la cola de solicitudes.",
+    "company_limit": "Se alcanzó el límite de solicitudes de esta empresa. Continúa con una oferta concreta en Solicitar.",
     "no_job_to_add": "No se puede añadir a la cola ningún empleo de esta empresa."
   },
   "reason": {

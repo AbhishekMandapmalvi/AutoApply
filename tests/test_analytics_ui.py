@@ -152,11 +152,6 @@ class TestNFR01703Accessibility:
         """Period selector has aria-label for screen readers."""
         assert 'aria-label="Time period"' in html
 
-    def test_analytics_nav_tab(self, html):
-        """Analytics nav link has role=tab and aria-selected."""
-        assert 'data-screen="analytics"' in html
-        assert 'role="tab"' in html
-
     def test_chart_titles_present(self, html):
         """All chart sections have descriptive headings."""
         assert 'data-i18n="analytics.chart_daily_title"' in html

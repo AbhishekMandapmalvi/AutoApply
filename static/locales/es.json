@@ -6,8 +6,8 @@
   },
 
   "nav": {
-    "dashboard": "Panel",
-    "applications": "Solicitudes",
+    "dashboard": "Inicio",
+    "applications": "Enviadas",
     "profile": "Archivos de Experiencia",
     "settings": "Configuración",
     "analytics": "Analíticas",
@@ -32,7 +32,7 @@
     "summary_title": "Resumen",
     "back": "Atrás",
     "next": "Siguiente",
-    "finish": "Ir al Panel",
+    "finish": "Ir a Inicio",
     "summary_name": "Nombre:",
     "summary_email": "Correo electrónico:",
     "summary_location": "Ubicación:",
@@ -176,7 +176,8 @@
   "applications": {
     "download_resume_for": "Descargar el currículum de {title}",
     "at": "en",
-    "no_results": "No se encontraron solicitudes.",
+    "intro": "Tus solicitudes. Cambia el estado cuando responda una empresa; pulsa una fila para ver los detalles.",
+    "no_results": "Aún no hay solicitudes aquí. Envía una desde Solicitar o elige Marcar como enviada en una oferta.",
     "load_error": "No se pudieron cargar las solicitudes.",
     "loading": "Cargando...",
     "detail_load_error": "No se pudieron cargar los detalles de la solicitud.",
@@ -250,7 +251,7 @@
     "model_placeholder": "ej. claude-sonnet-4-20250514",
     "label_api_key": "Clave de API",
     "api_key_placeholder": "sk-...",
-    "moved": "Sus datos y respuestas están en Datos guardados. Qué empleos coinciden se elige en Ofertas.",
+    "moved": "Sus datos y respuestas están en Mis datos. Qué empleos coinciden se elige en Ofertas.",
     "section_monitoring": "Búsqueda de empleos",
     "hint_bio": "Se usa solo cuando la IA escribe un currículum.",
     "section_job_preferences": "Preferencias de Empleo",

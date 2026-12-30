@@ -6,8 +6,8 @@
   },
 
   "nav": {
-    "dashboard": "Dashboard",
-    "applications": "Applications",
+    "dashboard": "Home",
+    "applications": "Applied",
     "profile": "Experience Files",
     "settings": "Settings",
     "analytics": "Analytics",
@@ -32,7 +32,7 @@
     "summary_title": "Summary",
     "back": "Back",
     "next": "Next",
-    "finish": "Go to Dashboard",
+    "finish": "Go to Home",
     "summary_name": "Name:",
     "summary_email": "Email:",
     "summary_location": "Location:",
@@ -107,10 +107,10 @@
     "experience_level": "Experience Level",
     "yes": "Yes",
     "no": "No",
-    "hint_titles": "Add each job title you want. Postings are matched against all of them.",
-    "hint_locations": "Add cities or \"Remote\". Postings are matched against all locations.",
-    "hint_include": "Postings that mention these keywords score higher. Not counted when a posting has no description, as on Workday.",
-    "hint_exclude": "Postings with any of these keywords in the title or description are never matched.",
+    "hint_titles": "Add each job title you want. Jobs are matched against all of them.",
+    "hint_locations": "Add cities or \"Remote\". Jobs are matched against all locations.",
+    "hint_include": "Jobs that mention these keywords score higher. Not counted when a job has no description, as on Workday.",
+    "hint_exclude": "Jobs with any of these keywords in the title or description are never matched.",
     "filename": "Filename",
     "content": "Content"
   },
@@ -176,7 +176,8 @@
   "applications": {
     "download_resume_for": "Download resume for {title}",
     "at": "at",
-    "no_results": "No applications found.",
+    "intro": "Your applications. Change the status when an employer answers; click a row for details.",
+    "no_results": "No applications here yet. Send one from Apply, or choose Mark applied on a job.",
     "load_error": "Could not load applications.",
     "loading": "Loading...",
     "detail_load_error": "Could not load application details.",
@@ -250,7 +251,7 @@
     "model_placeholder": "e.g. claude-sonnet-4-20250514",
     "label_api_key": "API Key",
     "api_key_placeholder": "sk-...",
-    "moved": "Your details and answers are on Stored info. Which jobs match is set on Postings.",
+    "moved": "Your details and answers are under My info. Which jobs match is set under Jobs.",
     "section_monitoring": "Checking for jobs",
     "hint_bio": "Used only when AI writes a resume.",
     "section_job_preferences": "Job Preferences",
@@ -264,11 +265,11 @@
     "ai_description": "Configure an LLM API to generate tailored resumes and cover letters. Your API key is stored locally and never shared.",
     "answers_description": "Pre-fill answers for common application questions (Workday, Ashby, etc.). They are used when an application asks a matching question.",
     "company_blacklist": "Companies to Skip",
-    "hint_company_blacklist": "Postings from companies with these names are never matched. Press Enter to add a name.",
+    "hint_company_blacklist": "Jobs at companies with these names are never matched. Press Enter to add a name.",
     "min_score": "Minimum Match Score",
-    "hint_min_score": "From 0 to 100. Only postings that score at least this are listed and queued.",
+    "hint_min_score": "From 0 to 100. Only jobs that score at least this are listed and queued.",
     "polls_per_day": "Checks per Day",
-    "hint_polls_per_day": "How often each watched company is checked for postings, from 1 to 24."
+    "hint_polls_per_day": "How often each watched company is checked for jobs, from 1 to 24."
   },
 
   "feed": {

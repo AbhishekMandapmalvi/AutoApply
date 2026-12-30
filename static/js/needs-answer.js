@@ -549,7 +549,7 @@ async function refresh() {
   }
 }
 
-/** Points to the few facts on Stored info while some of them are missing. */
+/** Points to the few facts on My info while some of them are missing. */
 async function showFacts() {
   try {
     const [known, answers] = await Promise.all(

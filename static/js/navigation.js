@@ -1,6 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
    NAV TABS — with ARIA tablist keyboard navigation (WCAG 2.1 §2.1.1)
    ═══════════════════════════════════════════════════════════════ */
+import { t } from './i18n.js';
 import { state } from './state.js';
 import { loadApplications } from './applications.js';
 import { loadProfileFiles } from './profile.js';
@@ -54,10 +55,21 @@ export function initScreens() {
 
 const TABS = '#navbar .nav-tabs a[role="tab"]';
 
-/** Open or close the "More" list. */
-function setMore(open) {
-  document.getElementById('nav-more-btn').setAttribute('aria-expanded', String(open));
-  document.getElementById('nav-more-list').classList.toggle('hidden', !open);
+// Tabs with two views: tab -> [screen, label]. The first view has the tab's name.
+const VIEWS = {
+  postings: [['postings', 'common.nav.postings'], ['watchlist', 'common.nav.watchlist']],
+  'stored-info': [['stored-info', 'common.nav.details'], ['resume', 'common.nav.resume']],
+};
+
+/** The tab that shows a screen; a screen outside the tabs is its own. */
+function tabOf(screen) {
+  return Object.keys(VIEWS).find(tab => VIEWS[tab].some(([view]) => view === screen)) || screen;
+}
+
+function selectTab(node, on) {
+  node.classList.toggle('active', on);
+  node.setAttribute('aria-selected', String(on));
+  node.tabIndex = on ? 0 : -1;
 }
 
 // Arrow keys, Home and End move within `items`; returns the newly focused one.
@@ -73,75 +85,67 @@ function arrowTo(event, items, current, forward, back) {
   return items[index];
 }
 
-function initMoreMenu() {
-  const box = document.querySelector('#navbar .nav-more');
-  const toggle = document.getElementById('nav-more-btn');
-  const links = [...box.querySelectorAll('a[data-screen]')];
-  const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+/** Click, arrow keys, Home, End, Enter and Space on the tabs of one list. */
+function wireTabs(tabs) {
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => switchScreen(tab.dataset.screen));
+    tab.addEventListener('keydown', e => {
+      const next = arrowTo(e, tabs, tabs.indexOf(tab), 'ArrowRight', 'ArrowLeft');
+      if (next) switchScreen(next.dataset.screen);
+      else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        switchScreen(tab.dataset.screen);
+      }
+    });
+  });
+}
 
-  toggle.addEventListener('click', () => setMore(!isOpen()));
-  links.forEach(a => a.addEventListener('click', e => {
-    e.preventDefault();
-    setMore(false);
-    switchScreen(a.dataset.screen);
-    toggle.focus();
-  }));
-  box.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && isOpen()) {
-      setMore(false);
-      toggle.focus();
-    } else if (e.target === toggle && e.key === 'ArrowDown') {
-      e.preventDefault();
-      setMore(true);
-      links[0].focus();
-    } else if (links.includes(e.target)) {
-      arrowTo(e, links, links.indexOf(e.target), 'ArrowDown', 'ArrowUp');
-    }
-  });
-  box.addEventListener('focusout', e => {
-    if (e.relatedTarget && !box.contains(e.relatedTarget)) setMore(false);
-  });
-  document.addEventListener('click', e => {
-    if (!box.contains(e.target)) setMore(false);
+/** The switch between the views of the open tab. It stays in place while they change. */
+function showViews(tab, name) {
+  const box = document.getElementById('view-switch');
+  const views = VIEWS[tab] || [];
+  box.classList.toggle('hidden', !views.length);
+  if (box.dataset.tab !== tab) {
+    box.dataset.tab = tab;
+    box.replaceChildren(...views.map(([screen, key]) => {
+      const node = document.createElement('button');
+      node.type = 'button';
+      node.setAttribute('role', 'tab');
+      node.setAttribute('aria-controls', `screen-${screen}`);
+      node.dataset.screen = screen;
+      node.dataset.i18n = key;
+      return node;
+    }));
+    wireTabs([...box.children]);
+  }
+  const title = document.querySelector(`${TABS}[data-screen="${tab}"]`);
+  if (title && views.length) {
+    title.id = `nav-tab-${tab}`;
+    box.setAttribute('aria-labelledby', title.id);
+  }
+  [...box.children].forEach(node => {
+    node.textContent = t(node.dataset.i18n);
+    selectTab(node, node.dataset.screen === name);
   });
 }
 
 export function initNavTabs() {
-  const tabs = [...document.querySelectorAll(TABS)];
-  tabs.forEach(a => {
-    a.addEventListener('click', () => switchScreen(a.dataset.screen));
-    a.addEventListener('keydown', e => {
-      const next = arrowTo(e, tabs, tabs.indexOf(a), 'ArrowRight', 'ArrowLeft');
-      if (next) switchScreen(next.dataset.screen);
-      else if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        switchScreen(a.dataset.screen);
-      }
-    });
-  });
-  initMoreMenu();
+  wireTabs([...document.querySelectorAll(TABS)]);
+  document.getElementById('nav-settings').addEventListener('click', () => switchScreen('settings'));
 }
 
 export function switchScreen(name) {
   state.currentScreen = name;
+  const tab = tabOf(name);
   const tabs = [...document.querySelectorAll(TABS)];
-  tabs.forEach(a => {
-    const isActive = a.dataset.screen === name;
-    a.classList.toggle('active', isActive);
-    a.setAttribute('aria-selected', isActive ? 'true' : 'false');
-    a.tabIndex = isActive ? 0 : -1;
-  });
-  // The tab list stays reachable by keyboard while a "More" screen is shown.
+  tabs.forEach(a => selectTab(a, a.dataset.screen === tab));
+  // The tab list stays reachable by keyboard while a screen outside it is shown.
   if (!tabs.some(a => a.tabIndex === 0)) tabs[0].tabIndex = 0;
-  let inMore = false;
-  document.querySelectorAll('#nav-more-list a[data-screen]').forEach(a => {
-    const isActive = a.dataset.screen === name;
-    inMore = inMore || isActive;
-    a.classList.toggle('active', isActive);
-    if (isActive) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  });
-  document.getElementById('nav-more-btn').classList.toggle('active', inMore);
+  const settings = document.getElementById('nav-settings');
+  settings.classList.toggle('active', name === 'settings');
+  if (name === 'settings') settings.setAttribute('aria-current', 'page');
+  else settings.removeAttribute('aria-current');
+  showViews(tab, name);
   document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
   const el = document.getElementById('screen-' + name);
   if (el) el.classList.remove('hidden');

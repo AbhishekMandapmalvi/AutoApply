@@ -522,7 +522,7 @@ def test_screen_controls_errors_and_empty_state(ui_page):
 
     api["GET /api/needs-answer"] = payload()
     emit(ui_page, "answers_changed", {})
-    ui_page.get_by_text("No questions are waiting for an answer.").wait_for()
+    ui_page.get_by_text("No questions are waiting for an answer. Jobs you can apply to are under Apply.").wait_for()
 
 
 def test_screen_asks_which_company_a_legal_answer_is_for(ui_page):
@@ -550,7 +550,7 @@ def test_screen_asks_which_company_a_legal_answer_is_for(ui_page):
 def test_screen_is_translated(ui_page):
     open_ui(ui_page, {"GET /api/needs-answer": payload(item("a", "Office?"))}, locale="es")
     show_screen(ui_page, "needs-answer")
-    ui_page.get_by_text("Preguntas sin respuesta").wait_for()
+    ui_page.get_by_text("Preguntas de los formularios").wait_for()
     assert ui_page.get_by_role("button", name="Guardar respuesta").count() == 1
 
 
@@ -636,5 +636,5 @@ def test_a_first_application_can_be_started_from_the_company(ui_page):
     calls = open_ui(ui_page, api)
     show_screen(ui_page, "needs-answer")
     ui_page.get_by_role("button", name="Fill in the rest on one application").click()
-    ui_page.get_by_text("is now in the Apply queue").wait_for()
+    ui_page.get_by_text("is now under Apply").wait_for()
     assert ("POST", "/api/queue/first-application", {"company": "Acme"}) in calls
