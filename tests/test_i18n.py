@@ -39,7 +39,7 @@ class TestLocaleFile:
             "app", "nav", "wizard", "form", "placeholder", "button",
             "ai", "applications", "profile", "settings",
             "feed", "status",
-            "experience_levels", "errors",
+            "errors",
         ]
         for section in required:
             assert section in data, f"Missing section: {section}"

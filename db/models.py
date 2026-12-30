@@ -38,13 +38,3 @@ class ResumeVersion(BaseModel):
     llm_model: str | None
     is_favorite: bool = False
     created_at: str
-
-
-class FeedEvent(BaseModel):
-    id: int
-    event_type: str
-    job_title: str | None
-    company: str | None
-    platform: str | None
-    message: str | None
-    created_at: str

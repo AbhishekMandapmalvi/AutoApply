@@ -6,12 +6,11 @@ Implements: FR-004 (SQLite database), FR-005 (application storage),
 
 from __future__ import annotations
 
-import csv
 import logging
 import sqlite3
 from pathlib import Path
 
-from db.models import Application, FeedEvent
+from db.models import Application
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +38,7 @@ CREATE TABLE IF NOT EXISTS applications (
 CREATE INDEX IF NOT EXISTS idx_status ON applications(status);
 CREATE INDEX IF NOT EXISTS idx_applied_at ON applications(applied_at);
 
+-- Written by the retired job-board bot; kept so its records stay.
 CREATE TABLE IF NOT EXISTS feed_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     event_type TEXT NOT NULL,
@@ -626,61 +626,6 @@ class Database:
             if row is None:
                 return None
             return Application(**dict(row))
-
-    def exists(self, external_id: str, platform: str) -> bool:
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT 1 FROM applications WHERE external_id = ? AND platform = ?",
-                (external_id, platform),
-            ).fetchone()
-            return row is not None
-
-    def export_csv(self, path: Path) -> None:
-        with self._connect() as conn:
-            rows = conn.execute("SELECT * FROM applications ORDER BY applied_at DESC").fetchall()
-            if not rows:
-                return
-            headers = rows[0].keys()
-            with open(path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.writer(f)
-                writer.writerow(headers)
-                for row in rows:
-                    writer.writerow(tuple(row))
-
-    def save_feed_event(
-        self,
-        event_type: str,
-        job_title: str | None = None,
-        company: str | None = None,
-        platform: str | None = None,
-        message: str | None = None,
-    ) -> int:
-        with self._connect() as conn:
-            cursor = conn.execute(
-                """
-                INSERT INTO feed_events (event_type, job_title, company, platform, message)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (event_type, job_title, company, platform, message),
-            )
-            return cursor.lastrowid  # type: ignore[return-value]
-
-    def get_feed_events_for_job(
-        self, job_title: str, company: str, limit: int = 50,
-    ) -> list[FeedEvent]:
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM feed_events WHERE job_title = ? AND company = ? ORDER BY created_at DESC, id DESC LIMIT ?",
-                (job_title, company, limit),
-            ).fetchall()
-            return [FeedEvent(**dict(row)) for row in rows]
-
-    def get_feed_events(self, limit: int = 100) -> list[FeedEvent]:
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM feed_events ORDER BY created_at DESC LIMIT ?", (limit,)
-            ).fetchall()
-            return [FeedEvent(**dict(row)) for row in rows]
 
     # ------------------------------------------------------------------
     # Resume versions (FR-110, FR-111, FR-112, FR-114)

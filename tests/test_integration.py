@@ -52,9 +52,6 @@ def env(tmp_path, monkeypatch):
             "job_titles": ["Software Engineer"],
             "locations": ["Remote"],
         },
-        "bot": {
-            "enabled_platforms": ["test-source"],
-        },
     }
     (tmp_path / "config.json").write_text(json.dumps(minimal_config), encoding="utf-8")
 
@@ -112,7 +109,6 @@ class TestWizardWorkflow:
                 "experience_levels": ["senior"],
             },
             "bot": {
-                "enabled_platforms": [],
                 "min_match_score": 80,
                 "max_applications_per_day": 30,
             },

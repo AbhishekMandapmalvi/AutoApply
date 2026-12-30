@@ -2,7 +2,7 @@
    APPLICATIONS
    ═══════════════════════════════════════════════════════════════ */
 import { state } from './state.js';
-import { escHtml, escAttr, matchColor, badgeClass } from './helpers.js';
+import { escHtml, escAttr, matchColor } from './helpers.js';
 import { closeModal, openModal } from './modals.js';
 import { t } from './i18n.js';
 import { downloadFile, fileAction, pageFrame } from './files.js';
@@ -120,28 +120,11 @@ export async function viewApplicationDetail(id) {
   content.innerHTML = `<div class="text-center text-dim" style="padding:30px;">${t('applications.loading')}</div>`;
   openModal('modal-app-detail');
   try {
-    const [appRes, eventsRes] = await Promise.all([
-      fetch(`/api/applications/${id}`),
-      fetch(`/api/applications/${id}/events`),
-    ]);
-    const app = await appRes.json();
-    const events = await eventsRes.json();
+    const app = await (await fetch(`/api/applications/${id}`)).json();
     if (app.error) { content.innerHTML = `<div class="text-dim">${escHtml(app.error)}</div>`; return; }
 
     const statusOptions = ['applied','interview','rejected','offer','withdrawn','error','manual_required','failed','unknown'];
     const fmtDate = d => d ? new Date(d).toLocaleString() : '--';
-
-    let timeline = '';
-    if (Array.isArray(events) && events.length) {
-      timeline = `<ul class="app-timeline">${events.map(e => `
-        <li>
-          <span class="badge badge-${badgeClass(e.event_type)}" style="font-size:.75rem;">${escHtml(e.event_type)}</span>
-          ${escHtml(e.message || '')}
-          <div class="timeline-time">${fmtDate(e.created_at)}</div>
-        </li>`).join('')}</ul>`;
-    } else {
-      timeline = `<div class="text-dim" style="font-size:.88rem;">${t('applications.no_activity')}</div>`;
-    }
 
     content.innerHTML = `
       <div class="app-detail-header">
@@ -165,10 +148,6 @@ export async function viewApplicationDetail(id) {
         <h4>${t('applications.label_notes')}</h4>
         <textarea class="app-detail-notes" id="detail-notes-input" placeholder="${t('applications.notes_placeholder')}">${escHtml(app.notes || '')}</textarea>
         <button class="btn btn-sm" style="margin-top:6px;" data-save-notes-id="${app.id}">${t('button.save_notes')}</button>
-      </div>
-      <div class="app-detail-section">
-        <h4>${t('applications.label_timeline')}</h4>
-        ${timeline}
       </div>
       <div class="app-detail-actions">
         ${app.apply_url ? `<a href="${escAttr(app.apply_url)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${t('applications.view_job_posting')}</a>` : ''}

@@ -107,7 +107,6 @@ class SearchCriteria(BaseModel):
     salary_min: int | None = None
     keywords_include: list[str] = []
     keywords_exclude: list[str] = []
-    experience_levels: list[str] = ["mid", "senior"]
 
 
 class LLMConfig(BaseModel):
@@ -133,34 +132,8 @@ class LatexConfig(BaseModel):
     margin: str = "0.75in"
 
 
-# Job sources that must not be used (bot-rules conflict): key -> display name.
-RETIRED_PLATFORMS = {"linkedin": "LinkedIn", "indeed": "Indeed"}
-
-
-def retired_platforms(platforms: object) -> list[str]:
-    """Return the entries of ``platforms`` that name a retired job source."""
-    if not isinstance(platforms, list):
-        return []
-    return [
-        p for p in platforms
-        if isinstance(p, str) and p.strip().lower() in RETIRED_PLATFORMS
-    ]
-
-
-def _drop_retired_platforms(data: dict) -> None:
-    """Remove retired job sources from raw config data, leaving all else as is."""
-    bot = data.get("bot")
-    if not isinstance(bot, dict):
-        return
-    retired = retired_platforms(bot.get("enabled_platforms"))
-    if retired:
-        bot["enabled_platforms"] = [p for p in bot["enabled_platforms"] if p not in retired]
-        _logger.debug("Ignoring retired job sources in saved config: %s", retired)
-
-
 class BotConfig(BaseModel):
     """Settings under ``bot``. Keys saved by older versions are ignored."""
-    enabled_platforms: list[str] = []
     min_match_score: int = 75
 
 
@@ -229,7 +202,6 @@ def load_config() -> AppConfig | None:
     if answers.pop("workday_password", None) is not None:  # no longer stored
         with open(config_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
-    _drop_retired_platforms(data)
     config = AppConfig(**data)
 
     # Retrieve API key from keyring if available

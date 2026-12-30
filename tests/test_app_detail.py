@@ -2,7 +2,6 @@
 
 Requirement traceability:
     FR-065 — Application detail endpoint (GET /api/applications/:id)
-    FR-066 — Application events endpoint (GET /api/applications/:id/events)
     FR-067 — PATCH applications with partial updates (notes-only)
 """
 
@@ -133,44 +132,21 @@ class TestGetApplicationDetail:
 
 
 # ===================================================================
-# FR-066 — GET /api/applications/:id/events
+# Records of the retired job-board bot
 # ===================================================================
 
 
-class TestGetApplicationEvents:
-    """FR-066: Application-specific feed events."""
+def test_applications_of_the_old_bot_are_still_listed(app_client):
+    client, db, _ = app_client
+    ids = {insert_app(db, external_id=f"old{n}", platform=platform, status="manual_required")
+           for n, platform in enumerate(("linkedin", "indeed"))}
 
-    def test_events_for_application(self, app_client):
-        """FR-066: Returns feed events matching the application's job_title and company."""
-        client, db, _ = app_client
-        app_id = insert_app(db, job_title="Backend Dev", company="TechCo")
+    rows = client.get("/api/applications?status=manual_required").get_json()
 
-        # Insert matching feed events
-        db.save_feed_event("FOUND", job_title="Backend Dev", company="TechCo", message="Found job")
-        db.save_feed_event("APPLIED", job_title="Backend Dev", company="TechCo", message="Applied")
-        # Insert non-matching event
-        db.save_feed_event("FOUND", job_title="Frontend Dev", company="OtherCo", message="Different job")
-
-        res = client.get(f"/api/applications/{app_id}/events")
-        assert res.status_code == 200
-        events = res.get_json()
-        assert len(events) == 2
-        assert all(e["company"] == "TechCo" for e in events)
-
-    def test_events_for_nonexistent_application(self, app_client):
-        """FR-066: Returns 404 for non-existent application."""
-        client, _, _ = app_client
-        res = client.get("/api/applications/9999/events")
-        assert res.status_code == 404
-
-    def test_events_empty_when_no_matching(self, app_client):
-        """FR-066: Returns empty list when no events match."""
-        client, db, _ = app_client
-        app_id = insert_app(db, job_title="Unique Role", company="UniqueCo")
-
-        res = client.get(f"/api/applications/{app_id}/events")
-        assert res.status_code == 200
-        assert res.get_json() == []
+    assert {row["id"] for row in rows} == ids
+    assert {row["source"] for row in rows} == {"bot"}
+    assert [row["platform"] for row in
+            client.get("/api/applications?platform=indeed").get_json()] == ["indeed"]
 
 
 # ===================================================================
@@ -246,54 +222,6 @@ class TestPatchApplication:
             content_type="application/json",
         )
         assert res.status_code == 400
-
-
-# ===================================================================
-# Database — get_feed_events_for_job
-# ===================================================================
-
-
-class TestGetFeedEventsForJob:
-    """Database method for job-specific feed events."""
-
-    def test_returns_matching_events(self, tmp_path):
-        """Returns events matching both job_title and company."""
-        db = Database(tmp_path / "test.db")
-        db.save_feed_event("FOUND", job_title="Dev", company="Acme", message="Found")
-        db.save_feed_event("APPLIED", job_title="Dev", company="Acme", message="Applied")
-        db.save_feed_event("FOUND", job_title="Dev", company="Other", message="Wrong co")
-
-        events = db.get_feed_events_for_job("Dev", "Acme")
-        assert len(events) == 2
-        assert all(e.company == "Acme" for e in events)
-
-    def test_returns_empty_for_no_match(self, tmp_path):
-        """Returns empty list when no events match."""
-        db = Database(tmp_path / "test.db")
-        db.save_feed_event("FOUND", job_title="Dev", company="Acme")
-
-        events = db.get_feed_events_for_job("Manager", "OtherCo")
-        assert events == []
-
-    def test_respects_limit(self, tmp_path):
-        """Respects the limit parameter."""
-        db = Database(tmp_path / "test.db")
-        for i in range(10):
-            db.save_feed_event("FOUND", job_title="Dev", company="Acme", message=f"Event {i}")
-
-        events = db.get_feed_events_for_job("Dev", "Acme", limit=3)
-        assert len(events) == 3
-
-    def test_ordered_by_created_at_desc(self, tmp_path):
-        """Events are returned newest first (by id as tiebreaker)."""
-        db = Database(tmp_path / "test.db")
-        db.save_feed_event("FOUND", job_title="Dev", company="Acme", message="First")
-        db.save_feed_event("APPLIED", job_title="Dev", company="Acme", message="Second")
-
-        events = db.get_feed_events_for_job("Dev", "Acme")
-        # Both events returned; newest (higher ID) first when timestamps match
-        assert len(events) == 2
-        assert events[0].id > events[1].id
 
 
 # ===================================================================

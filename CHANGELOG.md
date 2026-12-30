@@ -58,6 +58,8 @@ unverified.
   unattended submission.
 - The Analytics screen, its API routes and the activity log of the old bot. The applications and logged
   events stay in the database. (#243)
+- The `bot.enabled_platforms` and `search_criteria.experience_levels` settings, which nothing used. Old
+  settings files still load. (#243)
 
 ### Changed
 - The resume builder and desktop packaging are frozen.

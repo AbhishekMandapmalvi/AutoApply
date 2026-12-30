@@ -215,7 +215,6 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 | POST `/api/applications` | `posting_id`, or `job_title` and `company` with `apply_url?`, `location?`, `platform?`; `status?` (`applied`, `failed`, `unknown`), `applied_at?`, `notes?` | 201 Application; 400 `invalid_status`, `invalid_date`, `invalid_value`, `missing_fields`, `invalid_url`; 404 `posting_not_found`; 409 `already_applied` |
 | GET `/api/applications/<id>` | | Application |
 | PATCH `/api/applications/<id>` | `status?`, `notes?` | `{"success": true}`; 409 `already_applied` |
-| GET `/api/applications/<id>/events` | | feed events |
 | GET `/api/applications/<id>/cover_letter` | | `cover_letter_text`, `file_path` |
 | GET `/api/applications/<id>/resume` | | file |
 | GET `/api/applications/<id>/description` | | HTML |

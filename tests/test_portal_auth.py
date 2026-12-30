@@ -44,9 +44,10 @@ class FakeKeyring:
 def _old_database(tmp_path):
     """A database as the previous version left it, holding credentials."""
     path = tmp_path / "old.db"
-    Database(path).save_feed_event("FOUND", "Engineer", "Acme", "lever", "kept")
+    Database(path)
     conn = sqlite3.connect(path)
     with conn:
+        conn.execute("INSERT INTO feed_events (event_type, message) VALUES ('FOUND', 'kept')")
         conn.execute(OLD_TABLE)
         conn.executemany(
             "INSERT INTO portal_credentials (domain, portal_type, username, "

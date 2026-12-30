@@ -55,17 +55,6 @@ a:hover { text-decoration: underline; }
   color: var(--warning);
   font-size: .9rem;
 }
-.alert-icon { font-size: 1.1rem; flex-shrink: 0; }
-.alert-link {
-  color: var(--info);
-  text-decoration: underline;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: inherit;
-  padding: 0;
-  font-family: inherit;
-}
 
 button, input, select, textarea {
   font-family: inherit;
@@ -359,13 +348,7 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 }
 .dot-green  { background: var(--success); box-shadow: 0 0 6px var(--success); }
 .dot-yellow { background: var(--warning); box-shadow: 0 0 6px var(--warning); }
-.dot-red    { background: var(--danger);  box-shadow: 0 0 6px var(--danger);  }
 .dot-gray   { background: var(--text-dim); }
-.dot-pulse  { animation: pulse 1.5s infinite; }
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: .4; }
-}
 
 /* ═══════════════════════════════════════════════════════════════
    NAVBAR
@@ -549,22 +532,6 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .wizard-step { display: none; }
 .wizard-step.active { display: block; }
 
-.checkboxes-group { display: flex; flex-wrap: wrap; gap: 12px; }
-.checkboxes-group label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  padding: 8px 16px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  transition: border-color var(--transition), background var(--transition);
-}
-.checkboxes-group label:hover { border-color: var(--info); }
-.checkboxes-group input:checked + span { color: var(--info); font-weight: 600; }
-.checkboxes-group input { accent-color: var(--info); }
-
 .file-upload-zone {
   border: 2px dashed var(--border);
   border-radius: var(--radius);
@@ -736,25 +703,6 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .app-detail-grid .detail-value { color: var(--text); font-size: .95rem; margin-bottom: 6px; }
 .app-detail-section { margin-bottom: 16px; }
 .app-detail-section h4 { color: var(--text-bright); font-size: .9rem; margin-bottom: 8px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
-.app-timeline { list-style: none; padding: 0; margin: 0; }
-.app-timeline li {
-  padding: 6px 0 6px 20px;
-  position: relative;
-  font-size: .88rem;
-  color: var(--text);
-  border-left: 2px solid var(--border);
-}
-.app-timeline li::before {
-  content: '';
-  position: absolute;
-  left: -5px;
-  top: 12px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.app-timeline .timeline-time { color: var(--text-dim); font-size: .78rem; }
 .app-detail-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
 .app-detail-notes { width: 100%; min-height: 60px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px; font-family: inherit; font-size: .9rem; resize: vertical; }
 tr.clickable-row { cursor: pointer; }

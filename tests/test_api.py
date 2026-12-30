@@ -62,7 +62,6 @@ def _make_config_payload() -> dict:
             "job_titles": ["Engineer"],
             "locations": ["NYC"],
         },
-        "bot": {},
     }
 
 
@@ -98,9 +97,6 @@ def app_client(tmp_path, monkeypatch):
         "search_criteria": {
             "job_titles": ["Software Engineer"],
             "locations": ["Remote"],
-        },
-        "bot": {
-            "enabled_platforms": ["test-source"],
         },
     }
     (tmp_path / "config.json").write_text(json.dumps(minimal_config), encoding="utf-8")
