@@ -47,7 +47,7 @@ export async function loadApplications() {
     const total = data.total || seen + (apps.length === state.appPageSize ? 1 : 0);
 
     if (!apps.length) {
-      body.innerHTML = `<tr><td colspan="9" class="text-center text-dim" style="padding:40px 0;">${t('applications.no_results')}</td></tr>`;
+      body.innerHTML = `<tr><td colspan="8" class="text-center text-dim" style="padding:40px 0;">${t('applications.no_results')}</td></tr>`;
       document.getElementById('applications-pagination').innerHTML = '';
       return;
     }
@@ -67,7 +67,6 @@ export async function loadApplications() {
         </td>
         <td class="text-dim" style="white-space:nowrap;">${(a.applied_at || a.applied_date) ? new Date(a.applied_at || a.applied_date).toLocaleDateString() : '--'}</td>
         <td class="no-row-click">${a.resume_path ? `<button type="button" class="btn btn-ghost btn-sm" data-resume-id="${a.id}" aria-label="${escAttr(t('applications.download_resume_for', { title: a.job_title || '' }))}">${t('button.download')}</button>` : '--'}</td>
-        <td class="no-row-click">${(a.cover_letter_text || a.cover_letter) ? `<button class="btn btn-ghost btn-sm" data-cover-id="${a.id}" aria-label="View cover letter for ${escAttr(a.job_title || '')}">${t('button.view')}</button>` : '--'}</td>
         <td class="no-row-click"><input class="notes-input" value="${escAttr(a.notes || '')}" data-notes-id="${a.id}" placeholder="${t('placeholder.notes')}" aria-label="Notes for ${escAttr(a.job_title || '')}"></td>
       </tr>
     `).join('');
@@ -76,7 +75,7 @@ export async function loadApplications() {
     const pages = Math.ceil(total / state.appPageSize);
     renderPagination(pages);
   } catch (e) {
-    body.innerHTML = `<tr><td colspan="9" class="text-center text-dim" style="padding:40px 0;">${t('applications.load_error')}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="8" class="text-center text-dim" style="padding:40px 0;">${t('applications.load_error')}</td></tr>`;
   }
 }
 
@@ -104,15 +103,6 @@ export async function updateAppStatus(id, status) {
 
 export async function updateAppNotes(id, notes) {
   try { await fetch(`/api/applications/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ notes }) }); loadApplications(); } catch { }
-}
-
-export async function viewCoverLetter(id) {
-  try {
-    const res = await fetch(`/api/applications/${id}/cover_letter`);
-    const data = await res.json();
-    document.getElementById('modal-cover-letter-content').textContent = data.cover_letter_text || t('applications.no_cover_letter');
-    openModal('modal-cover-letter');
-  } catch { }
 }
 
 export async function viewApplicationDetail(id) {
@@ -174,7 +164,6 @@ export async function viewApplicationDetail(id) {
         ${app.apply_url ? `<a href="${escAttr(app.apply_url)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${t('applications.view_job_posting')}</a>` : ''}
         ${app.description_path ? `<button type="button" class="btn btn-ghost btn-sm" data-description-id="${app.id}" aria-expanded="false">${t('applications.view_description')}</button>` : ''}
         ${app.resume_path ? `<button type="button" class="btn btn-ghost btn-sm" data-resume-id="${app.id}">${t('applications.download_resume')}</button>` : ''}
-        ${app.cover_letter_text ? `<button class="btn btn-ghost btn-sm" data-detail-cover-id="${app.id}">${t('applications.view_cover_letter')}</button>` : ''}
       </div>
       <div id="app-detail-description"></div>
     `;
