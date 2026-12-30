@@ -1,7 +1,6 @@
 """Application configuration and settings models.
 
-Implements: FR-001 (data directory), FR-003 (configuration model),
-            NFR-QW1 (keyring integration).
+Implements: FR-001 (data directory), FR-003 (configuration model).
 """
 
 from __future__ import annotations
@@ -16,29 +15,6 @@ from pydantic import BaseModel, Field, model_validator
 
 _logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Keyring helpers — lazy-checked, graceful fallback to plaintext
-# ---------------------------------------------------------------------------
-
-_keyring_available: bool | None = None  # lazy-init sentinel
-KEYRING_SERVICE = "autoapply"
-KEYRING_KEY_NAME = "llm_api_key"
-
-
-def _check_keyring() -> bool:
-    """Return True if the OS keyring backend is usable. Result is cached."""
-    global _keyring_available
-    if _keyring_available is not None:
-        return _keyring_available
-    try:
-        import keyring
-        keyring.get_password(KEYRING_SERVICE, "__probe__")
-        _keyring_available = True
-    except Exception:
-        _logger.warning("keyring unavailable — API key stored in plaintext config")
-        _keyring_available = False
-    return _keyring_available
-
 
 class UserProfile(BaseModel):
     first_name: str
@@ -52,13 +28,13 @@ class UserProfile(BaseModel):
     state: str
     zip_code: str = ""
     country: str = "United States"
-    bio: str
+    bio: str = ""  # no longer used; kept so a text saved by an older version is not lost
     linkedin_url: str | None = None
     portfolio_url: str | None = None
     fallback_resume_path: str | None = None
     screening_answers: dict = {}
 
-    # Backward-compatible property — used by AI engine prompts and Lever/Indeed
+    # Backward-compatible property — used by Lever
     @property
     def full_name(self) -> str:
         return f"{self.first_name} {self.last_name}".strip()
@@ -107,60 +83,10 @@ class SearchCriteria(BaseModel):
     salary_min: int | None = None
     keywords_include: list[str] = []
     keywords_exclude: list[str] = []
-    experience_levels: list[str] = ["mid", "senior"]
-
-
-class LLMConfig(BaseModel):
-    provider: str = ""  # "anthropic" | "openai" | "google" | "deepseek"
-    api_key: str = ""
-    model: str = ""  # Empty = use default for provider
-
-
-class ResumeReuseConfig(BaseModel):
-    """Configuration for smart resume reuse via Knowledge Base assembly."""
-    enabled: bool = True
-    min_score: float = 0.0
-    min_experience_bullets: int = 6
-    scoring_method: str = "auto"  # "tfidf" | "onnx" | "auto"
-    cover_letter_strategy: str = "generate"  # "generate" | "template"
-
-
-class LatexConfig(BaseModel):
-    """Configuration for LaTeX resume compilation."""
-    template: str = "classic"  # template name in templates/latex/
-    font_family: str = "helvetica"  # helvetica, times, palatino
-    font_size: int = 11  # 10, 11, 12
-    margin: str = "0.75in"
-
-
-# Job sources that must not be used (bot-rules conflict): key -> display name.
-RETIRED_PLATFORMS = {"linkedin": "LinkedIn", "indeed": "Indeed"}
-
-
-def retired_platforms(platforms: object) -> list[str]:
-    """Return the entries of ``platforms`` that name a retired job source."""
-    if not isinstance(platforms, list):
-        return []
-    return [
-        p for p in platforms
-        if isinstance(p, str) and p.strip().lower() in RETIRED_PLATFORMS
-    ]
-
-
-def _drop_retired_platforms(data: dict) -> None:
-    """Remove retired job sources from raw config data, leaving all else as is."""
-    bot = data.get("bot")
-    if not isinstance(bot, dict):
-        return
-    retired = retired_platforms(bot.get("enabled_platforms"))
-    if retired:
-        bot["enabled_platforms"] = [p for p in bot["enabled_platforms"] if p not in retired]
-        _logger.debug("Ignoring retired job sources in saved config: %s", retired)
 
 
 class BotConfig(BaseModel):
     """Settings under ``bot``. Keys saved by older versions are ignored."""
-    enabled_platforms: list[str] = []
     min_match_score: int = 75
 
 
@@ -170,29 +96,28 @@ class MonitorConfig(BaseModel):
     jitter_minutes: int = Field(default=15, ge=0, le=60)
 
 
-# How the owner applies on a platform (#203). Platforms not listed here or in the
-# saved config use the owner's own browser.
+# How the owner applies on a hosted Greenhouse form, the only one the app fills (#242).
+# Every other form is applied to in the owner's own browser.
 ApplyMethod = Literal["own_browser", "app_browser"]
-_DEFAULT_APPLY_METHODS: dict[str, ApplyMethod] = {"greenhouse": "app_browser"}
+APP_FILLED_PLATFORM = "greenhouse"
 
 
 class AppConfig(BaseModel):
     profile: UserProfile
     search_criteria: SearchCriteria
     bot: BotConfig = BotConfig()
-    llm: LLMConfig = LLMConfig()
-    resume_reuse: ResumeReuseConfig = ResumeReuseConfig()
-    latex: LatexConfig = LatexConfig()
     monitor: MonitorConfig = MonitorConfig()
     company_blacklist: list[str] = []
+    # Only the APP_FILLED_PLATFORM entries count; older versions saved other platforms.
     apply_methods: dict[str, ApplyMethod] = {}       # platform -> the owner's choice
     app_browser_explained: list[str] = []            # platforms whose risk was shown
     version: str = "2.0"
 
 
-def apply_method(config: AppConfig | None, platform: str) -> ApplyMethod:
-    chosen = config.apply_methods.get(platform) if config else None
-    return chosen or _DEFAULT_APPLY_METHODS.get(platform, "own_browser")
+def apply_method(config: AppConfig | None) -> ApplyMethod:
+    """The owner's choice for hosted Greenhouse forms."""
+    chosen = config.apply_methods.get(APP_FILLED_PLATFORM) if config else None
+    return chosen or "app_browser"
 
 
 # Some employers redirect the hosted board to their own site, where the form
@@ -205,8 +130,8 @@ _GREENHOUSE_HOSTS = frozenset({
 
 def app_can_fill(platform: str, apply_url: str) -> bool:
     """False: this posting is applied to in the owner's browser whatever the setting."""
-    if platform != "greenhouse":
-        return True
+    if platform != APP_FILLED_PLATFORM:
+        return False
     try:
         host = urlsplit(apply_url).hostname
     except ValueError:
@@ -229,48 +154,15 @@ def load_config() -> AppConfig | None:
     if answers.pop("workday_password", None) is not None:  # no longer stored
         with open(config_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
-    _drop_retired_platforms(data)
-    config = AppConfig(**data)
-
-    # Retrieve API key from keyring if available
-    if _check_keyring():
-        import keyring
-
-        stored_key = keyring.get_password(KEYRING_SERVICE, KEYRING_KEY_NAME)
-        if stored_key:
-            config.llm.api_key = stored_key
-        elif config.llm.api_key:
-            # Migration: move plaintext key into keyring
-            keyring.set_password(
-                KEYRING_SERVICE, KEYRING_KEY_NAME, config.llm.api_key
-            )
-            _save_config_raw(config, strip_api_key=True)
-            _logger.info("Migrated API key from config.json to OS keyring")
-
-    return config
+    return AppConfig(**data)
 
 
 def save_config(config: AppConfig) -> None:
-    # Store API key in keyring if possible
-    if config.llm.api_key and _check_keyring():
-        import keyring
-
-        keyring.set_password(
-            KEYRING_SERVICE, KEYRING_KEY_NAME, config.llm.api_key
-        )
-
-    _save_config_raw(config, strip_api_key=_check_keyring())
-
-
-def _save_config_raw(config: AppConfig, strip_api_key: bool = False) -> None:
     data_dir = get_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
     config_path = data_dir / "config.json"
-    dump = config.model_dump()
-    if strip_api_key:
-        dump.get("llm", {})["api_key"] = ""
     with open(config_path, "w", encoding="utf-8") as f:
-        json.dump(dump, f, indent=2)
+        json.dump(config.model_dump(), f, indent=2)
 
 
 def is_first_run() -> bool:

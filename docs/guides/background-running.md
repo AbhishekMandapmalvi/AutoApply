@@ -15,7 +15,7 @@ desktop app always opens its window.
    ```
 
    It prints the address, for example `http://localhost:5000`.
-2. Add companies on the **Companies** screen.
+2. Add companies under **Jobs → Companies**.
 3. Stop it with `Ctrl+C`.
 
 Set `AUTOAPPLY_PORT` if you want the address to stay the same. Without it, the first free port
@@ -111,7 +111,7 @@ systemctl --user stop autoapply           # clean stop (SIGTERM)
 loginctl enable-linger "$USER"            # optional: keep running while signed out
 ```
 
-Opening sign-in or application pages needs a graphical session. Checking companies does not.
+Opening application pages needs a graphical session. Checking companies does not.
 
 ## Checking that it works
 

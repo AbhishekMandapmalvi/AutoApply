@@ -227,14 +227,15 @@ class QueueStore:
         return item
 
     def recover(self) -> int:
-        """preparing->prepared; ready, submitted->unknown (reason 'restarted')."""
+        """preparing->prepared; ready, submitted->unknown (reason 'restarted').
+        needs_signin (older versions, for forms the app no longer fills)->prepared."""
         now = utcnow()
         with self._write() as conn:
             requeued = conn.execute(
                 """UPDATE application_queue SET state = 'prepared', reason_code = NULL,
                        reason_detail = NULL, unfilled_json = '[]', human_check = NULL,
                        submitted_by = NULL, updated_at = ?
-                   WHERE state = 'preparing'""", (now,)).rowcount
+                   WHERE state IN ('preparing', 'needs_signin')""", (now,)).rowcount
             unknown = conn.execute(
                 """UPDATE application_queue SET state = 'unknown',
                        reason_code = 'restarted', reason_detail = NULL, updated_at = ?

@@ -41,8 +41,8 @@ S = ItemState
 
 # SAD section 3
 TRANSITIONS = {
-    S.PREPARED: {S.PREPARING, S.NEEDS_SIGNIN, S.DISMISSED},
-    S.PREPARING: {S.READY, S.FAILED, S.NEEDS_SIGNIN, S.PREPARED},
+    S.PREPARED: {S.PREPARING, S.DISMISSED},
+    S.PREPARING: {S.READY, S.FAILED, S.PREPARED},
     S.READY: {S.SUBMITTED, S.PREPARED, S.FAILED, S.UNKNOWN, S.DISMISSED},
     S.SUBMITTED: {S.APPLIED, S.FAILED, S.UNKNOWN},
     S.UNKNOWN: {S.APPLIED, S.FAILED, S.PREPARED, S.DISMISSED},
@@ -341,7 +341,8 @@ def look(svc, signal, text=""):
 
 def test_refresh_is_idempotent_and_skips_what_cannot_be_prepared(tmp_path):
     svc = build(tmp_path)
-    svc.postings.add(4, platform="lever")                          # no preparer
+    svc.postings.add(4)                                            # questions not read
+    svc.coverage_store.rows[4] = SimpleNamespace(status="unknown", legal_pending=())
     svc.postings.add(5)                                            # no coverage
     svc.coverage_store.rows[2] = SimpleNamespace(status="gaps", legal_pending=())
     svc.applications.statuses["job3"] = "applied"
@@ -350,6 +351,20 @@ def test_refresh_is_idempotent_and_skips_what_cannot_be_prepared(tmp_path):
         ("queue_updated", {"id": None, "state": None, "reason_code": None})]
     assert svc.refresh() == 0
     assert svc.bus.drain() == []
+
+
+def test_a_platform_the_app_does_not_fill_goes_to_the_owners_browser(tmp_path):
+    svc = build(tmp_path)
+    svc.postings.rows.clear()
+    svc.postings.add(4, platform="lever")
+    svc.coverage_store.rows[4] = SimpleNamespace(status="unknown", legal_pending=())
+    assert svc.refresh() == 1
+    with pytest.raises(QueueError, match="queue_empty"):
+        svc.open_next()
+    with pytest.raises(QueueError, match="unsupported_platform"):
+        svc.open(1)
+    assert svc.applied_in_own_browser(1).state == S.DISMISSED
+    assert svc.applications.statuses["job4"] == "applied"
 
 
 @pytest.mark.parametrize("change, expected", [
@@ -480,13 +495,6 @@ def test_human_check_is_left_for_the_owner(tmp_path, named, found, expected):
     ready(svc)
     assert reason(svc) == "human_check"
     assert svc.store.get(1).human_check == expected
-
-
-def test_sign_in_required(svc):
-    preparer(svc).result = PrepareResult(PrepareOutcome.SIGN_IN_REQUIRED)
-    svc.open(1)
-    svc.run_once()
-    assert (state(svc), reason(svc)) == (S.NEEDS_SIGNIN, "sign_in_required")
 
 
 def test_preparer_reports_failure(svc):

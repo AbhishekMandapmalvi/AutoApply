@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title data-i18n="app.page_title">AutoApply — Smart Job Application Dashboard</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.4/socket.io.min.js" integrity="sha512-skuhu6jj+sQnhLq1Txsack8VfnIrX8wL+MTFilYlFFT/NuLJm7eya7zOROs39Jy5cjASMEWqxLzijRVmKhsqWQ==" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="/static/css/main.css">
 <link rel="stylesheet" href="/static/css/dashboard.css">
 <link rel="stylesheet" href="/static/css/watchlist.css">
@@ -15,7 +14,6 @@
 <link rel="stylesheet" href="/static/css/resume.css">
 <link rel="stylesheet" href="/static/css/ready-queue.css">
 <link rel="stylesheet" href="/static/css/answer-sheet.css">
-<link rel="stylesheet" href="/static/css/signin-panel.css">
 </head>
 <body>
 
@@ -25,151 +23,69 @@
 <!-- ════════════════════════════════════════════════════════════════
      SETUP WIZARD OVERLAY
      ════════════════════════════════════════════════════════════════ -->
-<div id="wizard-overlay" class="hidden" role="region" aria-label="Setup Wizard">
-  <div id="wizard-box" role="form" aria-label="Setup Wizard Form">
-    <div class="wizard-progress" id="wizard-progress" role="progressbar" aria-label="Setup progress" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1"></div>
+<div id="wizard-overlay" class="hidden" role="region" aria-label="Setup" data-i18n-aria-label="wizard.setup">
+  <div id="wizard-box">
+    <div class="wizard-progress" id="wizard-progress" role="progressbar" aria-label="Setup progress" data-i18n-aria-label="wizard.progress" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"></div>
 
-    <!-- Step 1: Welcome -->
+    <!-- Step 1: Contact details -->
     <div class="wizard-step" data-step="0">
-      <h2 data-i18n="wizard.welcome_title">Welcome to AutoApply</h2>
-      <p class="subtitle" data-i18n="wizard.welcome_subtitle">
-        AutoApply watches the career sites of the companies you choose, matches new postings to your profile
-        and prepares applications for you to review. Let's get you set up in a few quick steps.
-      </p>
-      <div style="margin-bottom:20px">
-        <span class="status-badge" id="wizard-ai-status" data-i18n="wizard.ai_checking">
-          Checking AI provider...
-        </span>
-      </div>
-      <div class="wizard-nav">
-        <button class="btn btn-primary btn-lg" onclick="wizardNext()" data-i18n="wizard.get_started">Get Started</button>
-      </div>
-    </div>
-
-    <!-- Step 2: Profile -->
-    <div class="wizard-step" data-step="1">
-      <h2 data-i18n="wizard.profile_title">Your Profile</h2>
-      <p class="subtitle" data-i18n="wizard.profile_subtitle">Basic information used across your applications.</p>
-      <div class="flex-col gap-md">
+      <h2 tabindex="-1" data-i18n="wizard.contact_title">Welcome! How can employers reach you?</h2>
+      <p class="subtitle" data-i18n="wizard.contact_subtitle">AutoApply watches the career sites of companies you choose and helps you apply. It uses these details; you can change them later.</p>
+      <div class="flex flex-col gap-md">
         <div class="settings-grid">
           <div class="form-group">
             <label for="wiz-first-name" data-i18n="form.first_name_required">First Name *</label>
-            <input type="text" class="form-control" id="wiz-first-name" placeholder="Jane" data-i18n-placeholder="placeholder.first_name" aria-required="true">
+            <input type="text" class="form-control" id="wiz-first-name" placeholder="Jane" data-i18n-placeholder="placeholder.first_name" required>
           </div>
           <div class="form-group">
             <label for="wiz-last-name" data-i18n="form.last_name_required">Last Name *</label>
-            <input type="text" class="form-control" id="wiz-last-name" placeholder="Doe" data-i18n-placeholder="placeholder.last_name" aria-required="true">
+            <input type="text" class="form-control" id="wiz-last-name" placeholder="Doe" data-i18n-placeholder="placeholder.last_name" required>
           </div>
           <div class="form-group">
             <label for="wiz-email" data-i18n="form.email_required">Email *</label>
-            <input type="email" class="form-control" id="wiz-email" placeholder="jane@example.com" data-i18n-placeholder="placeholder.email" aria-required="true">
+            <input type="email" class="form-control" id="wiz-email" placeholder="jane@example.com" data-i18n-placeholder="placeholder.email" required>
           </div>
           <div class="form-group">
-            <label data-i18n="form.phone">Phone</label>
+            <label for="wiz-phone" data-i18n="form.phone">Phone</label>
             <div style="display:flex; gap:8px;">
-              <input type="text" class="form-control" id="wiz-phone-code" placeholder="+1" data-i18n-placeholder="placeholder.phone_code" style="width:70px; flex-shrink:0;">
+              <input type="text" class="form-control" id="wiz-phone-code" value="+1" aria-label="Country calling code" data-i18n-aria-label="form.phone_code" style="width:70px; flex-shrink:0;">
               <input type="tel" class="form-control" id="wiz-phone" placeholder="555-0123" data-i18n-placeholder="placeholder.phone" style="flex:1;">
             </div>
           </div>
-        </div>
-        <div class="settings-grid">
           <div class="form-group">
-            <label data-i18n="form.address_line1">Address Line 1</label>
-            <input type="text" class="form-control" id="wiz-address1" placeholder="123 Main St" data-i18n-placeholder="placeholder.address1">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.address_line2">Address Line 2</label>
-            <input type="text" class="form-control" id="wiz-address2" placeholder="Apt 4B" data-i18n-placeholder="placeholder.address2">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.city_required">City *</label>
+            <label for="wiz-city" data-i18n="form.city">City</label>
             <input type="text" class="form-control" id="wiz-city" placeholder="San Francisco" data-i18n-placeholder="placeholder.city">
           </div>
           <div class="form-group">
-            <label data-i18n="form.state_required">State *</label>
+            <label for="wiz-state" data-i18n="form.state">State</label>
             <input type="text" class="form-control" id="wiz-state" placeholder="CA" data-i18n-placeholder="placeholder.state">
           </div>
           <div class="form-group">
-            <label data-i18n="form.zip_code">ZIP Code</label>
+            <label for="wiz-zip" data-i18n="form.zip_code">ZIP Code</label>
             <input type="text" class="form-control" id="wiz-zip" placeholder="94105" data-i18n-placeholder="placeholder.zip">
           </div>
           <div class="form-group">
-            <label data-i18n="form.country">Country</label>
+            <label for="wiz-country" data-i18n="form.country">Country</label>
             <input type="text" class="form-control" id="wiz-country" placeholder="United States" data-i18n-placeholder="placeholder.country" value="United States">
           </div>
         </div>
         <div class="form-group">
-          <label data-i18n="form.bio">Bio / Summary</label>
-          <textarea class="form-control" id="wiz-bio" rows="3" placeholder="Brief professional summary..." data-i18n-placeholder="placeholder.bio"></textarea>
+          <label for="wiz-linkedin" data-i18n="form.linkedin_url">LinkedIn URL</label>
+          <input type="url" class="form-control" id="wiz-linkedin" placeholder="https://linkedin.com/in/..." data-i18n-placeholder="placeholder.linkedin">
         </div>
-        <div class="settings-grid">
-          <div class="form-group">
-            <label data-i18n="form.linkedin_url">LinkedIn URL (optional)</label>
-            <input type="url" class="form-control" id="wiz-linkedin" placeholder="https://linkedin.com/in/..." data-i18n-placeholder="placeholder.linkedin">
-          </div>
-          <div class="form-group">
-            <label data-i18n="form.portfolio_url">Portfolio URL (optional)</label>
-            <input type="url" class="form-control" id="wiz-portfolio" placeholder="https://..." data-i18n-placeholder="placeholder.portfolio">
-          </div>
-        </div>
-        <details style="margin-top:4px;">
-          <summary style="cursor:pointer; font-weight:600; font-size:.9rem; color:var(--primary);" data-i18n="wizard.app_answers_summary">Application Answers (recommended)</summary>
-          <p style="color:var(--text-dim); font-size:.82rem; margin:8px 0 12px;" data-i18n="wizard.app_answers_hint">
-            Pre-fill answers for common screening questions on Workday, Ashby, and other portals.
-          </p>
-          <div class="settings-grid">
-            <div class="form-group">
-              <label data-i18n="form.work_authorization">Work Authorization</label>
-              <select class="form-control" id="wiz-work-authorization">
-                <option value="">— Select —</option>
-                <option value="Yes">Yes — authorized to work</option>
-                <option value="No">No — not authorized</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.visa_sponsorship">Visa Sponsorship Needed?</label>
-              <select class="form-control" id="wiz-visa-sponsorship">
-                <option value="">— Select —</option>
-                <option value="Yes">Yes — need sponsorship</option>
-                <option value="No">No — don't need sponsorship</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.years_experience">Years of Experience</label>
-              <input type="text" class="form-control" id="wiz-years-experience" placeholder="e.g. 5" data-i18n-placeholder="placeholder.years_experience">
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.desired_salary">Desired Salary</label>
-              <input type="text" class="form-control" id="wiz-desired-salary" placeholder="e.g. 150000" data-i18n-placeholder="placeholder.salary">
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.willing_relocate">Willing to Relocate?</label>
-              <select class="form-control" id="wiz-willing-relocate">
-                <option value="">— Select —</option>
-                <option value="Yes">Yes</option>
-                <option value="No">No</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label data-i18n="form.start_date">Earliest Start Date</label>
-              <input type="text" class="form-control" id="wiz-start-date" placeholder="e.g. Immediately, 2 weeks" data-i18n-placeholder="placeholder.start_date">
-            </div>
-          </div>
-        </details>
       </div>
-      <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <button class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
+      <div class="wizard-nav" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
       </div>
     </div>
 
-    <!-- Step 3: Job Preferences -->
-    <div class="wizard-step" data-step="2">
-      <h2 data-i18n="wizard.preferences_title">Job Preferences</h2>
-      <p class="subtitle" data-i18n="wizard.preferences_subtitle">Tell us what you're looking for.</p>
-      <div class="flex-col gap-md">
+    <!-- Step 2: Wanted jobs -->
+    <div class="wizard-step" data-step="1">
+      <h2 tabindex="-1" data-i18n="wizard.preferences_title">Jobs you want</h2>
+      <p class="subtitle" data-i18n="wizard.preferences_subtitle">Every new job at your companies is compared with this.</p>
+      <div class="flex flex-col gap-md">
         <div class="form-group">
-          <label data-i18n="form.job_titles">Job Titles</label>
+          <span class="form-label" id="wiz-titles-label" data-i18n="form.job_titles">Job Titles</span>
           <div class="tag-input-container">
             <div class="tag-input-row">
               <div class="tag-input-wrap" id="wiz-titles-tags" data-field="titles" data-placeholder="e.g. Software Engineer"></div>
@@ -183,11 +99,11 @@
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-titles-tags','UX Designer')">UX Designer</button>
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-titles-tags','DevOps Engineer')">DevOps Engineer</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_titles">Add each job title you want. Postings are matched against all of them.</div>
+            <div class="form-hint" id="wiz-titles-hint" data-i18n="form.hint_titles">Add each job title you want. Jobs are matched against all of them.</div>
           </div>
         </div>
         <div class="form-group">
-          <label data-i18n="form.locations">Preferred Locations</label>
+          <span class="form-label" id="wiz-locations-label" data-i18n="form.locations">Preferred Locations</span>
           <div class="tag-input-container">
             <div class="tag-input-row">
               <div class="tag-input-wrap" id="wiz-locations-tags" data-field="locations" data-keep-commas data-placeholder="e.g. New York, NY"></div>
@@ -201,7 +117,7 @@
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-locations-tags','Austin, TX')">Austin, TX</button>
               <button type="button" class="tag-suggestion" onclick="addTag('wiz-locations-tags','Seattle, WA')">Seattle, WA</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_locations">Add cities or "Remote". Postings are matched against all locations.</div>
+            <div class="form-hint" id="wiz-locations-hint" data-i18n="form.hint_locations">Add cities or "Remote". Jobs are matched against all locations.</div>
           </div>
         </div>
         <div class="flex items-center gap-md">
@@ -211,44 +127,20 @@
             <span class="slider" aria-hidden="true"></span>
           </label>
         </div>
-        <div class="form-group">
-          <label data-i18n="form.salary_min">Minimum Salary (optional)</label>
-          <input type="number" class="form-control" id="wiz-salary" placeholder="e.g. 100000" data-i18n-placeholder="placeholder.salary_input" style="max-width:220px">
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.keywords_include">Keywords to Include</label>
-          <div class="tag-input-container">
-            <div class="tag-input-row">
-              <div class="tag-input-wrap" id="wiz-include-tags" data-field="include_keywords" data-placeholder="e.g. Python, AWS"></div>
-              <button type="button" class="tag-add-btn" onclick="addTagFromInput('wiz-include-tags')" data-i18n="button.add_tag">Add</button>
-            </div>
-            <div class="form-hint" data-i18n="form.hint_include">Jobs must mention these keywords to pass the filter.</div>
-          </div>
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.keywords_exclude">Keywords to Exclude</label>
-          <div class="tag-input-container">
-            <div class="tag-input-row">
-              <div class="tag-input-wrap" id="wiz-exclude-tags" data-field="exclude_keywords" data-placeholder="e.g. Intern, Unpaid"></div>
-              <button type="button" class="tag-add-btn" onclick="addTagFromInput('wiz-exclude-tags')" data-i18n="button.add_tag">Add</button>
-            </div>
-            <div class="form-hint" data-i18n="form.hint_exclude">Jobs with these keywords are automatically skipped.</div>
-          </div>
-        </div>
       </div>
       <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <button class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
+        <button type="button" class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
+        <button type="button" class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
       </div>
     </div>
 
-    <!-- Step 4: Fallback Resume -->
-    <div class="wizard-step" data-step="3">
-      <h2 data-i18n="wizard.resume_title">Your Resume</h2>
+    <!-- Step 3: Resume -->
+    <div class="wizard-step" data-step="2">
+      <h2 tabindex="-1" data-i18n="wizard.resume_title">Your Resume</h2>
       <p class="subtitle" data-i18n="wizard.resume_subtitle">
         Upload the resume to attach to your applications. You can also add it later.
       </p>
-      <div class="file-upload-zone" id="wiz-resume-zone" role="button" tabindex="0" aria-label="Upload resume file. Click or drag and drop. PDF or DOCX, max 5MB" onclick="document.getElementById('wiz-resume-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('wiz-resume-input').click();}">
+      <div class="file-upload-zone" id="wiz-resume-zone" role="button" tabindex="0" aria-label="Upload resume file. Click or drag and drop. PDF or DOCX, max 5MB" data-i18n-aria-label="wizard.resume_upload_aria" onclick="document.getElementById('wiz-resume-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('wiz-resume-input').click();}">
         <input type="file" id="wiz-resume-input" accept=".pdf,.docx" aria-label="Resume file input">
         <div id="wiz-resume-label" aria-hidden="true">
           <div style="font-size:2rem; margin-bottom:8px; opacity:.5;">&#128196;</div>
@@ -257,34 +149,22 @@
         </div>
       </div>
       <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <div class="flex gap-sm">
-          <button class="btn btn-ghost" onclick="wizardNext()" data-i18n="wizard.skip">Skip</button>
-          <button class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
-        </div>
+        <button type="button" class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
+        <button type="button" class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
       </div>
     </div>
 
-    <!-- Step 5: Retired job sources -->
-    <div class="wizard-step" data-step="4">
-      <h2 data-i18n="retired.title">LinkedIn and Indeed retired</h2>
-      <p class="subtitle" role="note" data-i18n="retired.notice">AutoApply no longer searches or applies on LinkedIn or Indeed. Company career sites will replace them.</p>
-      <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <button class="btn btn-primary" onclick="wizardNext()" data-i18n="wizard.next">Next</button>
-      </div>
-    </div>
-
-    <!-- Step 6: Done -->
-    <div class="wizard-step" data-step="5">
-      <h2 style="color:var(--success);" data-i18n="wizard.done_title">You're All Set!</h2>
+    <!-- Step 4: Done -->
+    <div class="wizard-step" data-step="3">
+      <h2 tabindex="-1" style="color:var(--success);" data-i18n="wizard.done_title">Check and finish</h2>
       <p class="subtitle" data-i18n="wizard.done_subtitle">
-        AutoApply is configured and ready to help you land your next role. Here's a summary:
+        This is what will be saved.
       </p>
       <div id="wizard-summary" class="card" style="font-size:.9rem; line-height:1.8; margin-bottom:8px;"></div>
+      <p id="wizard-error" class="wizard-error" role="alert"></p>
       <div class="wizard-nav">
-        <button class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
-        <button class="btn btn-success btn-lg" onclick="wizardFinish()" data-i18n="wizard.finish">Go to Dashboard</button>
+        <button type="button" class="btn btn-ghost" onclick="wizardPrev()" data-i18n="wizard.back">Back</button>
+        <button type="button" class="btn btn-success btn-lg" id="wizard-finish" onclick="wizardFinish()" data-i18n="wizard.finish">Save and start</button>
       </div>
     </div>
   </div>
@@ -293,29 +173,20 @@
 <!-- ════════════════════════════════════════════════════════════════
      NAVBAR
      ════════════════════════════════════════════════════════════════ -->
-<nav id="navbar" class="hidden" aria-label="Main navigation">
+<nav id="navbar" class="hidden" data-i18n-aria-label="common.nav.label" aria-label="Main navigation">
   <div class="logo" aria-hidden="true">Auto<span>Apply</span></div>
   <div class="nav-menu">
-    <ul class="nav-tabs" role="tablist">
-      <li role="presentation"><a role="tab" class="active" data-screen="dashboard" aria-selected="true" tabindex="0" data-i18n="nav.dashboard">Dashboard</a></li>
-      <li role="presentation"><a role="tab" data-screen="watchlist" aria-selected="false" tabindex="-1" data-i18n="common.nav.watchlist">Companies</a></li>
-      <li role="presentation"><a role="tab" data-screen="postings" aria-selected="false" tabindex="-1" data-i18n="common.nav.postings">Postings</a></li>
-      <li role="presentation"><a role="tab" data-screen="needs-answer" aria-selected="false" tabindex="-1" data-i18n="common.nav.needs_answer">Needs answers</a></li>
-      <li role="presentation"><a role="tab" data-screen="stored-info" aria-selected="false" tabindex="-1" data-i18n="common.nav.stored_info">Stored info</a></li>
-      <li role="presentation"><a role="tab" data-screen="resume" aria-selected="false" tabindex="-1" data-i18n="common.nav.resume">Resume</a></li>
-      <li role="presentation"><a role="tab" data-screen="queue" aria-selected="false" tabindex="-1" data-i18n="common.nav.queue">Apply queue</a></li>
-      <li role="presentation"><a role="tab" data-screen="applications" aria-selected="false" tabindex="-1" data-i18n="nav.applications">Applications</a></li>
-      <li role="presentation"><a role="tab" data-screen="settings" aria-selected="false" tabindex="-1" data-i18n="nav.settings">Settings</a></li>
+    <ul class="nav-tabs" role="tablist" data-i18n-aria-label="common.nav.label" aria-label="Main navigation">
+      <li role="presentation"><a role="tab" class="active" data-screen="dashboard" aria-selected="true" tabindex="0" data-i18n="nav.dashboard">Home</a></li>
+      <li role="presentation"><a role="tab" data-screen="postings" aria-selected="false" tabindex="-1" data-i18n="common.nav.postings">Jobs</a></li>
+      <li role="presentation"><a role="tab" data-screen="needs-answer" aria-selected="false" tabindex="-1" data-i18n="common.nav.needs_answer">Questions</a></li>
+      <li role="presentation"><a role="tab" data-screen="queue" aria-selected="false" tabindex="-1" data-i18n="common.nav.queue">Apply</a></li>
+      <li role="presentation"><a role="tab" data-screen="applications" aria-selected="false" tabindex="-1" data-i18n="nav.applications">Applied</a></li>
+      <li role="presentation"><a role="tab" data-screen="stored-info" aria-selected="false" tabindex="-1" data-i18n="common.nav.stored_info">My info</a></li>
     </ul>
-    <div class="nav-more">
-      <button type="button" id="nav-more-btn" aria-expanded="false" aria-controls="nav-more-list"><span data-i18n="common.nav.more">More</span> <span aria-hidden="true">&#9662;</span></button>
-      <ul id="nav-more-list" class="nav-more-list hidden">
-        <li><a href="#screen-signin" data-screen="signin" data-i18n="common.nav.signin">Sign-ins</a></li>
-        <li><a href="#screen-analytics" data-screen="analytics" data-i18n="nav.analytics">Analytics</a></li>
-      </ul>
-    </div>
   </div>
   <div class="nav-right">
+    <button type="button" id="nav-settings" data-screen="settings"><span aria-hidden="true">&#9881;&#xFE0E;</span> <span data-i18n="nav.settings">Settings</span></button>
   </div>
 </nav>
 
@@ -324,9 +195,14 @@
      ════════════════════════════════════════════════════════════════ -->
 <main class="main-content hidden" id="app-screens" role="main">
 
+  <!-- The two views of a tab, filled by navigation.js -->
+  <div class="view-switch hidden" id="view-switch" role="tablist"></div>
+
   <!-- DASHBOARD -->
-  <div class="screen" id="screen-dashboard">
+  <div class="screen" id="screen-dashboard" role="tabpanel" aria-labelledby="screen-dashboard-title">
+    <h2 id="screen-dashboard-title" data-i18n="nav.dashboard">Home</h2>
     <p class="sr-only" id="screen-dashboard-status" role="status" aria-live="polite"></p>
+    <p class="screen-intro" data-i18n="dashboard.intro">What to do next, and what is waiting for you.</p>
     <div id="dashboard-root"></div>
     <div id="monitor-control-root"></div>
   </div>
@@ -335,7 +211,7 @@
   <div class="screen hidden" id="screen-resume" role="tabpanel" aria-labelledby="screen-resume-title">
     <h2 id="screen-resume-title" data-i18n="common.nav.resume">Resume</h2>
     <p class="sr-only" id="screen-resume-status" role="status" aria-live="polite"></p>
-    <p class="text-muted" data-i18n="resume.intro">This file is attached to every application, exactly as you upload it. The app never writes or changes it.</p>
+    <p class="screen-intro" data-i18n="resume.intro">This file is attached to every application, exactly as you upload it. The app never writes or changes it.</p>
     <div id="resume-root"></div>
   </div>
 
@@ -343,14 +219,16 @@
   <div class="screen hidden" id="screen-watchlist" role="tabpanel" aria-labelledby="screen-watchlist-title">
     <h2 id="screen-watchlist-title" data-i18n="common.nav.watchlist">Companies</h2>
     <p class="sr-only" id="screen-watchlist-status" role="status" aria-live="polite"></p>
+    <p class="screen-intro" data-i18n="watchlist.intro">The app checks these companies' career sites for new jobs.</p>
     <div id="watchlist-root"></div>
     <div id="platform-split-root"></div>
   </div>
 
   <!-- POSTINGS -->
   <div class="screen hidden" id="screen-postings" role="tabpanel" aria-labelledby="screen-postings-title">
-    <h2 id="screen-postings-title" data-i18n="common.nav.postings">Postings</h2>
+    <h2 id="screen-postings-title" data-i18n="common.nav.postings">Jobs</h2>
     <p class="sr-only" id="screen-postings-status" role="status" aria-live="polite"></p>
+    <p class="screen-intro" data-i18n="postings.intro">Open jobs at the companies you watch, newest first.</p>
     <details class="card job-preferences" id="job-preferences">
       <summary data-i18n="postings.prefs.title">Which jobs match</summary>
       <p class="form-hint" data-i18n="postings.prefs.intro">Every job is scored against these. The filters below then narrow the matching jobs.</p>
@@ -370,7 +248,7 @@
               <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','UX Designer')">UX Designer</button>
               <button type="button" class="tag-suggestion" onclick="addTag('set-titles-tags','DevOps Engineer')">DevOps Engineer</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_titles">Add each job title you want. Postings are matched against all of them.</div>
+            <div class="form-hint" data-i18n="form.hint_titles">Add each job title you want. Jobs are matched against all of them.</div>
           </div>
         </div>
         <div class="form-group">
@@ -388,7 +266,7 @@
               <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','Austin, TX')">Austin, TX</button>
               <button type="button" class="tag-suggestion" onclick="addTag('set-locations-tags','Seattle, WA')">Seattle, WA</button>
             </div>
-            <div class="form-hint" data-i18n="form.hint_locations">Add cities or "Remote". Postings are matched against all locations.</div>
+            <div class="form-hint" data-i18n="form.hint_locations">Add cities or "Remote". Jobs are matched against all locations.</div>
           </div>
         </div>
         <div class="flex items-center gap-md">
@@ -429,13 +307,13 @@
               <div class="tag-input-wrap" id="set-blacklist-tags" data-keep-commas data-placeholder="e.g. Example Corp"></div>
               <button type="button" class="tag-add-btn" onclick="addTagFromInput('set-blacklist-tags')" data-i18n="button.add_tag">Add</button>
             </div>
-            <div class="form-hint" id="set-blacklist-hint" data-i18n="settings.hint_company_blacklist">Postings from companies with these names are never matched. Press Enter to add a name.</div>
+            <div class="form-hint" id="set-blacklist-hint" data-i18n="settings.hint_company_blacklist">Jobs at companies with these names are never matched. Press Enter to add a name.</div>
           </div>
         </div>
         <div class="form-group">
           <label for="set-min-score" data-i18n="settings.min_score">Minimum Match Score</label>
           <input type="number" class="form-control" id="set-min-score" min="0" max="100" step="1" aria-describedby="set-min-score-hint" style="max-width:220px">
-          <div class="form-hint" id="set-min-score-hint" data-i18n="settings.hint_min_score">From 0 to 100. Only postings that score at least this are listed and queued.</div>
+          <div class="form-hint" id="set-min-score-hint" data-i18n="settings.hint_min_score">From 0 to 100. Only jobs that score at least this are listed and queued.</div>
         </div>
         <div>
           <button type="button" class="btn btn-success" id="job-preferences-save" data-i18n="postings.prefs.save">Save</button>
@@ -448,7 +326,7 @@
 
   <!-- NEEDS ANSWERS -->
   <div class="screen hidden" id="screen-needs-answer" role="tabpanel" aria-labelledby="screen-needs-answer-title">
-    <h2 id="screen-needs-answer-title" data-i18n="common.nav.needs_answer">Needs answers</h2>
+    <h2 id="screen-needs-answer-title" data-i18n="common.nav.needs_answer">Questions</h2>
     <p class="sr-only" id="screen-needs-answer-status" role="status" aria-live="polite"></p>
     <div id="needs-answer-root"></div>
     <div id="legal-approvals-root"></div>
@@ -456,39 +334,34 @@
 
   <!-- STORED INFO -->
   <div class="screen hidden" id="screen-stored-info" role="tabpanel" aria-labelledby="screen-stored-info-title">
-    <h2 id="screen-stored-info-title" data-i18n="common.nav.stored_info">Stored info</h2>
+    <h2 id="screen-stored-info-title" data-i18n="common.nav.stored_info">My info</h2>
     <p class="sr-only" id="screen-stored-info-status" role="status" aria-live="polite"></p>
     <div id="stored-info-root"></div>
   </div>
 
   <!-- APPLY QUEUE -->
   <div class="screen hidden" id="screen-queue" role="tabpanel" aria-labelledby="screen-queue-title">
-    <h2 id="screen-queue-title" data-i18n="common.nav.queue">Apply queue</h2>
+    <h2 id="screen-queue-title" data-i18n="common.nav.queue">Apply</h2>
     <p class="sr-only" id="screen-queue-status" role="status" aria-live="polite"></p>
+    <p class="screen-intro" data-i18n="ready-queue.intro">Jobs with all questions answered. Open one, check the form and submit it yourself. Nothing is sent without you.</p>
     <div id="ready-queue-root"></div>
-    <div id="needs-signin-root"></div>
-  </div>
-
-  <!-- SIGN-INS -->
-  <div class="screen hidden" id="screen-signin" role="tabpanel" aria-labelledby="screen-signin-title">
-    <h2 id="screen-signin-title" data-i18n="common.nav.signin">Sign-ins</h2>
-    <p class="sr-only" id="screen-signin-status" role="status" aria-live="polite"></p>
-    <div id="signin-panel-root"></div>
   </div>
 
   <!-- APPLICATIONS -->
-  <div class="screen hidden" id="screen-applications">
+  <div class="screen hidden" id="screen-applications" role="tabpanel" aria-labelledby="screen-applications-title">
+    <h2 id="screen-applications-title" data-i18n="nav.applications">Applied</h2>
+    <p class="screen-intro" data-i18n="applications.intro">Your applications. Change the status when an employer answers; click a row for details.</p>
     <div class="card" style="margin-bottom:20px">
       <div class="filter-bar">
         <select class="form-control" id="filter-status" onchange="loadApplications()" aria-label="Filter by status">
           <option value="" data-i18n="dashboard.all_statuses">All Statuses</option>
-          <option value="applied">Applied</option>
-          <option value="interview">Interview</option>
-          <option value="rejected">Rejected</option>
-          <option value="offer">Offer</option>
-          <option value="withdrawn">Withdrawn</option>
-          <option value="error">Error</option>
-          <option value="manual_required">Manual Required</option>
+          <option value="applied" data-i18n="status.applied">Applied</option>
+          <option value="interview" data-i18n="status.interview">Interview</option>
+          <option value="rejected" data-i18n="status.rejected">Rejected</option>
+          <option value="offer" data-i18n="status.offer">Offer</option>
+          <option value="withdrawn" data-i18n="status.withdrawn">Withdrawn</option>
+          <option value="error" data-i18n="status.error">Error</option>
+          <option value="manual_required" data-i18n="status.manual_required">Manual Required</option>
           <option value="failed" data-i18n="status.failed">Failed</option>
           <option value="unknown" data-i18n="status.unknown">Unknown</option>
         </select>
@@ -522,12 +395,11 @@
               <th scope="col" data-i18n="applications.col_status">Status</th>
               <th scope="col" data-i18n="applications.col_applied">Applied</th>
               <th scope="col" data-i18n="applications.col_resume">Resume</th>
-              <th scope="col" data-i18n="applications.col_cover_letter">Cover Letter</th>
               <th scope="col" data-i18n="applications.col_notes">Notes</th>
             </tr>
           </thead>
           <tbody id="applications-body">
-            <tr><td colspan="9" class="text-center text-dim" style="padding:40px 0;" data-i18n="applications.loading_applications">Loading applications...</td></tr>
+            <tr><td colspan="8" class="text-center text-dim" style="padding:40px 0;" data-i18n="applications.loading_applications">Loading applications...</td></tr>
           </tbody>
         </table>
       </div>
@@ -535,405 +407,10 @@
     </div>
   </div>
 
-  <!-- PROFILE -->
-  <div class="screen hidden" id="screen-profile">
-    <div class="flex justify-between items-center" style="margin-bottom:20px;">
-      <h2 data-i18n="profile.screen_title">Experience Files</h2>
-      <div class="flex items-center gap-md">
-        <span class="flex items-center gap-sm" id="profile-ai-indicator" role="status" aria-live="polite">
-          <span class="dot dot-gray" aria-hidden="true"></span>
-          <span style="font-size:.85rem;">AI</span>
-        </span>
-        <button class="btn btn-primary btn-sm" onclick="showFileModal()" data-i18n="button.new_file">+ New File</button>
-      </div>
-    </div>
-    <div class="file-grid" id="profile-file-grid">
-      <div class="text-center text-dim" style="padding:40px 0; grid-column: 1/-1;" data-i18n="profile.loading">Loading files...</div>
-    </div>
-  </div>
-
-  <!-- ANALYTICS -->
-  <div class="screen hidden" id="screen-analytics">
-    <h2 data-i18n="analytics.screen_title">Analytics</h2>
-
-    <!-- Summary Cards (FR-090) -->
-    <div class="analytics-summary-cards" id="analytics-summary" role="region" aria-label="Summary metrics">
-      <div class="summary-card">
-        <div class="summary-value" id="summary-total">—</div>
-        <div class="summary-label" data-i18n="analytics.summary_total">Total Applications</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-value" id="summary-interview-rate">—</div>
-        <div class="summary-label" data-i18n="analytics.summary_interview_rate">Interview Rate</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-value" id="summary-avg-score">—</div>
-        <div class="summary-label" data-i18n="analytics.summary_avg_score">Avg Match Score</div>
-      </div>
-      <div class="summary-card">
-        <div class="summary-value" id="summary-this-week">—</div>
-        <div class="summary-label" data-i18n="analytics.summary_this_week">This Week</div>
-      </div>
-    </div>
-
-    <!-- Period Selector (FR-100) -->
-    <div class="analytics-period-selector" role="group" aria-label="Time period">
-      <button class="period-btn" data-days="7" data-i18n="analytics.period_7d" onclick="window.switchAnalyticsPeriod(7)">7d</button>
-      <button class="period-btn active" data-days="30" data-i18n="analytics.period_30d" onclick="window.switchAnalyticsPeriod(30)">30d</button>
-      <button class="period-btn" data-days="90" data-i18n="analytics.period_90d" onclick="window.switchAnalyticsPeriod(90)">90d</button>
-      <button class="period-btn" data-days="0" data-i18n="analytics.period_all" onclick="window.switchAnalyticsPeriod(0)">All</button>
-    </div>
-
-    <!-- Trend Chart (FR-091) -->
-    <div class="card" style="margin-bottom:20px">
-      <h3 style="margin-bottom:16px;" data-i18n="analytics.chart_daily_title">Applications Over Time</h3>
-      <div class="chart-container"><canvas id="chart-daily"></canvas></div>
-    </div>
-
-    <!-- Funnel + Platform Table (FR-092, FR-093) -->
-    <div class="analytics-grid">
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.funnel_title">Conversion Funnel</h3>
-        <div class="chart-container"><canvas id="chart-funnel"></canvas></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.platform_title">Platform Performance</h3>
-        <div id="platform-table-container"></div>
-      </div>
-    </div>
-
-    <!-- Score Distribution + Weekly Summary (FR-095, FR-096) -->
-    <div class="analytics-grid">
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.score_title">Score Distribution</h3>
-        <div class="chart-container"><canvas id="chart-score"></canvas></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.weekly_title">Weekly Summary</h3>
-        <div id="weekly-summary-container"></div>
-      </div>
-    </div>
-
-    <!-- Top Companies + Response Times (FR-097, FR-098) -->
-    <div class="analytics-grid">
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.companies_title">Top Companies</h3>
-        <div id="top-companies-container"></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-bottom:16px;" data-i18n="analytics.response_title">Response Times</h3>
-        <div id="response-times-container"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- RESUME LIBRARY -->
-  <div class="screen hidden" id="screen-resumes" role="tabpanel" aria-label="Resume Library">
-    <h2 data-i18n="resumes.title">Resume Library</h2>
-
-    <!-- Metrics summary cards -->
-    <div class="resume-metrics-cards" id="resume-metrics" role="region" aria-label="Resume effectiveness metrics">
-    </div>
-
-    <!-- Search + controls -->
-    <div class="resume-library-controls">
-      <input type="text" id="resume-search" class="form-input"
-             data-i18n-placeholder="resumes.search_placeholder"
-             placeholder="Search by company or job title..."
-             aria-label="Search resumes">
-      <select id="resume-sort" class="form-input" aria-label="Sort resumes">
-        <option value="created_at" data-i18n="resumes.col_date">Date</option>
-        <option value="company" data-i18n="resumes.col_company">Company</option>
-        <option value="match_score" data-i18n="resumes.col_score">Score</option>
-        <option value="is_favorite" data-i18n="resumes.sort_favorites">Favorites first</option>
-      </select>
-      <button type="button" id="resume-compare-btn" class="btn btn-secondary" disabled
-              onclick="compareSelected()" data-i18n="resumes.compare">Compare</button>
-      <span id="resume-compare-info" class="text-muted" aria-live="polite"></span>
-    </div>
-
-    <!-- Resume list -->
-    <div id="resume-list" role="region" aria-label="Resume versions list" aria-live="polite">
-    </div>
-
-    <!-- Comparison overlay -->
-    <div id="resume-compare-overlay" class="resume-detail-overlay hidden" role="dialog" aria-label="Resume comparison">
-      <div class="resume-detail-header">
-        <button type="button" class="btn btn-secondary" onclick="closeCompareView()"
-                data-i18n="resumes.back_to_library">Back to Library</button>
-        <h3 data-i18n="resumes.compare_title">Resume Comparison</h3>
-      </div>
-      <div class="diff-legend" role="region" aria-label="Diff legend">
-        <span class="diff-label diff-added-label" data-i18n="resumes.diff_added">Added</span>
-        <span class="diff-label diff-removed-label" data-i18n="resumes.diff_removed">Removed</span>
-        <span class="diff-label diff-unchanged-label" data-i18n="resumes.diff_unchanged">Unchanged</span>
-      </div>
-      <div id="resume-compare-content" class="resume-compare-grid">
-      </div>
-    </div>
-
-    <!-- Pagination -->
-    <div id="resume-pagination" class="resume-pagination" role="navigation" aria-label="Resume list pagination">
-    </div>
-
-    <!-- Detail overlay (hidden by default) -->
-    <div id="resume-detail-overlay" class="resume-detail-overlay hidden" role="dialog" aria-label="Resume detail">
-      <div class="resume-detail-header">
-        <button type="button" class="btn btn-secondary" onclick="closeResumeDetail()"
-                data-i18n="resumes.back_to_library">Back to Library</button>
-      </div>
-      <div id="resume-detail-content" class="resume-detail-body">
-      </div>
-    </div>
-  </div>
-
-  <!-- KNOWLEDGE BASE -->
-  <div class="screen hidden" id="screen-knowledge-base" role="tabpanel" aria-label="Knowledge Base">
-    <h2 data-i18n="kb.title">Knowledge Base</h2>
-
-    <!-- Stats cards -->
-    <div id="kb-stats" class="kb-stats-grid" role="region" aria-label="Knowledge Base statistics" aria-live="polite"></div>
-
-    <!-- Tools row: ATS + Resume Assembly side by side -->
-    <div class="kb-tools-grid">
-      <div class="card">
-        <h3 data-i18n="ats.title">ATS Compatibility Score</h3>
-        <div class="kb-tool-form">
-          <label data-i18n="ats.platform_label">ATS Platform
-            <select id="kb-ats-platform" class="form-input" aria-label="ATS platform profile">
-              <option value="default" data-i18n="ats.platform_default">Default (Balanced)</option>
-              <option value="greenhouse">Greenhouse</option>
-              <option value="lever">Lever</option>
-              <option value="workday">Workday</option>
-              <option value="ashby">Ashby</option>
-              <option value="icims">iCIMS</option>
-              <option value="taleo">Taleo</option>
-            </select>
-          </label>
-          <label>Job Description
-            <textarea id="kb-ats-jd" class="form-input" rows="3"
-                      placeholder="Paste a job description..."
-                      aria-label="Job description for ATS scoring"></textarea>
-          </label>
-          <div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="analyzeATS()"
-                    data-i18n="ats.analyze_btn">Analyze</button>
-            <span id="kb-ats-status" aria-live="polite"></span>
-          </div>
-          <div id="kb-ats-result" role="region" aria-label="ATS scoring results" aria-live="polite"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 data-i18n="reuse.settings_title">Smart Resume Assembly</h3>
-        <p style="font-size:0.85em; color:var(--text-muted); margin-bottom:8px;">
-          AI generates a tailored resume using only your Knowledge Base data. No information is invented.
-        </p>
-        <div class="kb-tool-form">
-          <label>Job Description
-            <textarea id="kb-preview-jd" class="form-input" rows="3"
-                      placeholder="Paste a job description to generate a tailored resume..."
-                      aria-label="Job description for resume generation"></textarea>
-          </label>
-          <div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="previewKBResume()">Generate Resume</button>
-            <span id="kb-preview-status" aria-live="polite"></span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Preview overlay -->
-    <div id="kb-preview-overlay" class="resume-detail-overlay hidden" role="dialog" aria-label="Resume preview">
-      <div class="kb-preview-content resume-detail-body"></div>
-    </div>
-
-    <!-- Bottom row: Resume Builder + Documents side by side -->
-    <div class="kb-bottom-grid">
-      <div class="card">
-        <h3 data-i18n="builder.title">Resume Builder</h3>
-        <p class="text-muted" data-i18n="builder.desc">Drag and drop KB entries to manually build a custom resume.</p>
-        <button type="button" class="btn btn-primary btn-sm" onclick="openResumeBuilder()"
-                data-i18n="builder.open_btn" aria-label="Open Resume Builder">Open Resume Builder</button>
-      </div>
-      <div class="card">
-        <h3>Uploaded Documents</h3>
-        <div class="kb-toolbar-upload" style="margin-bottom:12px;">
-          <input type="file" id="kb-upload-input" accept=".pdf,.docx,.txt,.md"
-                 aria-label="Choose document to upload" class="form-input">
-          <button type="button" class="btn btn-primary" onclick="uploadKBDocument()"
-                  data-i18n="kb.upload_title">Upload</button>
-          <div id="kb-upload-status" class="kb-upload-status" aria-live="polite"></div>
-        </div>
-        <div id="kb-documents-list" role="region" aria-label="Uploaded documents list"></div>
-      </div>
-    </div>
-
-    <!-- KB Entries Database -->
-    <div class="kb-toolbar">
-      <div></div>
-      <div class="kb-toolbar-filter">
-        <select id="kb-filter-category" class="form-input"
-                onchange="filterKBCategory(this.value)"
-                aria-label="Filter by category">
-          <option value="all" data-i18n="kb.filter_all">All Categories</option>
-          <option value="experience" data-i18n="kb.category_experience">Experience</option>
-          <option value="skill" data-i18n="kb.category_skill">Skills</option>
-          <option value="education" data-i18n="kb.category_education">Education</option>
-          <option value="project" data-i18n="kb.category_project">Projects</option>
-          <option value="certification" data-i18n="kb.category_certification">Certifications</option>
-          <option value="summary" data-i18n="kb.category_summary">Summary</option>
-        </select>
-        <input type="text" id="kb-search-input" class="form-input"
-               placeholder="Search entries..." aria-label="Search KB entries"
-               oninput="searchKB(this.value)">
-      </div>
-    </div>
-
-    <div id="kb-entries-list" role="region" aria-label="Knowledge Base entries" aria-live="polite">
-    </div>
-
-    <div id="kb-pagination" class="resume-pagination" role="navigation" aria-label="KB entries pagination">
-    </div>
-
-    <div id="kb-edit-overlay" class="resume-detail-overlay hidden" role="dialog" aria-label="Edit KB entry">
-      <div class="kb-edit-content resume-detail-body"></div>
-    </div>
-
-    <!-- Resume Builder Overlay -->
-    <div id="rb-overlay" class="resume-detail-overlay hidden" role="dialog" aria-modal="true" aria-label="Resume Builder">
-      <div class="rb-container">
-        <div class="rb-header">
-          <h2 data-i18n="builder.title">Resume Builder</h2>
-          <button type="button" class="btn btn-secondary" onclick="closeResumeBuilder()" aria-label="Close builder">&times;</button>
-        </div>
-
-        <div class="rb-layout">
-          <!-- Left panel: KB entries -->
-          <div class="rb-left-panel">
-            <h3 data-i18n="builder.kb_panel_title">Knowledge Base Entries</h3>
-            <div class="flex-row gap-sm" style="margin-bottom:8px;">
-              <select id="rb-kb-category" class="form-input" style="max-width:150px;" aria-label="Filter by category">
-                <option value="" data-i18n="kb.filter_all">All Categories</option>
-                <option value="experience" data-i18n="kb.category_experience">Experience</option>
-                <option value="skill" data-i18n="kb.category_skill">Skills</option>
-                <option value="education" data-i18n="kb.category_education">Education</option>
-                <option value="project" data-i18n="kb.category_project">Projects</option>
-                <option value="certification" data-i18n="kb.category_certification">Certifications</option>
-                <option value="summary" data-i18n="kb.category_summary">Summary</option>
-              </select>
-              <input type="text" id="rb-kb-search" class="form-input" placeholder="Search..." aria-label="Search KB entries">
-            </div>
-            <div id="rb-kb-entries" class="rb-entries-list" role="listbox" aria-label="Available KB entries"></div>
-          </div>
-
-          <!-- Right panel: Resume sections -->
-          <div class="rb-right-panel">
-            <h3 data-i18n="builder.resume_panel_title">Your Resume</h3>
-            <div class="rb-sections">
-              <div class="rb-section" data-section="summary">
-                <h4 data-i18n="kb.category_summary">Summary</h4>
-                <div id="rb-drop-summary" class="rb-drop-zone" data-section="summary" role="list" aria-label="Summary entries drop zone">
-                  <p class="text-muted rb-drop-placeholder" data-i18n="builder.drop_here">Drop entries here</p>
-                </div>
-              </div>
-              <div class="rb-section" data-section="experience">
-                <h4 data-i18n="kb.category_experience">Experience</h4>
-                <div id="rb-drop-experience" class="rb-drop-zone" data-section="experience" role="list" aria-label="Experience entries drop zone">
-                  <p class="text-muted rb-drop-placeholder" data-i18n="builder.drop_here">Drop entries here</p>
-                </div>
-              </div>
-              <div class="rb-section" data-section="skill">
-                <h4 data-i18n="kb.category_skill">Skills</h4>
-                <div id="rb-drop-skill" class="rb-drop-zone" data-section="skill" role="list" aria-label="Skills entries drop zone">
-                  <p class="text-muted rb-drop-placeholder" data-i18n="builder.drop_here">Drop entries here</p>
-                </div>
-              </div>
-              <div class="rb-section" data-section="education">
-                <h4 data-i18n="kb.category_education">Education</h4>
-                <div id="rb-drop-education" class="rb-drop-zone" data-section="education" role="list" aria-label="Education entries drop zone">
-                  <p class="text-muted rb-drop-placeholder" data-i18n="builder.drop_here">Drop entries here</p>
-                </div>
-              </div>
-              <div class="rb-section" data-section="project">
-                <h4 data-i18n="kb.category_project">Projects</h4>
-                <div id="rb-drop-project" class="rb-drop-zone" data-section="project" role="list" aria-label="Project entries drop zone">
-                  <p class="text-muted rb-drop-placeholder" data-i18n="builder.drop_here">Drop entries here</p>
-                </div>
-              </div>
-              <div class="rb-section" data-section="certification">
-                <h4 data-i18n="kb.category_certification">Certifications</h4>
-                <div id="rb-drop-certification" class="rb-drop-zone" data-section="certification" role="list" aria-label="Certification entries drop zone">
-                  <p class="text-muted rb-drop-placeholder" data-i18n="builder.drop_here">Drop entries here</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Page indicator + controls -->
-            <div class="rb-controls">
-              <div class="rb-page-row">
-                <span id="rb-page-indicator" class="rb-page-indicator" aria-live="polite" data-i18n="builder.page_empty">No entries selected</span>
-                <label class="rb-toggle-label">
-                  <input type="checkbox" id="rb-one-page-toggle"> <span data-i18n="builder.one_page_mode">One-page mode</span>
-                </label>
-              </div>
-              <div class="flex-row gap-sm" style="margin-top:8px;">
-                <label>Template
-                  <select id="rb-template-select" class="form-input" style="max-width:150px;" aria-label="Resume template">
-                    <option value="jake" selected>Jake (Default)</option>
-                    <option value="classic">Classic</option>
-                    <option value="modern">Modern</option>
-                    <option value="academic">Academic</option>
-                    <option value="minimal">Minimal</option>
-                  </select>
-                </label>
-              </div>
-              <div class="flex-row gap-sm" style="margin-top:12px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary" onclick="previewBuilderResume()"
-                        data-i18n="builder.preview_btn">Preview PDF</button>
-                <button type="button" class="btn btn-secondary" onclick="document.getElementById('rb-autofill-section').classList.toggle('hidden')"
-                        data-i18n="builder.autofill_btn">Auto-Fill from JD</button>
-                <div style="display:flex; align-items:center; gap:6px;">
-                  <input type="text" id="rb-preset-name" class="form-input" style="max-width:200px;"
-                         placeholder="Preset name..." aria-label="Preset name">
-                  <button type="button" class="btn btn-secondary" onclick="savePreset()"
-                          data-i18n="builder.save_preset">Save Preset</button>
-                </div>
-                <span id="rb-preview-status" aria-live="polite"></span>
-              </div>
-            </div>
-
-            <!-- Auto-fill section (hidden by default) -->
-            <div id="rb-autofill-section" class="hidden" style="margin-top:12px;">
-              <textarea id="rb-autofill-jd" class="form-input" rows="3"
-                        placeholder="Paste a job description to auto-select best entries..."
-                        aria-label="Job description for auto-fill"></textarea>
-              <div style="margin-top:6px;">
-                <button type="button" class="btn btn-primary" onclick="autoFillFromJD()"
-                        data-i18n="builder.autofill_go">Auto-Fill</button>
-                <span id="rb-autofill-status" aria-live="polite"></span>
-              </div>
-            </div>
-
-            <!-- Preview iframe -->
-            <iframe id="rb-preview-iframe" class="hidden" style="width:100%; height:600px; margin-top:12px; border:1px solid var(--border);"
-                    title="Resume preview"></iframe>
-          </div>
-        </div>
-
-        <!-- Presets panel -->
-        <div class="rb-presets-panel" style="margin-top:16px;">
-          <h3 data-i18n="builder.presets_title">Saved Presets</h3>
-          <div id="rb-presets-list" role="list" aria-label="Saved resume presets"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- SETTINGS -->
   <div class="screen hidden" id="screen-settings">
     <h2 data-i18n="settings.screen_title">Settings</h2>
-    <p class="form-hint" style="margin:0 0 12px;" data-i18n="settings.moved">Your details and answers are on Stored info. Which jobs match is set on Postings.</p>
+    <p class="form-hint" style="margin:0 0 12px;" data-i18n="settings.moved">Your details and answers are under My info. Which jobs match is set under Jobs.</p>
     <div class="card">
       <div class="flex-col gap-lg">
         <h3 data-i18n="settings.section_language">Language</h3>
@@ -945,48 +422,12 @@
           </div>
         </div>
         <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
-        <h3 data-i18n="settings.section_ai_provider">AI Provider</h3>
-        <p style="font-size:.85rem;color:var(--text-dim);margin-bottom:12px;" data-i18n="settings.ai_description">Configure an LLM API to generate tailored resumes and cover letters. Your API key is stored locally and never shared.</p>
-        <div class="settings-grid">
-          <div class="form-group">
-            <label data-i18n="settings.label_provider">Provider</label>
-            <select class="form-control" id="set-llm-provider" onchange="onLLMProviderChange()">
-              <option value="">-- Select --</option>
-              <option value="anthropic">Anthropic (Claude)</option>
-              <option value="openai">OpenAI (GPT)</option>
-              <option value="google">Google (Gemini)</option>
-              <option value="deepseek">DeepSeek</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Model <span style="font-size:.75rem;color:var(--text-dim)">(optional, uses default if blank)</span></label>
-            <input type="text" class="form-control" id="set-llm-model" placeholder="e.g. claude-sonnet-4-20250514" data-i18n-placeholder="placeholder.model">
-          </div>
-        </div>
-        <div class="form-group">
-          <label data-i18n="settings.label_api_key">API Key</label>
-          <div style="display:flex;gap:8px;">
-            <input type="password" class="form-control" id="set-llm-api-key" placeholder="sk-..." data-i18n-placeholder="placeholder.api_key" style="flex:1;">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="validateLLMKey()" id="btn-validate-key" data-i18n="button.validate">Validate</button>
-          </div>
-          <span id="llm-key-status" style="font-size:.8rem;margin-top:4px;display:block;"></span>
-        </div>
-
-        <div class="form-group">
-          <label for="set-bio" data-i18n="form.bio">Bio</label>
-          <textarea class="form-control" id="set-bio" rows="3" aria-describedby="set-bio-hint"></textarea>
-          <div class="form-hint" id="set-bio-hint" data-i18n="settings.hint_bio">Used only when AI writes a resume.</div>
-        </div>
-        <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
         <h3 data-i18n="settings.section_monitoring">Checking for jobs</h3>
         <div class="form-group">
           <label for="set-polls-per-day" data-i18n="settings.polls_per_day">Checks per Day</label>
           <input type="number" class="form-control" id="set-polls-per-day" min="1" max="24" step="1" aria-describedby="set-polls-hint" style="max-width:220px">
-          <div class="form-hint" id="set-polls-hint" data-i18n="settings.hint_polls_per_day">How often each watched company is checked for postings, from 1 to 24.</div>
+          <div class="form-hint" id="set-polls-hint" data-i18n="settings.hint_polls_per_day">How often each watched company is checked for jobs, from 1 to 24.</div>
         </div>
-        <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
-        <h3 data-i18n="retired.title">LinkedIn and Indeed retired</h3>
-        <p role="note" style="color:var(--text-dim); font-size:.85rem; margin-bottom:12px;" data-i18n="retired.notice">AutoApply no longer searches or applies on LinkedIn or Indeed. Company career sites will replace them.</p>
 
         <div style="margin-top:12px;">
           <button class="btn btn-success" onclick="saveSettings()" data-i18n="button.save_settings">Save Settings</button>
@@ -1002,55 +443,12 @@
      MODALS
      ════════════════════════════════════════════════════════════════ -->
 
-<!-- Cover Letter Modal -->
-<div class="modal-overlay hidden" id="modal-cover-letter">
-  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-cl-title">
-    <button class="modal-close" onclick="closeModal('modal-cover-letter')" aria-label="Close dialog">&times;</button>
-    <h3 id="modal-cl-title" data-i18n="modal.cover_letter_title">Cover Letter</h3>
-    <div id="modal-cover-letter-content" style="white-space:pre-wrap; line-height:1.7; font-size:.92rem; color:var(--text);"></div>
-  </div>
-</div>
-
 <!-- Application Detail Modal -->
 <div class="modal-overlay hidden" id="modal-app-detail">
   <div class="modal-box" style="max-width:720px;" role="dialog" aria-modal="true" aria-label="Application details">
     <button class="modal-close" onclick="closeModal('modal-app-detail')" aria-label="Close dialog">&times;</button>
     <div id="app-detail-content">
       <div class="text-center text-dim" style="padding:30px;" data-i18n="modal.loading">Loading...</div>
-    </div>
-  </div>
-</div>
-
-<!-- File Edit Modal -->
-<div class="modal-overlay hidden" id="modal-file-edit">
-  <div class="modal-box" style="max-width:700px;" role="dialog" aria-modal="true" aria-labelledby="modal-file-title">
-    <button class="modal-close" onclick="closeModal('modal-file-edit')" aria-label="Close dialog">&times;</button>
-    <h3 id="modal-file-title" data-i18n="modal.new_file_title">New Experience File</h3>
-    <div class="flex-col gap-md">
-      <div class="form-group">
-        <label for="modal-file-name" data-i18n="form.filename">Filename</label>
-        <input type="text" class="form-control" id="modal-file-name" placeholder="e.g. work_experience.txt" data-i18n-placeholder="placeholder.filename">
-      </div>
-      <div class="form-group">
-        <label for="modal-file-content" data-i18n="form.content">Content</label>
-        <textarea class="form-control" id="modal-file-content" rows="14" placeholder="Enter your experience details..." data-i18n-placeholder="placeholder.file_content"></textarea>
-      </div>
-      <div class="flex gap-sm">
-        <button class="btn btn-success" onclick="saveFile()" data-i18n="button.save">Save</button>
-        <button class="btn btn-ghost" onclick="closeModal('modal-file-edit')" data-i18n="button.cancel">Cancel</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Delete Confirm Modal -->
-<div class="modal-overlay hidden" id="modal-confirm-delete">
-  <div class="modal-box" style="max-width:400px; text-align:center;" role="alertdialog" aria-modal="true" aria-labelledby="modal-delete-title" aria-describedby="modal-delete-desc">
-    <h3 id="modal-delete-title" data-i18n="modal.confirm_delete_title">Delete File?</h3>
-    <p class="text-dim" id="modal-delete-desc" style="margin:12px 0 24px;" data-i18n="modal.confirm_delete_desc">This action cannot be undone.</p>
-    <div class="flex gap-sm" style="justify-content:center;">
-      <button class="btn btn-danger" id="btn-confirm-delete" data-i18n="button.delete">Delete</button>
-      <button class="btn btn-ghost" onclick="closeModal('modal-confirm-delete')" data-i18n="button.cancel">Cancel</button>
     </div>
   </div>
 </div>

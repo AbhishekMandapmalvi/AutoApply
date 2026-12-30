@@ -3,12 +3,8 @@
 Requirement traceability:
     FR-006  Bot control endpoints
     FR-007  Application management endpoints
-    FR-008  Experience / profile file management
     FR-009  Configuration endpoints
-    FR-010  Analytics endpoints
     FR-011  Setup status endpoint
-    FR-018  AI provider detection
-    NFR-007 Path traversal security
     NFR-009 Error handler JSON responses
 """
 
@@ -63,7 +59,6 @@ def _make_config_payload() -> dict:
             "job_titles": ["Engineer"],
             "locations": ["NYC"],
         },
-        "bot": {},
     }
 
 
@@ -78,11 +73,9 @@ def app_client(tmp_path, monkeypatch):
     # Redirect data dir to tmp_path everywhere it is referenced
     monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
     monkeypatch.setattr("routes.applications.get_data_dir", lambda: tmp_path)
 
     # Create required directory structure
-    (tmp_path / "profile" / "experiences").mkdir(parents=True)
 
     # Write a minimal config so load_config() returns a valid AppConfig
     import json
@@ -99,9 +92,6 @@ def app_client(tmp_path, monkeypatch):
         "search_criteria": {
             "job_titles": ["Software Engineer"],
             "locations": ["Remote"],
-        },
-        "bot": {
-            "enabled_platforms": ["test-source"],
         },
     }
     (tmp_path / "config.json").write_text(json.dumps(minimal_config), encoding="utf-8")
@@ -178,21 +168,6 @@ class TestApplications:
         assert updated.status == "applied"
         assert updated.notes == "hello"
 
-    def test_get_cover_letter(self, app_client):
-        """AC-007-3: Retrieve cover letter text for an application."""
-        client, db, _tmp = app_client
-        app_id = insert_app(db, cover_letter_text="Custom letter")
-        resp = client.get(f"/api/applications/{app_id}/cover_letter")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["cover_letter_text"] == "Custom letter"
-
-    def test_get_cover_letter_not_found(self, app_client):
-        """AC-007-N1: Cover letter for non-existent application returns 404."""
-        client, _db, _tmp = app_client
-        resp = client.get("/api/applications/99999/cover_letter")
-        assert resp.status_code == 404
-
     def test_get_resume_not_found(self, app_client):
         """AC-007-N2: Resume for non-existent application returns 404."""
         client, _db, _tmp = app_client
@@ -223,154 +198,6 @@ class TestApplications:
         client, _db, _tmp = app_client
         resp = client.get("/api/applications/export")
         assert resp.status_code == 200
-
-
-# ===================================================================
-# FR-008 — Experience Files
-# ===================================================================
-
-
-class TestExperienceFiles:
-    """FR-008: CRUD for experience text files."""
-
-    def test_list_experiences_empty(self, app_client):
-        """FR-008: Empty experiences dir returns empty list."""
-        client, _db, _tmp = app_client
-        resp = client.get("/api/profile/experiences")
-        assert resp.status_code == 200
-        assert resp.get_json()["files"] == []
-
-    def test_list_experiences_with_files(self, app_client):
-        """AC-008-1: Lists .txt files from the experiences directory."""
-        client, _db, tmp = app_client
-        exp_dir = tmp / "profile" / "experiences"
-        (exp_dir / "work.txt").write_text("My work experience", encoding="utf-8")
-        resp = client.get("/api/profile/experiences")
-        data = resp.get_json()
-        assert len(data["files"]) == 1
-        assert data["files"][0]["name"] == "work.txt"
-        assert data["files"][0]["content"] == "My work experience"
-
-    def test_create_experience(self, app_client):
-        """AC-008-2: POST creates a new experience file."""
-        client, _db, tmp = app_client
-        resp = client.post(
-            "/api/profile/experiences",
-            data=json.dumps({"filename": "project.txt", "content": "Built a thing"}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 200
-        assert resp.get_json()["success"] is True
-        file_path = tmp / "profile" / "experiences" / "project.txt"
-        assert file_path.exists()
-        assert file_path.read_text(encoding="utf-8") == "Built a thing"
-
-    def test_update_experience(self, app_client):
-        """AC-008-3: PUT updates an existing experience file."""
-        client, _db, tmp = app_client
-        exp_dir = tmp / "profile" / "experiences"
-        (exp_dir / "work.txt").write_text("old content", encoding="utf-8")
-        resp = client.put(
-            "/api/profile/experiences/work.txt",
-            data=json.dumps({"content": "new content"}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 200
-        assert (exp_dir / "work.txt").read_text(encoding="utf-8") == "new content"
-
-    def test_update_experience_not_found(self, app_client):
-        """AC-008-N1: PUT on non-existent file returns 404."""
-        client, _db, _tmp = app_client
-        resp = client.put(
-            "/api/profile/experiences/nope.txt",
-            data=json.dumps({"content": "whatever"}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 404
-
-    def test_delete_experience(self, app_client):
-        """AC-008-4: DELETE removes the experience file."""
-        client, _db, tmp = app_client
-        exp_dir = tmp / "profile" / "experiences"
-        (exp_dir / "old.txt").write_text("bye", encoding="utf-8")
-        resp = client.delete("/api/profile/experiences/old.txt")
-        assert resp.status_code == 200
-        assert not (exp_dir / "old.txt").exists()
-
-    def test_delete_experience_not_found(self, app_client):
-        """AC-008-N2: DELETE on non-existent file returns 404."""
-        client, _db, _tmp = app_client
-        resp = client.delete("/api/profile/experiences/ghost.txt")
-        assert resp.status_code == 404
-
-    def test_profile_status(self, app_client):
-        """AC-008-5: Profile status returns file count and word count."""
-        client, _db, tmp = app_client
-        exp_dir = tmp / "profile" / "experiences"
-        (exp_dir / "a.txt").write_text("one two three", encoding="utf-8")
-        (exp_dir / "b.txt").write_text("four five", encoding="utf-8")
-        resp = client.get("/api/profile/status")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["file_count"] == 2
-        assert data["total_words"] == 5
-        assert "ai_available" in data
-
-
-# ===================================================================
-# NFR-007 — Path Traversal Security
-# ===================================================================
-
-
-class TestPathTraversalSecurity:
-    """NFR-007: Filename validation prevents path traversal."""
-
-    def test_create_experience_path_traversal_rejected(self, app_client):
-        """NFR-007: ../etc/passwd style traversal rejected on create."""
-        client, _db, _tmp = app_client
-        resp = client.post(
-            "/api/profile/experiences",
-            data=json.dumps({"filename": "../etc/passwd", "content": "pwned"}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 400
-
-    def test_create_experience_backslash_traversal_rejected(self, app_client):
-        """NFR-007: Backslash traversal rejected on create."""
-        client, _db, _tmp = app_client
-        resp = client.post(
-            "/api/profile/experiences",
-            data=json.dumps({"filename": "..\\secret.txt", "content": "pwned"}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 400
-
-    def test_create_experience_non_txt_rejected(self, app_client):
-        """NFR-007: Non-.txt extension rejected."""
-        client, _db, _tmp = app_client
-        resp = client.post(
-            "/api/profile/experiences",
-            data=json.dumps({"filename": "exploit.py", "content": "import os"}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 400
-
-    def test_update_experience_path_traversal_rejected(self, app_client):
-        """NFR-007: Traversal rejected on update."""
-        client, _db, _tmp = app_client
-        resp = client.put(
-            "/api/profile/experiences/..secret.txt",
-            data=json.dumps({"content": "pwned"}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 400
-
-    def test_delete_experience_path_traversal_rejected(self, app_client):
-        """NFR-007: Traversal rejected on delete."""
-        client, _db, _tmp = app_client
-        resp = client.delete("/api/profile/experiences/../../../etc/passwd")
-        # Flask may return 404 for the nested path OR 400 from validation
-        assert resp.status_code in (400, 404)
 
 
 # ===================================================================
@@ -437,104 +264,6 @@ class TestConfig:
 
 
 # ===================================================================
-# FR-010 — Analytics
-# ===================================================================
-
-
-class TestAnalytics:
-    """FR-010: Analytics summary and daily breakdown."""
-
-    def test_analytics_summary_empty(self, app_client):
-        """AC-010-1: Summary with no data returns zero total."""
-        client, _db, _tmp = app_client
-        resp = client.get("/api/analytics/summary")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["total"] == 0
-        assert data["by_status"] == {}
-        assert data["by_platform"] == {}
-
-    def test_analytics_summary_with_data(self, app_client):
-        """AC-010-1: Summary reflects inserted applications."""
-        client, db, _tmp = app_client
-        insert_app(db, external_id="a1", status="applied", platform="linkedin")
-        insert_app(db, external_id="a2", status="rejected", platform="indeed")
-        resp = client.get("/api/analytics/summary")
-        data = resp.get_json()
-        assert data["total"] == 2
-        assert data["by_status"]["applied"] == 1
-        assert data["by_platform"]["indeed"] == 1
-
-    def test_analytics_daily(self, app_client):
-        """AC-010-2: Daily analytics returns list (may be empty)."""
-        client, _db, _tmp = app_client
-        resp = client.get("/api/analytics/daily")
-        assert resp.status_code == 200
-        assert isinstance(resp.get_json(), list)
-
-    def test_analytics_daily_with_data(self, app_client):
-        """AC-010-2: Daily analytics includes today's applications."""
-        client, db, _tmp = app_client
-        insert_app(db, external_id="d1")
-        resp = client.get("/api/analytics/daily?days=1")
-        data = resp.get_json()
-        assert isinstance(data, list)
-        if data:  # Depending on timezone the row may land on today
-            assert "date" in data[0]
-            assert "count" in data[0]
-
-
-# ===================================================================
-# FR-051 — Feed Events
-# ===================================================================
-
-
-class TestFeedEvents:
-    """FR-051: Feed event API returns recent activity."""
-
-    def test_feed_empty(self, app_client):
-        """No events returns empty list."""
-        client, _db, _tmp = app_client
-        resp = client.get("/api/feed")
-        assert resp.status_code == 200
-        assert resp.get_json() == []
-
-    def test_feed_returns_saved_events(self, app_client):
-        """Saved feed events appear in API response."""
-        client, db, _tmp = app_client
-        db.save_feed_event(
-            event_type="APPLIED",
-            job_title="Software Engineer",
-            company="Acme Corp",
-            platform="linkedin",
-            message="Applied to Software Engineer at Acme Corp",
-        )
-        db.save_feed_event(
-            event_type="ERROR",
-            message="Search cycle error: timeout",
-        )
-        resp = client.get("/api/feed?limit=10")
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert len(data) == 2
-        types = {e["event_type"] for e in data}
-        assert "APPLIED" in types
-        assert "ERROR" in types
-        applied = next(e for e in data if e["event_type"] == "APPLIED")
-        assert applied["job_title"] == "Software Engineer"
-        assert applied["company"] == "Acme Corp"
-
-    def test_feed_limit_parameter(self, app_client):
-        """Limit parameter caps results."""
-        client, db, _tmp = app_client
-        for i in range(5):
-            db.save_feed_event(event_type="FOUND", job_title=f"Job {i}")
-        resp = client.get("/api/feed?limit=3")
-        data = resp.get_json()
-        assert len(data) == 3
-
-
-# ===================================================================
 # FR-011 — Setup
 # ===================================================================
 
@@ -553,7 +282,6 @@ class TestSetup:
         assert resp.status_code == 200
         data = resp.get_json()
         assert data["is_first_run"] is True
-        assert "ai_available" in data
 
     def test_setup_status_after_config(self, app_client):
         """AC-011-2: After saving config, is_first_run is False."""
@@ -564,29 +292,6 @@ class TestSetup:
         resp = client.get("/api/setup/status")
         data = resp.get_json()
         assert data["is_first_run"] is False
-
-
-# ===================================================================
-# FR-018 — AI Provider Detection
-# ===================================================================
-
-
-class TestAIDetection:
-    """FR-018: Check whether AI provider is configured."""
-
-    def test_ai_available_true(self, app_client, monkeypatch):
-        """AC-031-1: AI configured -> ai_available is True."""
-        client, _db, _tmp = app_client
-        monkeypatch.setattr("routes.config.check_ai_available", lambda: True)
-        resp = client.get("/api/setup/status")
-        assert resp.get_json()["ai_available"] is True
-
-    def test_ai_available_false(self, app_client, monkeypatch):
-        """AC-031-2: AI not configured -> ai_available is False."""
-        client, _db, _tmp = app_client
-        monkeypatch.setattr("routes.config.check_ai_available", lambda: False)
-        resp = client.get("/api/setup/status")
-        assert resp.get_json()["ai_available"] is False
 
 
 # ===================================================================

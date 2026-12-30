@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
 import sqlite3
@@ -14,8 +13,6 @@ from types import SimpleNamespace
 import pytest
 
 from applyflow.employer_page import is_employer_page
-from applyflow.evidence import ConfirmationDetector
-from applyflow.models import PageSignal
 from db.answers_store import AnswersStore
 from db.database import Database
 from tests.ui_harness import open_ui, show_screen, ui_browser, ui_page  # noqa: F401
@@ -130,16 +127,6 @@ def test_other_pages(url):
     assert not is_employer_page(url, ITEM)
 
 
-@pytest.mark.parametrize(("platform", "host"), [
-    ("ashby", "jobs.ashbyhq.com"), ("lever", "jobs.lever.co")])
-def test_a_host_shared_by_employers_needs_the_right_board_and_posting(platform, host):
-    item = SimpleNamespace(platform=platform, board_id="acme", external_id="J-1",
-                           apply_url=f"https://{host}/acme/J-1/apply")
-    assert is_employer_page(f"https://{host}/acme/j-1/thanks", item)
-    for path in ("other/J-1/apply", "acme/J-2/apply", "acme", ""):
-        assert not is_employer_page(f"https://{host}/{path}", item)
-
-
 def test_a_greenhouse_apply_url_does_not_open_other_boards():
     item = SimpleNamespace(platform="greenhouse", board_id="acme", external_id="42",
                            apply_url="https://job-boards.greenhouse.io/acme/jobs/42")
@@ -157,16 +144,13 @@ def test_third_party_scripts_are_pinned_by_hash():
         assert 'integrity="sha' in tag and 'crossorigin="anonymous"' in tag, tag
 
 
-def test_a_company_name_cannot_add_attributes_to_the_resume_library(ui_page):
-
+def test_a_company_name_cannot_add_attributes_to_the_applications_list(ui_page):
     name = 'x" onmouseover="window.__injected=1" data-injected="1'
-    item = {"id": 1, "company": name, "job_title": name, "created_at": "2026-01-01",
-            "match_score": 1, "is_favorite": False, "resume_pdf_exists": True}
-    listing = json.loads(json.dumps(
-        {"items": [item], "total_count": 1, "page": 1, "per_page": 50}))
-    open_ui(ui_page, {"GET /api/resumes": listing})
-    show_screen(ui_page, "resumes")
-    ui_page.wait_for_selector(".resume-compare-check")
+    item = {"id": 1, "company": name, "job_title": name, "platform": "lever", "notes": name,
+            "status": "applied", "match_score": 1, "resume_path": "r.pdf"}
+    open_ui(ui_page, {"GET /api/applications": [item]})
+    show_screen(ui_page, "applications")
+    ui_page.wait_for_selector("#applications-body [data-resume-id]")
 
     assert ui_page.locator("[data-injected]").count() == 0
     assert ui_page.locator("[onmouseover]").count() == 0
@@ -203,38 +187,3 @@ def test_a_careers_address_is_never_requested(target):
     Resolver(guard, frozenset({"greenhouse", "ashby", "lever"})).resolve(target)
 
     assert calls == []
-
-
-# -- a job description is not a confirmation --------------------------------------
-
-_DESCRIPTION = "<main><h1>Engineer</h1><p>About the role.</p><p>Thank you for applying!</p></main>"
-
-
-@pytest.mark.parametrize(("platform", "url"), [
-    ("lever", "https://jobs.lever.co/example/abc"),
-    ("ashby", "https://jobs.ashbyhq.com/example/abc"),
-    ("workday", "https://example.wd1.myworkdayjobs.com/en-US/Careers/job/Town/Engineer_R1"),
-    ("workday", "https://example.wd1.myworkdayjobs.com/Careers/details/Engineer_R1?q=x"),
-])
-def test_the_text_of_a_posting_page_does_not_mark_it_applied(ui_page, platform, url):  # noqa: F811
-    """These pages show no form, so a sentence in the description looked like success
-    as soon as the owner went back to read it."""
-    ui_page.route("**/*", lambda route: route.fulfill(body=_DESCRIPTION, content_type="text/html"))
-    ui_page.goto(url)
-
-    assert ConfirmationDetector().classify(ui_page, platform).signal == PageSignal.FORM_GONE
-
-
-@pytest.mark.parametrize(("platform", "url"), [
-    ("lever", "https://jobs.lever.co/example/abc/apply"),
-    ("lever", "https://jobs.lever.co/example/abc/thanks"),
-    ("ashby", "https://jobs.ashbyhq.com/example/abc/application"),
-    ("workday",
-     "https://example.wd1.myworkdayjobs.com/Careers/job/Town/Engineer_R1/apply/applyManually"),
-])
-def test_the_application_page_can_still_confirm(ui_page, platform, url):  # noqa: F811
-    ui_page.route("**/*", lambda route: route.fulfill(
-        body="<h2>Thank you for applying</h2>", content_type="text/html"))
-    ui_page.goto(url)
-
-    assert ConfirmationDetector().classify(ui_page, platform).signal == PageSignal.CONFIRMED

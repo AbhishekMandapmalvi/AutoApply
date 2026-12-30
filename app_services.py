@@ -19,10 +19,7 @@ from applyflow.browser_session import BrowserSession
 from applyflow.evidence import ConfirmationDetector, EvidenceStore
 from applyflow.gate import create_gate
 from applyflow.limits import ApplicationLimits
-from applyflow.needs_signin import NeedsSignin
 from applyflow.queue_service import QueueService
-from applyflow.session_report import SessionReport
-from applyflow.session_status import SessionStatusService
 from config import settings
 from core import filter as job_filter
 from core.clock import SystemClock
@@ -81,9 +78,6 @@ class Services:
     queue_store: QueueStore
     queue: QueueService
     answer_sheet: AnswerSheetService
-    sessions: SessionStatusService
-    needs_signin: NeedsSignin
-    session_report: SessionReport
     resolve_worker: Worker
     coverage_worker: Worker
     queue_worker: Worker
@@ -165,20 +159,16 @@ def build_services() -> Services:
     )
     browser = BrowserSession()
     queue_store = QueueStore(db_path)
-    sessions = SessionStatusService(db_path, browser, watchlist, guard, bus)
-    needs_signin = NeedsSignin(queue_store, sessions, bus)
     queue = QueueService(
         store=queue_store, postings=postings, watchlist=watchlist, coverage=coverage,
         coverage_store=coverage_store, legal=legal, resume=resume,
         applications=applications, evidence=evidence, detector=ConfirmationDetector(),
         browser=browser, guard=guard,
         preparers=_per_platform("applyflow.preparers.{}", "create_preparer"),
-        gate=create_gate(), bus=bus, clock=clock, needs_signin=needs_signin,
+        gate=create_gate(), bus=bus, clock=clock,
         human_check=_plugin("applyflow.human_check", "detect_human_check"),
-        apply_method=lambda platform: settings.apply_method(load(), platform),
+        apply_method=lambda: settings.apply_method(load()),
         app_can_fill=settings.app_can_fill,
-        has_question_reader=lambda platform: platform in coverage.question_readers,
-        signing_in=sessions.signing_in,
         limits=ApplicationLimits(db_path),
         learn=FirstAnswers(answers, coverage, bus).save,
     )
@@ -217,7 +207,6 @@ def build_services() -> Services:
         coverage_store=coverage_store, coverage=coverage, resume=resume,
         importer=AnswersImporter(answers, load), resolver=resolver, poller=poller,
         monitor=monitor, browser=browser, evidence=evidence, queue_store=queue_store,
-        queue=queue, answer_sheet=answer_sheet, sessions=sessions, needs_signin=needs_signin,
-        session_report=SessionReport(sessions, watchlist), resolve_worker=resolve_worker,
+        queue=queue, answer_sheet=answer_sheet, resolve_worker=resolve_worker,
         coverage_worker=coverage_worker, queue_worker=queue_worker, rescorer=rescorer,
     )

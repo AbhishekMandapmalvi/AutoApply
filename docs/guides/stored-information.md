@@ -1,6 +1,6 @@
-# Stored information
+# My info
 
-**Stored info** holds what the app may put into application forms. It is stored in the database
+**My info** holds what the app may put into application forms. It is stored in the database
 on your computer. Eligibility, legal and demographic answers, and salary expectation, are hidden
 until you choose **Reveal**.
 
@@ -22,7 +22,7 @@ Answer the short list at the top first. Most answers that forms ask for are work
 - What does not follow for certain is asked. Examples: sponsorship with an "Other work permit", and a
   company whose name is only similar to one on your list.
 - Questions that only some forms ask and that do not follow from your facts are under
-  **More questions some forms ask**. You can leave them until **Needs answers** asks.
+  **More questions some forms ask**. You can leave them until **Questions** asks.
 
 ## Your profile fills itself in
 
@@ -39,7 +39,7 @@ store. It skips empty fields and anything that looks like a password.
 - **Add** or **Add answer** creates one. An answer has a question, an answer type (text, single or
   multiple choice, yes or no, number, date), a category and optionally one **company** it applies
   to. A company answer wins over a general one.
-- **Needs answers** saves what you type there. It has a section per company. An answer to a question
+- **Questions** saves what you type there. It has a section per company. An answer to a question
   that only one company asks is saved for that company, unless you untick **Use this answer only for**.
   Its other jobs then use the same answer. **Saved answers** in each section can be changed or deleted
   at any time. Questions that suit every company are in the first section.
@@ -57,7 +57,7 @@ The app fills a question by itself only in these cases:
 3. **A wording you accepted** earlier as the same question.
 4. **A question many employers ask in their own words**, see below.
 
-Any other similar question is never filled. **Needs answers** asks "Is it the same question?" once.
+Any other similar question is never filled. **Questions** asks "Is it the same question?" once.
 
 Examples, with "How did you hear about this job?" stored as "A friend":
 
@@ -71,8 +71,8 @@ change the meaning.
 
 ## Asked once, used everywhere
 
-Employers word some questions differently. Choose a standard answer for these on **Stored info**, or
-when **Needs answers** asks; it is the same answer in both places. The app turns it into the wording of
+Employers word some questions differently. Choose a standard answer for these under **My info**, or
+when **Questions** asks; it is the same answer in both places. The app turns it into the wording of
 each form, if exactly one choice there means the same:
 
 - permission to work, and need for visa sponsorship: once per country, for the country you live in and
@@ -91,7 +91,7 @@ each form, if exactly one choice there means the same:
 - gender, race or ethnicity, veteran status, disability, sexual orientation,
   transgender, LGBTQ+, pronouns
 
-Fill in the rows on **Stored info** and press **Save** on one, or **Save all** at the bottom of the page.
+Fill in the rows under **My info** and press **Save** on one, or **Save all** at the bottom of the page.
 
 Facts are also combined where the result is certain:
 
@@ -125,20 +125,19 @@ are never guessed: no near matches and no defaults.
 - Combined questions, such as "authorized to work without sponsorship", and other questions about
   citizenship are asked in the form's own words.
 - The imported answers "Work Authorization" and "Visa Sponsorship Needed?" count for the country in your
-  stored profile, and for no other. **Stored info** shows them with that country's name.
+  stored profile, and for no other. **My info** shows them with that country's name.
 
 A question about the job itself, such as its job code, is never stored. Fill it in on the form.
 
-A legal answer given on **Needs answers** applies to one company only.
+A legal answer given on **Questions** applies to one company only.
 
 ## Legal texts
 
 Forms may require you to accept a text. Nothing is accepted unless you approved that exact text
-for that employer, under **Needs answers → Legal texts**. A changed text needs a new approval.
+for that employer, under **Questions → Legal texts**. A changed text needs a new approval.
 **Withdraw approval** stops it being used.
 
 ## Which questions are known in advance
 
-Only Greenhouse publishes each job's questions. For Ashby and Lever they are read when the app's
-browser first opens the form. When you apply in your own browser, and for Workday, the app may
-not know them; answer those on the form.
+Only Greenhouse publishes each job's questions. For Ashby, Lever and Workday the app does not know
+them; answer them on the form, and save them on the answer sheet for the company's other jobs.

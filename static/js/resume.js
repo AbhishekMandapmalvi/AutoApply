@@ -46,7 +46,7 @@ export function init() {
   const actions = el('div', 'resume-actions', '', card);
   ui.upload = button('btn-primary', 'resume.upload', actions, () => ui.input.click());
   ui.upload.id = 'resume-upload';
-  ui.show = button('btn-secondary', 'resume.show_in_folder', actions,
+  ui.show = button('btn-ghost', 'resume.show_in_folder', actions,
     () => fileAction(ui.show, () => apiJson('/api/answer-sheet/resume/show', { method: 'POST' })));
   ui.remove = button('btn-ghost', 'resume.remove', actions, remove);
   ui.remove.id = 'resume-remove';

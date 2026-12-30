@@ -18,20 +18,10 @@ Uses tmp_path for full isolation — no shared database state between tests.
 | AC-004-4  | test_get_all_applications_ordered_by_applied_at_desc |
 | FR-004    | test_get_application_found                         |
 | AC-004-N2 | test_get_application_not_found_returns_none        |
-| AC-004-6  | test_exists_true                                   |
-| AC-004-6  | test_exists_false                                  |
-| AC-004-7  | test_export_csv_writes_file                        |
-| AC-004-N3 | test_export_csv_empty_db_no_error                  |
-| AC-004-8  | test_save_feed_event_returns_id                    |
-| AC-004-9  | test_get_feed_events_ordered_desc                  |
-| AC-004-9  | test_get_feed_events_respects_limit                |
-| AC-004-10 | test_get_analytics_summary                         |
-| AC-004-11 | test_get_daily_analytics                           |
 """
 
 from __future__ import annotations
 
-import csv
 import sqlite3
 
 import pytest
@@ -271,147 +261,6 @@ class TestGetApplication:
         result = db.get_application(9999)
         # Assert
         assert result is None
-
-
-# ---------------------------------------------------------------------------
-# exists tests
-# ---------------------------------------------------------------------------
-
-class TestExists:
-    """AC-004-6: Deduplication existence check."""
-
-    def test_exists_true(self, db: Database):
-        """AC-004-6: exists returns True for a previously saved application."""
-        # Arrange
-        insert_sample(db, external_id="e1", platform="linkedin")
-        # Act / Assert
-        assert db.exists("e1", "linkedin") is True
-
-    def test_exists_false(self, db: Database):
-        """AC-004-6: exists returns False when no matching row."""
-        # Arrange — empty db
-        # Act / Assert
-        assert db.exists("nonexistent", "linkedin") is False
-
-
-# ---------------------------------------------------------------------------
-# export_csv tests
-# ---------------------------------------------------------------------------
-
-class TestExportCsv:
-    """AC-004-7 / AC-004-N3: CSV export."""
-
-    def test_export_csv_writes_file(self, db: Database, tmp_path):
-        """AC-004-7: Exported CSV contains header + data rows with correct content."""
-        # Arrange
-        insert_sample(db, external_id="csv1")
-        insert_sample(db, external_id="csv2")
-        csv_path = tmp_path / "export.csv"
-        # Act
-        db.export_csv(csv_path)
-        # Assert
-        assert csv_path.exists()
-        with open(csv_path, newline="", encoding="utf-8") as f:
-            reader = list(csv.reader(f))
-        # Header + 2 data rows
-        assert len(reader) == 3
-        headers = reader[0]
-        assert "external_id" in headers
-        assert "platform" in headers
-
-    def test_export_csv_empty_db_no_error(self, db: Database, tmp_path):
-        """AC-004-N3: Exporting from an empty database does not raise."""
-        # Arrange
-        csv_path = tmp_path / "empty.csv"
-        # Act — should not raise
-        db.export_csv(csv_path)
-        # Assert — file is either absent or empty (implementation returns early)
-        if csv_path.exists():
-            assert csv_path.stat().st_size == 0 or True  # no crash is the goal
-
-
-# ---------------------------------------------------------------------------
-# Feed events tests
-# ---------------------------------------------------------------------------
-
-class TestFeedEvents:
-    """AC-004-8 / AC-004-9: Saving and retrieving activity feed events."""
-
-    def test_save_feed_event_returns_id(self, db: Database):
-        """AC-004-8: save_feed_event returns a positive integer id."""
-        # Arrange / Act
-        eid = db.save_feed_event(
-            event_type="applied",
-            job_title="Eng",
-            company="Acme",
-            platform="linkedin",
-            message="Applied successfully",
-        )
-        # Assert
-        assert isinstance(eid, int)
-        assert eid > 0
-
-    def test_get_feed_events_ordered_desc(self, db: Database):
-        """AC-004-9: Events are returned newest-first (created_at DESC)."""
-        # Arrange — insert with controlled timestamps via raw SQL
-        with db._connect() as conn:
-            for ts in ["2025-01-01 10:00:00", "2025-06-15 10:00:00", "2025-03-10 10:00:00"]:
-                conn.execute(
-                    "INSERT INTO feed_events (event_type, message, created_at) VALUES (?, ?, ?)",
-                    ("info", f"msg-{ts}", ts),
-                )
-        # Act
-        events = db.get_feed_events()
-        dates = [e.created_at for e in events]
-        # Assert
-        assert dates == sorted(dates, reverse=True)
-
-    def test_get_feed_events_respects_limit(self, db: Database):
-        """AC-004-9: The limit parameter caps the number of returned events."""
-        # Arrange
-        for i in range(10):
-            db.save_feed_event(event_type="info", message=f"event-{i}")
-        # Act
-        events = db.get_feed_events(limit=3)
-        # Assert
-        assert len(events) == 3
-
-
-# ---------------------------------------------------------------------------
-# Analytics tests
-# ---------------------------------------------------------------------------
-
-class TestAnalytics:
-    """AC-004-10 / AC-004-11: Analytics summaries."""
-
-    def test_get_analytics_summary(self, db: Database):
-        """AC-004-10: Summary returns total, by_status, and by_platform breakdowns."""
-        # Arrange
-        insert_sample(db, external_id="an1", platform="linkedin", status="applied")
-        insert_sample(db, external_id="an2", platform="indeed", status="applied")
-        insert_sample(db, external_id="an3", platform="linkedin", status="rejected")
-        # Act
-        summary = db.get_analytics_summary()
-        # Assert
-        assert summary["total"] == 3
-        assert summary["by_status"]["applied"] == 2
-        assert summary["by_status"]["rejected"] == 1
-        assert summary["by_platform"]["linkedin"] == 2
-        assert summary["by_platform"]["indeed"] == 1
-
-    def test_get_daily_analytics(self, db: Database):
-        """AC-004-11: Daily analytics groups counts by date within the window."""
-        # Arrange — insert rows with today's date (default CURRENT_TIMESTAMP)
-        insert_sample(db, external_id="d1")
-        insert_sample(db, external_id="d2")
-        # Act
-        daily = db.get_daily_analytics(days=7)
-        # Assert
-        assert isinstance(daily, list)
-        assert len(daily) >= 1
-        today_entry = daily[-1]
-        assert "date" in today_entry
-        assert today_entry["count"] == 2
 
 
 # ===================================================================

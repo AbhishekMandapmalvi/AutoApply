@@ -1,6 +1,6 @@
-"""Configuration, setup status, and AI provider routes.
+"""Configuration and setup status routes.
 
-Implements: FR-009 (configuration API), FR-010 (setup status), FR-074 (AI provider validation).
+Implements: FR-009 (configuration API), FR-010 (setup status).
 """
 
 from __future__ import annotations
@@ -11,29 +11,17 @@ from flask import Blueprint, jsonify, request
 from pydantic import ValidationError
 
 from config.settings import (
-    RETIRED_PLATFORMS,
     AppConfig,
     is_first_run,
     load_config,
-    retired_platforms,
     save_config,
 )
-from core.ai_engine import check_ai_available as _check_ai_available
-from core.ai_engine import validate_api_key as _validate_api_key
 from core.i18n import t
 from routes.common import services
 
 logger = logging.getLogger(__name__)
 
 config_bp = Blueprint("config", __name__)
-
-
-def check_ai_available() -> bool:
-    """Check if an AI provider is configured with an API key."""
-    config = load_config()
-    if not config:
-        return False
-    return _check_ai_available(config.llm)
 
 
 # ---------------------------------------------------------------------------
@@ -53,11 +41,6 @@ def update_config():
     data = request.get_json()
     if data is None:
         return jsonify({"error": t("errors.request_body_json")}), 400
-    bot = data.get("bot") if isinstance(data, dict) else None
-    retired = retired_platforms(bot.get("enabled_platforms")) if isinstance(bot, dict) else []
-    if retired:
-        names = ", ".join(dict.fromkeys(RETIRED_PLATFORMS[p.strip().lower()] for p in retired))
-        return jsonify({"error": t("errors.platform_retired", platforms=names)}), 400
     try:
         existing = load_config()
         if existing:
@@ -99,25 +82,4 @@ def _apply_changes(old: AppConfig | None, new: AppConfig) -> None:
 
 @config_bp.route("/api/setup/status", methods=["GET"])
 def setup_status():
-    return jsonify({
-        "is_first_run": is_first_run(),
-        "ai_available": check_ai_available(),
-    })
-
-
-# ---------------------------------------------------------------------------
-# AI Provider
-# ---------------------------------------------------------------------------
-
-@config_bp.route("/api/ai/validate", methods=["POST"])
-def validate_ai_key():
-    data = request.get_json(force=True) or {}
-    provider = data.get("provider", "")
-    api_key = data.get("api_key", "")
-    model = data.get("model", "")
-    if not provider or not api_key:
-        return jsonify({"error": t("errors.provider_key_required")}), 400
-    if provider not in ("anthropic", "openai", "google", "deepseek"):
-        return jsonify({"error": t("errors.unsupported_provider", provider=provider)}), 400
-    valid = _validate_api_key(provider, api_key, model or None)
-    return jsonify({"valid": valid})
+    return jsonify({"is_first_run": is_first_run()})

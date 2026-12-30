@@ -11,11 +11,10 @@ Every request the app makes to a job site for monitoring goes through one "reque
 - Temporary errors are retried at most twice, with a pause.
 - It connects directly and does not use a proxy.
 
-**The app's browser** is different: it is a real browser. Before opening a form or sign-in page
+**The app's browser** is different: it is a real browser. Before opening a form
 the app checks the address against the site's rules, but the page then loads its own resources,
 and redirects are checked only after they happen.
 
 **Your own browser** is yours; the app only opens an address in it.
 
-Other traffic: the dashboard loads two scripts from public CDNs, and the frozen
-[resume builder](knowledge-base.md) sends text to the AI provider you configure.
+Other traffic: the dashboard loads one script from a public CDN.

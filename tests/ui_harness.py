@@ -50,7 +50,6 @@ window.io = () => {
   return { on(name, f) { (handlers[name] = handlers[name] || []).push(f); }, emit() {} };
 };
 """
-_CHART_STUB = "window.Chart = class { destroy() {} update() {} };"
 
 # Existing screens expect lists from these.
 _DEFAULTS: dict[str, object] = {"GET /api/applications": []}
@@ -124,8 +123,6 @@ def open_ui(page, api: dict[str, object], *, locale: str = "en") -> list[tuple[s
         if f"{url.scheme}://{url.netloc}" != ORIGIN:
             if "socket.io" in url.path:
                 route.fulfill(body=_SOCKET_STUB, content_type="application/javascript")
-            elif "chart" in url.path.lower():
-                route.fulfill(body=_CHART_STUB, content_type="application/javascript")
             else:
                 route.abort()
             return
@@ -159,15 +156,19 @@ def open_ui(page, api: dict[str, object], *, locale: str = "en") -> list[tuple[s
     return requests
 
 
+# The second view of a tab -> that tab (#244).
+_SECOND_VIEWS = {"watchlist": "postings", "resume": "stored-info"}
+
+
 def show_screen(page, name: str) -> None:
-    link = page.locator(f'#navbar a[data-screen="{name}"]')
-    if link.count() == 0:          # no longer in the menu (#239)
+    """Open a screen the way the owner does: its tab, then its view."""
+    tab = page.locator(f'#navbar [data-screen="{_SECOND_VIEWS.get(name, name)}"]')
+    if tab.count():
+        tab.click()
+        if name in _SECOND_VIEWS:
+            page.click(f'#view-switch [data-screen="{name}"]')
+    else:                          # not in the menu
         page.evaluate("name => window.showScreen(name)", name)
-        page.wait_for_selector(f"#screen-{name}:not(.hidden)")
-        return
-    if not link.is_visible():       # listed under "More"
-        page.click("#nav-more-btn")
-    link.click()
     page.wait_for_selector(f"#screen-{name}:not(.hidden)")
 
 

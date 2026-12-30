@@ -15,8 +15,8 @@ The local HTTP API the dashboard uses, generated from `routes/` for this version
 Contents: [Watchlist](#watchlist) · [Monitoring](#monitoring) · [Postings](#postings) ·
 [Reports](#reports) · [Stored answers](#stored-answers) · [Needs answers](#needs-answers) ·
 [Legal texts](#legal-texts) · [Apply queue](#apply-queue) · [Own browser](#own-browser) ·
-[Sign-ins](#sign-ins) · [Applications](#applications) · [Settings](#settings-and-setup) ·
-[Analytics](#analytics-and-feed) · [Frozen features](#frozen-features) · [Events](#events)
+[Applications](#applications) · [Settings](#settings-and-setup) ·
+[Events](#events)
 
 ## Watchlist
 
@@ -144,8 +144,8 @@ its form is gone), `options` (labels). Change or delete it with `/api/answers/<i
 ## Apply queue
 
 **Item**: `id`, `posting_id`, `company_id`, `company`, `title`, `platform`, `apply_url`,
-`employer_hosted`, `own_browser_suggested`, `state` (`prepared`, `preparing`, `ready`,
-`submitted`, `applied`, `failed`, `unknown`, `needs_signin`, `dismissed`), `reason_code`,
+`app_can_fill`, `employer_hosted` (Greenhouse, but on the employer's own site), `own_browser_suggested`, `state` (`prepared`, `preparing`, `ready`,
+`submitted`, `applied`, `failed`, `unknown`, `dismissed`; `needs_signin` in rows of older versions, until the next start), `reason_code`,
 `reason`, `unfilled` (`field_name`, `label`), `human_check`, `submitted_by`, `application_id`,
 `attempts`, `created_at`, `updated_at`.
 
@@ -175,9 +175,9 @@ Errors: 404 `not_found`; 409 `queue_empty`, `queue_busy`, `item_awaiting_owner`,
 
 | Method and path | Body | Response |
 |---|---|---|
-| GET `/api/apply-methods` | | `{"platforms": [{"platform", "method" (own_browser or app_browser), "app_available", "explained"}]}` |
-| PUT `/api/apply-methods/<platform>` | `method` | same; 400, 404, 409 `config_not_found` |
-| POST `/api/apply-methods/<platform>/explained` | | same |
+| GET `/api/apply-method` | | `{"method" (own_browser or app_browser), "explained": bool}`, for hosted Greenhouse forms, the only ones the app fills |
+| PUT `/api/apply-method` | `method` | same; 400 `invalid_value`; 409 `config_not_found` |
+| POST `/api/apply-method/explained` | | same; the owner has read the risk |
 | GET `/api/queue/<id>/answer-sheet` | | `item_id`, `apply_url`, `questions_known`, `entries`, `legal_texts`, `resume` (`path`, `name`, or null) |
 | POST `/api/queue/<id>/answer-sheet/open` | | `{"opened": true}`; 409 `invalid_url`, `browser_not_opened`, `invalid_transition` |
 | POST `/api/queue/<id>/answer-sheet/answer` | `value`, and `field_name` (a question of the form) or `question` (free text) | the saved entry; stored for the item's company; 400 `invalid_value` |
@@ -187,20 +187,6 @@ Errors: 404 `not_found`; 409 `queue_empty`, `queue_busy`, `item_awaiting_owner`,
 An entry: `label`, `value`, `answered`, `required`, `sensitive`, and for a legal acknowledgement
 `approval` and `text`. An unanswered one that can be stored also has `field_name`, `field_type` and
 `options`. A legal text: `text`, `required`, `status`.
-
-## Sign-ins
-
-| Method and path | Response |
-|---|---|
-| GET `/api/signin` | `{"items", "total"}`; item: `company_id`, `name`, `platform`, `status` (`no_session`, `signed_in`, `expired`, `unknown`), `first_seen_at`, `expired_at`, `checked_at`, `available`, `careers_url`, `reason` |
-| POST `/api/signin/<company_id>/open` | 202 `{"success": true}`; 404; 409 `disallowed_by_rules`, `browser_unavailable` |
-| POST `/api/signin/<company_id>/resume` | `{"resumed"}` (number of items) |
-| GET `/api/signin/waiting` | `{"items": [queue Item], "total"}` |
-| GET `/api/signin/report` | `{"items": [{"company_id", "name", "current_state", "lifetimes_hours", "min_lifetimes_hours"}]}` |
-
-A lower-level pair opens a plain browser window on the app's profile; the dashboard does not use
-it: POST `/api/login/open` (`url`) returns `{"status": "opening"}`; POST `/api/login/close`
-returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`.
 
 ## Applications
 
@@ -215,8 +201,6 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 | POST `/api/applications` | `posting_id`, or `job_title` and `company` with `apply_url?`, `location?`, `platform?`; `status?` (`applied`, `failed`, `unknown`), `applied_at?`, `notes?` | 201 Application; 400 `invalid_status`, `invalid_date`, `invalid_value`, `missing_fields`, `invalid_url`; 404 `posting_not_found`; 409 `already_applied` |
 | GET `/api/applications/<id>` | | Application |
 | PATCH `/api/applications/<id>` | `status?`, `notes?` | `{"success": true}`; 409 `already_applied` |
-| GET `/api/applications/<id>/events` | | feed events |
-| GET `/api/applications/<id>/cover_letter` | | `cover_letter_text`, `file_path` |
 | GET `/api/applications/<id>/resume` | | file |
 | GET `/api/applications/<id>/description` | | HTML |
 | GET `/api/applications/export` | | CSV |
@@ -225,10 +209,9 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 
 | Method and path | Body | Response |
 |---|---|---|
-| GET `/api/config` | | the configuration (`profile`, `search_criteria`, `bot`, `llm`, `resume_reuse`, `latex`, `monitor`, `company_blacklist`, `apply_methods`, `app_browser_explained`, `version`), or `{}` |
+| GET `/api/config` | | the configuration (`profile`, `search_criteria`, `bot`, `monitor`, `company_blacklist`, `apply_methods`, `app_browser_explained`, `version`), or `{}` |
 | PUT `/api/config` | any of those keys; objects are merged one level | `{"success": true}`; 400 |
-| GET `/api/setup/status` | | `is_first_run`, `ai_available` |
-| POST `/api/ai/validate` | `provider`, `api_key`, `model?` | `{"valid"}` |
+| GET `/api/setup/status` | | `is_first_run` |
 | GET `/api/resume` | | `resume` (`name`, `size`, `added_at`, `can_preview`) or null; `problem` is `resume_invalid` when the chosen file cannot be used |
 | POST `/api/resume` | multipart `file` (PDF or DOCX, 5 MB) | as GET; 400 `resume_type`, `resume_empty`, `resume_too_large`, `resume_unreadable`; 409 `config_not_found`; 500 `resume_not_saved` |
 | DELETE `/api/resume` | | as GET |
@@ -243,69 +226,10 @@ returns `closed` or `already_closed`; GET `/api/login/status` returns `{"open"}`
 
 | Method and path | Response |
 |---|---|
-| GET `/api/dashboard` | `new_postings`, `questions`, `legal_texts`, `ready`, `needs_signin`, `applied_week`, `next_step` (`add_company`, `add_resume`, `answer_questions` or null) |
-
-## Analytics and feed
-
-| Method and path | Response |
-|---|---|
-| GET `/api/analytics/summary` | `total`, `by_status`, `by_platform` |
-| GET `/api/analytics/daily?days=30` | `[{"date", "count"}]` |
-| GET `/api/analytics/enhanced?days=30` | see below |
-| GET `/api/analytics/reuse-stats` | `total_assemblies`, `total_entries_used`, `unique_entries_used`, `interviews_from_kb`, `avg_effectiveness`, `top_categories` |
-| GET `/api/feed?limit=50` | `[{"id", "event_type", "job_title", "company", "platform", "message", "created_at"}]` |
-
-`enhanced` returns:
-
-- `summary`: `total`, `interview_rate`, `avg_score`, `this_week`
-- `funnel`: `applied`, `interview`, `offer`, `applied_to_interview_rate`, `interview_to_offer_rate`
-- `platforms[]`: `platform`, `total`, `interviews`, `interview_rate`, `avg_score`, `offers`
-- `score_distribution[]`: `bucket`, `count`, `interview_count`, `interview_rate`
-- `weekly`: `current`, `previous`, `changes`, each with `applications`, `interviews`, `avg_score`
-- `top_companies[]`: `company`, `total`, `statuses`
-- `response_times`: `to_interview`, `to_rejected`, each with `median_days`, `avg_days`
-- `daily[]`: `date`, `count`
-
-## Frozen features
-
-Experience files, resume versions, Knowledge Base and templates. Not developed or checked in this
-version.
-
-| Method and path | Body or query | Response |
-|---|---|---|
-| GET `/api/profile/experiences` | | `{"files": [{"name", "content", "size", "modified_at"}]}` |
-| POST `/api/profile/experiences` | `filename` (`.txt`), `content` | `{"success": true}` |
-| PUT `/api/profile/experiences/<filename>` | `content` | `{"success": true}` |
-| DELETE `/api/profile/experiences/<filename>` | | `{"success": true}` |
-| GET `/api/profile/status` | | `file_count`, `total_words`, `ai_available` |
-| GET `/api/resumes` | `page`, `per_page`, `search`, `sort`, `order` | `items`, `total_count`, `page`, `per_page` |
-| GET `/api/resumes/metrics` | | `total_versions`, `tailored_interview_rate`, `fallback_interview_rate`, `avg_score_interviewed`, `avg_score_rejected`, `by_provider` (`provider`, `count`, `interview_rate`) |
-| GET `/api/resumes/compare` | `left`, `right` | `left`, `right` |
-| GET `/api/resumes/<id>` | | version with `resume_md_content`, `file_missing` |
-| PUT `/api/resumes/<id>/favorite` | | `id`, `is_favorite` |
-| GET `/api/resumes/<id>/pdf` | `download=true` | PDF |
-| POST `/api/kb/upload` | multipart `file` | 201 `success`, `entries_created`, `message` |
-| POST `/api/kb/upload/async` | multipart `file` | 202 `task_id`, `status` |
-| GET `/api/kb/upload/status/<task_id>` | | `task_id`, `status`, `filename`, `entries_created`, `error`, `message` |
-| GET `/api/kb` | `category`, `search`, `limit` (100, max 500), `offset` | `entries`, `count` |
-| GET `/api/kb/<id>` | | entry |
-| PUT `/api/kb/<id>` | `text`, `subsection`, `role_id`, `job_types`, `tags` | `{"success": true}` |
-| DELETE `/api/kb/<id>` | | `{"success": true}` |
-| GET `/api/kb/stats` | | `total`, `by_category` |
-| GET `/api/kb/documents` | | `documents` |
-| GET `/api/kb/effectiveness` | `limit` | entries |
-| POST `/api/kb/feedback` | `application_id`, `outcome` (`interview`, `rejected`, `no_response`) | `success`, `updated` |
-| POST `/api/kb/ats-score` | `jd_text`, `platform?`, `entry_ids?` | `score`, `components`, `matched_keywords`, `missing_keywords`, `matched_skills`, `missing_skills`, `categories_present`, `categories_missing`, `entry_count`, `word_count`, `platform` |
-| GET `/api/kb/ats-profiles` | | `profiles` |
-| GET, POST `/api/kb/presets` | POST: `name`, `entry_ids`, `template?` | `presets`; 201 preset |
-| PUT, DELETE `/api/kb/presets/<id>` | PUT: `name?`, `entry_ids?`, `template?` | `{"success": true}` |
-| POST `/api/kb/preview` | `jd_text`, `entry_ids?` | PDF |
-| GET, POST `/api/templates` | POST: multipart `file`, or `name`, `tex_content`, `description?`, `is_default?` | `templates`; 201 `id`, `name`, `message` |
-| GET, PUT, DELETE `/api/templates/<id>` | PUT: `name?`, `tex_content?`, `description?`, `is_default?` | template; `message` |
-| PUT `/api/templates/<id>/default` | | `message` |
+| GET `/api/dashboard` | `new_postings`, `questions`, `legal_texts`, `ready`, `applied_week`, `next_step` (`add_company`, `add_resume`, `apply`, `answer_questions`, `review_jobs` or null) |
 
 ## Events
 
 Sent over Socket.IO; treat each as "fetch again": `watchlist_updated`, `postings_updated`,
-`monitor_status`, `coverage_updated`, `answers_changed`, `legal_updated`, `queue_updated`,
-`signin_updated`. Payloads carry ids, states and counts, never answer values.
+`monitor_status`, `coverage_updated`, `answers_changed`, `legal_updated`, `queue_updated`.
+Payloads carry ids, states and counts, never answer values.

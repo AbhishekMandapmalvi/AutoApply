@@ -5,7 +5,7 @@
 - Python 3.11 or newer.
 - Google Chrome, if you have it. Without it the app uses the Chromium that setup installs.
 
-No AI key is needed. An AI provider is only used by the frozen [resume builder](knowledge-base.md).
+No AI key is needed: the app uses no AI model.
 
 ## Install
 
@@ -39,9 +39,9 @@ Run one copy at a time: two would share one database and check the same companie
 
 ## First start
 
-A setup wizard asks for your name and contact details, job preferences and the resume to attach.
+A setup wizard asks for your name and contact details, the jobs you want and the resume to attach.
 Then follow [Your first day](first-day.md). You can change your
-details later on **Stored info**, and the job preferences on **Postings**.
+details later under **My info**, and the job preferences on **Jobs**.
 
 If you used an earlier version, any job-site passwords it saved are deleted on first start.
 Passwords may still be in your own backups of the data folder; change any you reused.

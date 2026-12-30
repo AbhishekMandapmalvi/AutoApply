@@ -25,7 +25,7 @@ stored, and helps you apply. **You press Submit.** Nothing is sent by the app on
 
 It does not search job boards such as LinkedIn or Indeed, does not store job-site passwords,
 does not create accounts, does not solve or hide from human checks, and does not use an AI
-model to find, fill or submit applications.
+model for anything.
 
 ## Install from source
 
@@ -45,9 +45,8 @@ python run.py                  # or: server only, then open the address it print
 More in [Setup](docs/guides/setup.md). Then follow the
 [first day walkthrough](docs/guides/first-day.md).
 
-Packaged desktop downloads and the AI resume builder are **frozen**: they are still in the code but
-are not being developed or checked in this version. Applications attach the
-[resume you upload](docs/guides/resume.md), unchanged.
+Packaged desktop downloads are **frozen**: they are still in the code but are not being developed or
+checked in this version. Applications attach the [resume you upload](docs/guides/resume.md), unchanged.
 
 ## Documentation
 
@@ -57,9 +56,8 @@ See [docs/README.md](docs/README.md).
 
 Everything is stored in the `.autoapply` folder of your home directory and stays on your
 computer. The app contacts the job sites you add (see
-[Outbound requests](docs/guides/outbound-requests.md)). The dashboard loads two scripts from
-public CDNs. If you configure an AI provider for the resume builder, the text you give it is
-sent to that provider.
+[Outbound requests](docs/guides/outbound-requests.md)). The dashboard loads one script from a
+public CDN.
 
 ## Disclaimer
 

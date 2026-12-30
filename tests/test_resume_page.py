@@ -42,7 +42,6 @@ def world(tmp_path, monkeypatch):
     """The real routes and files over a temporary data folder."""
     monkeypatch.setattr(settings, "get_data_dir", lambda: tmp_path)
     monkeypatch.setattr(routes.resume, "get_data_dir", lambda: tmp_path)
-    monkeypatch.setattr(settings, "_check_keyring", lambda: False)
     settings.save_config(settings.AppConfig(
         profile={"first_name": "A", "last_name": "B", "email": "a@example.com",
                  "phone": "0", "city": "C", "state": "S", "bio": "bio"},

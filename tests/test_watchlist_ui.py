@@ -131,6 +131,7 @@ def test_shows_platform_status_and_reason(ui_page):
 
 def test_unattended_switch_is_shown_but_disabled(ui_page):
     open_screen(ui_page, [company(unattended_submit=False)])
+    ui_page.click(".watchlist-more summary")
     switch = items(ui_page).get_by_role("switch", name="Submit unattended")
     switch.wait_for()
     assert switch.is_disabled()
@@ -287,7 +288,7 @@ def test_remove_asks_first(ui_page, accept):
 
 def test_spanish(ui_page):
     open_screen(ui_page, [company()], locale="es")
-    items(ui_page).first.wait_for()
+    ui_page.click(".watchlist-more summary")
     text = ui_page.locator("#watchlist-root").inner_text()
     assert "Añadir empresa" in text
     assert "Compatible" in text

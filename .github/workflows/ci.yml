@@ -27,9 +27,13 @@ jobs:
       - name: Type check
         run: mypy app.py app_state.py run.py config/ core/ db/ routes/
 
-  test:
+  tests:
     runs-on: ubuntu-24.04    # the newest image Playwright 1.58 supports
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
     env:
       AUTOAPPLY_DEV: "1"
 
@@ -49,21 +53,31 @@ jobs:
       - name: Install browser
         run: python -m playwright install --with-deps chromium
 
-      # Three groups of files at once; every file is in exactly one group.
+      # Four machines with two groups each; every file is in exactly one group.
       - name: Test
+        env:
+          PART: ${{ matrix.part }}
         run: |
-          for g in 0 1 2; do
-            files=$(ls -S tests/test_*.py | awk -v g=$g 'NR % 3 == g')
-            pytest -q $files > group$g.log 2>&1 &
+          for g in $PART $((PART + 4)); do
+            files=$(ls -S tests/test_*.py | awk -v g=$g 'NR % 8 == g')
+            pytest -q --durations=5 $files > group$g.log 2>&1 &
             pids[$g]=$!
           done
           failed=0
-          for g in 0 1 2; do
+          for g in $PART $((PART + 4)); do
             wait ${pids[$g]} || failed=1
             echo "::group::Group $g"; cat group$g.log; echo "::endgroup::"
             tail -n 1 group$g.log
           done
           exit $failed
+
+  # The one required check: every part must have passed.
+  test:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.tests.result }}" = success
 
   security:
     runs-on: ubuntu-latest

@@ -180,7 +180,7 @@ class GreenhousePreparer(BasePreparer):
         frame = self._find_form(page)
         check = self._check(page.main_frame)
         if frame is None:
-            return self._no_form(page, check["name"])
+            return self._no_form(check["name"])
         if not is_employer_page(frame.url, request.item):
             return self._failed("prepare_failed", "unexpected_page")
         if frame != page.main_frame:
@@ -593,11 +593,6 @@ class GreenhousePreparer(BasePreparer):
             q for q in listed
             if q.required and q.field_name not in seen and q.field_name not in _ALTERNATIVES
         ]
-        known = {q.field_name for q in listed}
-        discovered = tuple(
-            item.question for item in fields.values()
-            if request.questions and item.question.field_name not in known
-        )
         if blocked:
             outcome, code = PrepareOutcome.HUMAN_CHECK, "human_check"
         elif missing:
@@ -608,7 +603,6 @@ class GreenhousePreparer(BasePreparer):
             outcome=outcome,
             filled=tuple(filled),
             unfilled_required=tuple(missing),
-            discovered=discovered,
             human_check=check_name,
             reason_code=code,
             reason_detail=f"readback_mismatch: {', '.join(mismatched)}" if mismatched else None,

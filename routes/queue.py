@@ -15,7 +15,7 @@ from applyflow.limits import Hold, stated_limit
 from applyflow.models import Evidence, ItemState, QueueItem
 from applyflow.queue_service import QueueError
 from applyflow.states import EvidenceRequired, InvalidTransition
-from config.settings import app_can_fill
+from config.settings import APP_FILLED_PLATFORM, app_can_fill
 from core.i18n import t
 from db.errors import NotFound
 from routes.common import api_error, json_body, page_args, services
@@ -41,18 +41,12 @@ def _conflict(error):
     return api_error(error.code, 409)
 
 
-def _queue():
-    """Items are also listed by the sign-in routes, which need no queue service."""
-    return getattr(services(), "queue", None)
-
-
 def _limit_statement(item: QueueItem) -> str | None:
     """The posting's own sentence about an application limit, if it has one."""
-    queue = _queue()
-    if queue is None or item.posting_id is None or item.state == ItemState.APPLIED:
+    if item.posting_id is None or item.state == ItemState.APPLIED:
         return None
     try:
-        posting = queue.postings.get(item.posting_id)
+        posting = services().queue.postings.get(item.posting_id)
     except NotFound:
         logger.debug("Posting of queue item %s no longer exists", item.id)
         return None
@@ -60,8 +54,7 @@ def _limit_statement(item: QueueItem) -> str | None:
 
 
 def _holds() -> dict[int, Hold]:
-    queue = _queue()
-    limits = queue.limits if queue is not None else None
+    limits = services().queue.limits
     return limits.holds() if limits is not None else {}
 
 
@@ -71,6 +64,7 @@ def _hold(hold: Hold | None) -> dict | None:
 
 def _item(item: QueueItem, holds: dict[int, Hold] | None = None) -> dict:
     code = item.reason_code
+    fillable = app_can_fill(item.platform, item.apply_url)
     return {
         "id": item.id,
         "posting_id": item.posting_id,
@@ -79,7 +73,9 @@ def _item(item: QueueItem, holds: dict[int, Hold] | None = None) -> dict:
         "title": item.title,
         "platform": item.platform,
         "apply_url": item.apply_url,
-        "employer_hosted": not app_can_fill(item.platform, item.apply_url),
+        "app_can_fill": fillable,
+        # A Greenhouse posting whose form is on the employer's own site.
+        "employer_hosted": item.platform == APP_FILLED_PLATFORM and not fillable,
         # The app window could not use this page: offer the owner's browser (#203).
         "own_browser_suggested": item.state == ItemState.FAILED and (
             code == "disallowed_by_rules" or item.reason_detail == "form_not_found"),

@@ -7,14 +7,14 @@
 
    Usage:
      import { t, setLocale, getLocale } from './i18n.js';
-     t('wizard.welcome_title')          // => "Welcome to AutoApply"
+     t('wizard.next')                   // => "Next"
      t('errors.invalid_status', { valid_statuses: 'a, b' })  // => interpolation
 */
 
 // Per-area files static/locales/<locale>/<area>.json, merged under `<area>`.
 const AREAS = [
   'common', 'watchlist', 'postings', 'postings-filters', 'monitor', 'reports', 'needs-answer',
-  'stored-info', 'legal', 'ready-queue', 'signin', 'dashboard', 'resume',
+  'stored-info', 'legal', 'ready-queue', 'dashboard', 'resume',
 ];
 
 let _strings = {};

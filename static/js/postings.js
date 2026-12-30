@@ -2,7 +2,7 @@
    Lists open matching postings the owner has not decided on yet. Rows are keyed
    by posting id and updated in place, so refreshes keep keyboard focus. */
 import { t, getLocale } from './i18n.js';
-import { apiJson, subscribe } from './live.js';
+import { apiJson, isVisible, subscribe } from './live.js';
 import * as filters from './postings-filters.js';
 
 const PAGE = 50;
@@ -60,8 +60,12 @@ function showNotice(message, { error = false, undo = null } = {}) {
 export function init() {
   root = document.getElementById('postings-root');
   if (!root) return;
-  label(el('p', 'postings-intro', root), 'postings.intro');
-  filters.init(root, () => { wanted = PAGE; load(); });
+  filters.init(root, () => {
+    wanted = PAGE;
+    // The saved filter arrives while another screen is open. Loading then would mark
+    // jobs as seen that the owner has not seen; opening the screen loads them.
+    if (isVisible('postings')) load();
+  });
   summary = el('p', 'postings-summary', root);
   const filter = el('label', 'postings-new-only', root);
   newOnlyBox = el('input', '', filter);
@@ -226,7 +230,7 @@ function createRow(id) {
     }))) event.preventDefault();
   });
   const row = { node, title, newBadge, company, location, published, score, visa, only, limit, link, posting: null };
-  row.applied = button('btn btn-success btn-sm', null, actions, () => markApplied(row.posting));
+  row.applied = button('btn btn-ghost btn-sm', null, actions, () => markApplied(row.posting));
   row.applied.dataset.role = 'applied';
   row.dismiss = button('btn btn-ghost btn-sm', null, actions, () => dismiss(row.posting));
   row.dismiss.dataset.role = 'dismiss';

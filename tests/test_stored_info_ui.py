@@ -231,6 +231,7 @@ def test_server_event_refreshes_and_keeps_focus(ui_page):
 
 def test_delete_and_delete_all_ask_first(ui_page):
     calls, _ = open_screen(ui_page)
+    ui_page.click(".stored-info-more summary")
     ui_page.once("dialog", lambda dialog: dialog.dismiss())
     row(ui_page, "a1").locator('[data-action="delete"]').click()
     ui_page.once("dialog", lambda dialog: dialog.dismiss())
@@ -252,6 +253,7 @@ def test_import_report_and_export(ui_page):
             "imported": ["Email"], "skipped": [{"question": "Portal login", "reason": "secret"}]},
         "GET /api/answers/export": export,
     })
+    ui_page.click(".stored-info-more summary")
     ui_page.click("#stored-info-import")
     ui_page.wait_for_selector(".stored-info-report li")
     assert "Imported: 1. Skipped: 1." in ui_page.inner_text(".stored-info-report")

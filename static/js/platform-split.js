@@ -24,12 +24,16 @@ export function init() {
   const root = document.getElementById('platform-split-root');
   if (!root || els) return;
 
-  const section = document.createElement('section');
+  // Only a report, so it stays folded until wanted.
+  const section = document.createElement('details');
   section.className = 'card';
   section.style.marginTop = '20px';
-  section.setAttribute('aria-labelledby', 'platform-split-title');
+  const summaryLine = document.createElement('summary');
+  summaryLine.style.cursor = 'pointer';
   const title = translated('h3', 'reports.title');
   title.id = 'platform-split-title';
+  title.style.display = 'inline';
+  summaryLine.append(title);
 
   const error = document.createElement('p');
   error.id = 'platform-split-error';
@@ -75,7 +79,7 @@ export function init() {
   unsorted.hidden = true;
 
   content.append(summary, scroller, unsorted);
-  section.append(title, translated('p', 'reports.intro', 'text-muted'), error, empty, content);
+  section.append(summaryLine, translated('p', 'reports.intro', 'text-muted'), error, empty, content);
   root.append(section);
   els = { error, empty, content, totals, body, unsorted };
 

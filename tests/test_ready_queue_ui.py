@@ -20,6 +20,7 @@ def make_item(item_id: int, state: str = "prepared", **extra) -> dict:
         "id": item_id, "posting_id": item_id, "company_id": 1, "company": f"Company {item_id}",
         "title": f"Role {item_id}", "platform": "greenhouse",
         "apply_url": f"https://jobs.example.test/{item_id}", "state": state,
+        "app_can_fill": True, "employer_hosted": False,
         "reason_code": None, "reason": None, "unfilled": [], "human_check": None,
         "submitted_by": None, "application_id": None, "attempts": 0,
         "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z", **extra,
@@ -31,7 +32,8 @@ class FakeQueue:
 
     def __init__(self, *items: dict) -> None:
         self.items = {item["id"]: item for item in items}
-        self.api: dict[str, object] = {}
+        self.api: dict[str, object] = {
+            "GET /api/apply-method": {"method": "app_browser", "explained": True}}
         states = ("preparing", "ready", "submitted", "prepared", "failed", "unknown")
         query = "&".join(f"state={s}" for s in states)
         self.api[f"GET /api/queue?{query}&limit=200"] = lambda _: self.listing(states)
@@ -234,7 +236,7 @@ def test_proof_with_screenshot(ui_page):
 
 def test_empty_queue_in_spanish(ui_page):
     open_queue(ui_page, FakeQueue(), locale="es")
-    assert ui_page.inner_text(".ready-queue-empty") == "Todavía no hay nada en la cola."
+    assert ui_page.inner_text(".ready-queue-empty") .startswith("Todavía no hay nada listo")
     assert ui_page.inner_text('[data-action="open-next"]') == "Abrir la siguiente"
 
 

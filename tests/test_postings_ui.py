@@ -200,7 +200,8 @@ def test_every_key_used_exists(locale):
         (ROOT / "static/locales" / locale / "postings.json").read_text(encoding="utf-8"))
     source = (ROOT / "static/js/postings.js").read_text(encoding="utf-8")
     prefs = strings.pop("prefs")                     # of the section above the filters
-    assert set(re.findall(r"'postings\.([a-z_]+)'", source)) == set(strings)
     page = Path("templates/index.html").read_text(encoding="utf-8")
+    assert '"postings.intro"' in page
+    assert set(re.findall(r"'postings\.([a-z_]+)'", source)) | {"intro"} == set(strings)
     script = Path("static/js/job-preferences.js").read_text(encoding="utf-8")
     assert set(re.findall(r"postings\.prefs\.([a-z_]+)", page + script)) == set(prefs)

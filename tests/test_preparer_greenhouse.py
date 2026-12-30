@@ -427,7 +427,6 @@ def test_scripted_page_fills_every_field(browser_page, resume):
     assert _selected(browser_page, "candidate-location") == FIGMA_ANSWERS["location"]
     assert _value(browser_page, "question_20431010004") == "First line.\nSecond line."
     assert set(FIGMA_ANSWERS) | {"resume"} == set(result.filled)
-    assert {q.field_name for q in result.discovered} == {"country", "hispanic_ethnicity"}
     assert stored.asked["gender"].category == Category.DEMOGRAPHIC
     assert stored.asked["hispanic_ethnicity"].category == Category.DEMOGRAPHIC
     assert result.human_check is None
@@ -659,8 +658,7 @@ def test_a_check_that_appears_while_filling_is_reported(browser_page, resume):
 
 
 @pytest.mark.parametrize(("body", "outcome", "code"), [
-    ('<form><input type="password"></form>', PrepareOutcome.SIGN_IN_REQUIRED,
-     "sign_in_required"),
+    ('<form><input type="password"></form>', PrepareOutcome.FAILED, "prepare_failed"),
     ("<p>This job is closed.</p>", PrepareOutcome.FAILED, "prepare_failed"),
 ])
 def test_page_without_a_form(browser_page, resume, body, outcome, code):

@@ -1,7 +1,7 @@
 """Unit tests for TASK-011 Production Readiness Quick Wins.
 
 Requirement traceability:
-    NFR-QW1  SECRET_KEY + Keyring for API Keys
+    NFR-QW1  SECRET_KEY
     NFR-QW2  No Silent Exception Suppression
     NFR-QW3  Structured Logging at Startup
         NFR-QW5  Temporary Files Must Be Cleaned Up
@@ -12,16 +12,6 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from unittest.mock import MagicMock
-
-import pytest
-
-from config.settings import (
-    AppConfig,
-    _save_config_raw,
-    load_config,
-    save_config,
-)
 
 # ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -55,7 +45,7 @@ def _write_config(tmp_path: Path, data: dict | None = None) -> Path:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# NFR-QW1: SECRET_KEY + Keyring
+# NFR-QW1: SECRET_KEY
 # ═══════════════════════════════════════════════════════════════════════════
 
 
@@ -65,7 +55,6 @@ class TestSecretKey:
     def test_secret_key_generated_on_first_run(self, tmp_path, monkeypatch):
         """Given no .flask_secret file, a 32-byte hex key is generated."""
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
 
         from app import _get_or_create_secret_key
@@ -79,7 +68,6 @@ class TestSecretKey:
     def test_secret_key_reused_on_subsequent_runs(self, tmp_path, monkeypatch):
         """Given .flask_secret exists, the same key is returned."""
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
 
         secret_path = tmp_path / ".flask_secret"
@@ -89,123 +77,6 @@ class TestSecretKey:
 
         key = _get_or_create_secret_key()
         assert key == "abcdef1234567890" * 4
-
-
-class TestKeyringIntegration:
-    """AC-QW1.2 through AC-QW1.4: Keyring storage, fallback, migration."""
-
-    def test_save_config_stores_key_in_keyring(self, tmp_path, monkeypatch):
-        """AC-QW1.2: When keyring is available, api_key is stored there."""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("config.settings._keyring_available", True)
-
-        mock_keyring = MagicMock()
-        monkeypatch.setattr("config.settings.keyring", mock_keyring, raising=False)
-
-
-        # Patch the import inside save_config
-        monkeypatch.setitem(__import__("sys").modules, "keyring", mock_keyring)
-
-        data = _minimal_config_data()
-        data["llm"] = {"provider": "openai", "api_key": "sk-test-123", "model": ""}
-        cfg = AppConfig(**data)
-
-        save_config(cfg)
-
-        # Verify keyring was called
-        mock_keyring.set_password.assert_called_once_with(
-            "autoapply", "llm_api_key", "sk-test-123"
-        )
-        # Verify config.json has empty api_key
-        saved = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
-        assert saved["llm"]["api_key"] == ""
-
-    def test_load_config_retrieves_key_from_keyring(self, tmp_path, monkeypatch):
-        """AC-QW1.2: When keyring has the key, load_config populates it."""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("config.settings._keyring_available", True)
-
-        mock_keyring = MagicMock()
-        mock_keyring.get_password.return_value = "sk-from-keyring"
-        monkeypatch.setitem(__import__("sys").modules, "keyring", mock_keyring)
-
-        data = _minimal_config_data()
-        data["llm"] = {"provider": "openai", "api_key": "", "model": ""}
-        _write_config(tmp_path, data)
-
-        cfg = load_config()
-        assert cfg is not None
-        assert cfg.llm.api_key == "sk-from-keyring"
-
-    def test_keyring_fallback_to_plaintext(self, tmp_path, monkeypatch):
-        """AC-QW1.3: When keyring unavailable, key stays in config.json."""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("config.settings._keyring_available", False)
-
-        data = _minimal_config_data()
-        data["llm"] = {"provider": "openai", "api_key": "sk-plain", "model": ""}
-        cfg = AppConfig(**data)
-
-        save_config(cfg)
-
-        # Verify config.json still has the key (not stripped)
-        saved = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
-        assert saved["llm"]["api_key"] == "sk-plain"
-
-    def test_migration_from_plaintext_to_keyring(self, tmp_path, monkeypatch):
-        """AC-QW1.4: Existing plaintext key migrated to keyring on load."""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("config.settings._keyring_available", True)
-
-        mock_keyring = MagicMock()
-        mock_keyring.get_password.return_value = None  # No key in keyring yet
-        monkeypatch.setitem(__import__("sys").modules, "keyring", mock_keyring)
-
-        data = _minimal_config_data()
-        data["llm"] = {"provider": "openai", "api_key": "sk-migrate-me", "model": ""}
-        _write_config(tmp_path, data)
-
-        cfg = load_config()
-
-        # Key should be migrated to keyring
-        mock_keyring.set_password.assert_called_once_with(
-            "autoapply", "llm_api_key", "sk-migrate-me"
-        )
-        # config.json should now have empty api_key
-        saved = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
-        assert saved["llm"]["api_key"] == ""
-        # In-memory config still has the key
-        assert cfg.llm.api_key == "sk-migrate-me"
-
-
-class TestSaveConfigRaw:
-    """Tests for the _save_config_raw helper."""
-
-    def test_strip_api_key_true(self, tmp_path, monkeypatch):
-        """When strip_api_key=True, api_key is empty in output."""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-
-        data = _minimal_config_data()
-        data["llm"] = {"provider": "openai", "api_key": "secret", "model": ""}
-        cfg = AppConfig(**data)
-
-        _save_config_raw(cfg, strip_api_key=True)
-
-        saved = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
-        assert saved["llm"]["api_key"] == ""
-
-    def test_strip_api_key_false(self, tmp_path, monkeypatch):
-        """When strip_api_key=False, api_key is preserved."""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-
-        data = _minimal_config_data()
-        data["llm"] = {"provider": "openai", "api_key": "secret", "model": ""}
-        cfg = AppConfig(**data)
-
-        _save_config_raw(cfg, strip_api_key=False)
-
-        saved = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
-        assert saved["llm"]["api_key"] == "secret"
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -218,10 +89,8 @@ class TestNoSwallowedExceptions:
 
     _SOURCE_FILES = [
         "app.py",
-        "core/ai_engine.py",
         "core/chrome.py",
         "applyflow/browser_session.py",
-        "routes/login.py",
     ]
 
     def test_no_bare_except_pass(self):
@@ -385,7 +254,6 @@ class TestExportCleanup:
         """After export, no temp CSV files remain.  # AC-QW5.2"""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
 
         # Write config
         _write_config(tmp_path)
@@ -419,7 +287,6 @@ class TestAPIAuth:
     def test_api_token_file_created(self, tmp_path, monkeypatch):
         """AC-ME2.1: Token file is generated on first run."""
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
         from app import _get_or_create_api_token
 
         token = _get_or_create_api_token()
@@ -430,7 +297,6 @@ class TestAPIAuth:
         """AC-ME2.2: Requests without token get 401."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
         monkeypatch.delenv("AUTOAPPLY_DEV", raising=False)
 
         _write_config(tmp_path)
@@ -454,7 +320,6 @@ class TestAPIAuth:
         """AC-ME2.4: /api/health is accessible without auth."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
         monkeypatch.delenv("AUTOAPPLY_DEV", raising=False)
 
         _write_config(tmp_path)
@@ -477,7 +342,6 @@ class TestAPIAuth:
         """AC-ME2.4: AUTOAPPLY_DEV=1 bypasses auth."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
         monkeypatch.setenv("AUTOAPPLY_DEV", "1")
 
         _write_config(tmp_path)
@@ -500,7 +364,6 @@ class TestAPIAuth:
         """AC-ME2.5: Incorrect token returns 401."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
         monkeypatch.delenv("AUTOAPPLY_DEV", raising=False)
 
         _write_config(tmp_path)
@@ -535,7 +398,6 @@ class TestInputValidation:
         """AC-ME3.1: Invalid config data returns 400, not 500."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
 
         _write_config(tmp_path)
 
@@ -563,7 +425,6 @@ class TestInputValidation:
         """AC-ME3.2: Invalid status value returns 400."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
 
         _write_config(tmp_path)
 
@@ -608,7 +469,6 @@ class TestErrorHandlers:
         """AC-ME4.3: 400 errors return JSON."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
 
         from app import app
 
@@ -675,7 +535,6 @@ class TestSecurityHeaders:
         """AC-SEC1.1: API responses include X-Content-Type-Options, X-Frame-Options."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
 
         _write_config(tmp_path)
 
@@ -694,7 +553,6 @@ class TestSecurityHeaders:
         """AC-SEC1.2: API responses have no-store cache control."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
 
         _write_config(tmp_path)
 
@@ -753,30 +611,8 @@ class TestPathTraversalProtection:
         assert not _is_safe_path(str(tmp_path / "does_not_exist.pdf"))
 
 
-# ═══════════════════════════════════════════════════════════════════════════
-# NFR-SEC3: URL Validation in Login
-# ═══════════════════════════════════════════════════════════════════════════
-
-
-class TestLoginURLValidation:
-    """NFR-SEC3: Login open endpoint validates URLs properly."""
-
-    @pytest.mark.parametrize("url", [
-        "file:///etc/passwd", "javascript:alert(1)", "chrome://settings",
-        "--remote-debugging-port=9222", "https://", "",
-    ])
-    def test_rejects_non_web_addresses(self, tmp_path, monkeypatch, url):
-        """AC-SEC3.1: only http(s) addresses reach the browser command line."""
-        monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.login.find_browser", lambda: pytest.fail("browser"))
-
-        from app import app
-
-        app.config["TESTING"] = True
-
-        resp = app.test_client().post("/api/login/open", json={"url": url})
-
-        assert resp.status_code == 400
+class TestCIWorkflow:
+    """The CI workflow runs the checks the project relies on."""
 
     def test_ci_workflow_runs_pytest(self):
         """AC-ME1.1: CI workflow runs pytest."""

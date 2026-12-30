@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from answers.resume_file import ResumeError
-from applyflow.browser_session import BrowserBusy, BrowserClosed, BrowserError
+from applyflow.browser_session import BrowserClosed, BrowserError
 from applyflow.employer_page import is_employer_page
 from applyflow.models import (
     Detection,
@@ -58,7 +58,7 @@ PREPARE_TIMEOUT = 180.0
 LOOK_TIMEOUT = 30.0
 _DETAIL_LIMIT = 2000
 _WATCHED = (ItemState.READY, ItemState.SUBMITTED, ItemState.FAILED)
-_RETRYABLE = (ItemState.FAILED, ItemState.UNKNOWN, ItemState.NEEDS_SIGNIN, ItemState.DISMISSED)
+_RETRYABLE = (ItemState.FAILED, ItemState.UNKNOWN, ItemState.DISMISSED)
 _OUTCOME_FROM = (ItemState.READY, ItemState.SUBMITTED, ItemState.UNKNOWN, ItemState.FAILED)
 _AUTO_DISMISSED = ("posting_closed", "posting_dismissed", "posting_unmatched",
                    "posting_filtered")
@@ -66,7 +66,7 @@ _AUTO_DISMISSED = ("posting_closed", "posting_dismissed", "posting_unmatched",
 
 class QueueError(Exception):
     """code: queue_empty | queue_busy | item_awaiting_owner | unsupported_platform |
-    employer_hosted | signin_in_progress | company_limit | no_job_to_add"""
+    employer_hosted | company_limit | no_job_to_add"""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -90,12 +90,10 @@ class QueueService:
         self, *, store, postings, watchlist, coverage, coverage_store, legal, resume,
         applications, evidence, detector, browser, guard,
         preparers: Mapping[str, FormPreparer], gate: SubmitGate, bus: EventBus,
-        clock: Clock, needs_signin=None,
+        clock: Clock,
         human_check: Callable[[object], str | None] | None = None,
-        apply_method: Callable[[str], str] | None = None,
+        apply_method: Callable[[], str] | None = None,
         app_can_fill: Callable[[str, str], bool] | None = None,
-        has_question_reader: Callable[[str], bool] | None = None,
-        signing_in: Callable[[], bool] | None = None,
         limits: ApplicationLimits | None = None,
         learn: Callable[[str, Sequence], int] | None = None,
     ) -> None:
@@ -115,23 +113,16 @@ class QueueService:
         self.gate = gate
         self.bus = bus
         self.clock = clock
-        self.needs_signin = needs_signin
         self.human_check = human_check
-        # "own_browser" | "app_browser" per platform (#203).
-        self.apply_method = apply_method or (lambda platform: "app_browser")
+        # "own_browser" | "app_browser": the owner's choice for the forms the app can fill.
+        self.apply_method = apply_method or (lambda: "app_browser")
         # False for a posting whose form the app window cannot fill (platform, address).
         self.app_can_fill = app_can_fill or (lambda platform, url: True)
-        self.has_question_reader = has_question_reader or (lambda platform: True)
-        # True while the owner signs in: no form is opened or brought forward then.
-        self.signing_in = signing_in or (lambda: False)
         self.limits = limits            # employers' application limits (#207)
         # Keeps what the owner filled in, for the company's other jobs (#236).
         self.learn = learn
         self._typed: dict[int, list[tuple[Any, Any]]] = {}    # item id; memory only
         self._attached: dict[int, Path] = {}    # item id -> resume given to its form
-        # Automatic steps a sign-in held back (queue thread only).
-        self._deferred: tuple[int, bool] | None = None
-        self._advance_pending = False
         self._jobs: queue.Queue[tuple[int, bool] | None] = queue.Queue()
         self._approved: deque[int] = deque()
         self._watch: _Watch | None = None
@@ -144,35 +135,22 @@ class QueueService:
 
     def refresh(self) -> int:
         """Enqueue actionable postings of a trusted board with no earlier application:
-        those with 'complete' coverage (not asked of a preparer with needs_coverage
-        False) and a preparer; also 'unknown' coverage where the questions cannot be
-        read ahead (#203): applied to in the owner's own browser (no preparer
-        needed), or in the app window on a platform without a question reader.
-        Dismiss prepared and needs_signin items whose posting closed
-        ('posting_closed'), was dismissed or applied by hand, and stop items waiting
-        for a sign-in once the owner applies in their own browser. Returns added."""
+        those with 'complete' coverage; also 'unknown' coverage (the questions cannot
+        be read ahead) where the owner applies in their own browser (#203).
+        Dismiss prepared items whose posting closed ('posting_closed'), was dismissed
+        or applied by hand. Returns added."""
         added = 0
         changed = False
-        methods: dict[str, str] = {}      # the setting is read from disk once each
+        app_browser = self.apply_method() == "app_browser"      # read from disk once
         with self._lock:
             for posting in self.postings.list_actionable():
                 record = posting.record
                 platform = str(record.platform)
-                if platform not in methods:
-                    methods[platform] = self.apply_method(platform)
-                own = (methods[platform] == "own_browser"
-                       or not self.app_can_fill(platform, record.apply_url))
-                if not own and platform not in self.preparers:
+                filled = app_browser and self._can_fill(platform, record.apply_url)
+                ready = ("complete",) if filled else ("complete", "unknown")
+                coverage = self.coverage_store.get(posting.id)
+                if coverage is None or coverage.status not in ready:
                     continue
-                # A portal's questions are only visible after sign-in (SAD 032-12).
-                if own or getattr(self.preparers[platform], "needs_coverage", True):
-                    coverage = self.coverage_store.get(posting.id)
-                    # 'unknown' is all there can be before the first look at a form
-                    # whose platform has no question reader: preparing it reads them.
-                    unread = own or not self.has_question_reader(platform)
-                    ready = ("complete", "unknown") if unread else ("complete",)
-                    if coverage is None or coverage.status not in ready:
-                        continue
                 if self.applications.is_applied(platform, record.posting_id):
                     continue
                 if not self._board_trusted(posting):
@@ -180,17 +158,12 @@ class QueueService:
                 _, created, restored = self._enqueue(posting)
                 added += created
                 changed = changed or restored
-            for item in self.store.list_items(
-                    [ItemState.PREPARED, ItemState.NEEDS_SIGNIN]):
+            for item in self.store.list_items([ItemState.PREPARED]):
                 reason = self._dismissal_reason(item)
-                # Sign-in only matters while the owner applies in the app window.
-                waits_in_vain = (item.state == ItemState.NEEDS_SIGNIN
-                                 and not self._uses_app_browser(item))
-                if reason is None and not waits_in_vain:
+                if reason is None:
                     continue
                 try:
-                    target = ItemState.DISMISSED if reason else ItemState.PREPARED
-                    self.store.transition(item.id, target, reason_code=reason)
+                    self.store.transition(item.id, ItemState.DISMISSED, reason_code=reason)
                     changed = True
                 except InvalidTransition:
                     logger.info("Queue item %s changed while refreshing", item.id)
@@ -230,11 +203,7 @@ class QueueService:
                     waiting.append((-len(coverage.gaps), -posting.score, posting))
             for _, _, posting in sorted(waiting, key=lambda w: w[:2]):
                 record = posting.record
-                platform = str(record.platform)
-                own = (self.apply_method(platform) == "own_browser"
-                       or not self.app_can_fill(platform, record.apply_url))
-                if (not (own or platform in self.preparers)
-                        or self.applications.is_applied(platform, record.posting_id)
+                if (self.applications.is_applied(str(record.platform), record.posting_id)
                         or not self._board_trusted(posting)):
                     continue
                 item, _, _ = self._enqueue(posting)
@@ -297,8 +266,7 @@ class QueueService:
         """The owner was warned and goes ahead with this one posting."""
         with self._lock:
             item = self.store.get(item_id)
-            if item.state not in (ItemState.PREPARED, ItemState.FAILED,
-                                  ItemState.UNKNOWN, ItemState.NEEDS_SIGNIN):
+            if item.state not in (ItemState.PREPARED, ItemState.FAILED, ItemState.UNKNOWN):
                 raise InvalidTransition(f"{item.state}: nothing to override")
             item = self.store.set_limit_override(item_id)
         self._publish(item)
@@ -343,7 +311,7 @@ class QueueService:
         owner's statement and the item leaves the queue."""
         with self._lock:
             item = self.store.get(item_id)
-            if item.state not in (ItemState.PREPARED, ItemState.NEEDS_SIGNIN):
+            if item.state != ItemState.PREPARED:
                 return self.record_outcome(item_id, "applied")
             self._honour(item, self.evidence.add_owner_statement(queue_id=item_id))
             return self.store.get(item_id)
@@ -448,19 +416,13 @@ class QueueService:
             job = None          # nothing was opened; this tick is for watching
         if self._stop.is_set():
             return
-        if job is None and self._deferred is not None and not self.signing_in():
-            job, self._deferred = self._deferred, None
         if job is not None:
-            if not self.signing_in():
-                self._prepare(*job)
-                return
-            self._deferred = job        # watching goes on meanwhile
+            self._prepare(*job)
+            return
         if self._watch is not None:
             self._look(self._watch)
         if self._approved:
             self._open_approved()
-        elif self._advance_pending and not self.signing_in():
-            self._advance()
 
     def _loop(self) -> None:
         while not self._stop.is_set():
@@ -484,12 +446,9 @@ class QueueService:
                     self._honour(item, proofs[-1])
                 return
             result, check = self._fill(item)
-            self._remember_questions(item, result)
             self._settle(item, result, check, auto_advance)
         except _NotAllowed:
             self._fail(item, "disallowed_by_rules")
-        except BrowserBusy:
-            self._deferred = (item_id, auto_advance)    # continues after the sign-in
         except (GuardError, BrowserClosed) as e:
             self._fail(item, e.code)
         except BrowserError as e:
@@ -498,16 +457,6 @@ class QueueService:
         except Exception as e:
             logger.exception("Could not prepare queue item %s", item_id)
             self._fail(item, "prepare_failed", type(e).__name__)
-
-    def _remember_questions(self, item: QueueItem, result: PrepareResult) -> None:
-        """Save what the preparer read off the form, so the owner can answer it."""
-        if item.posting_id is None or not result.discovered:
-            return
-        try:
-            self.coverage.record_discovered(item.posting_id, result.discovered)
-        except Exception:
-            # The form is filled and open; losing the list must not fail the item.
-            logger.exception("Questions of queue item %s not saved", item.id)
 
     def _fill(self, item: QueueItem) -> tuple[PrepareResult, str | None]:
         preparer = self.preparers[item.platform]
@@ -545,16 +494,6 @@ class QueueService:
         if outcome == PrepareOutcome.FAILED:
             self._fail(item, result.reason_code or "prepare_failed", result.reason_detail)
             return
-        if outcome == PrepareOutcome.SIGN_IN_REQUIRED:
-            item = self.store.transition(item.id, ItemState.NEEDS_SIGNIN,
-                                         reason_code="sign_in_required")
-            self._publish(item)
-            if self.needs_signin is not None and self._uses_account(item):
-                self.needs_signin.signin_required(item)
-            # The rest of the queue does not wait for the sign-in.
-            if auto_advance and not self._approved:
-                self._advance()
-            return
         reason = None
         if outcome == PrepareOutcome.INCOMPLETE:
             reason = "incomplete"
@@ -569,10 +508,6 @@ class QueueService:
         self._publish(item)
         logger.info("Queue item %s is ready: %s fields filled, %s left",
                     item.id, len(result.filled), len(unfilled))
-        # These two outcomes are only reached inside the signed-in form (SAD 13.6).
-        if (outcome != PrepareOutcome.HUMAN_CHECK and self.needs_signin is not None
-                and self._uses_account(item)):
-            self.needs_signin.signed_in(item)
 
     def _look(self, watch: _Watch) -> None:
         """One read-only look at the open page, to learn what the owner's Submit did."""
@@ -696,12 +631,9 @@ class QueueService:
         self._publish(item)
 
     def _advance(self) -> None:
-        self._advance_pending = False
         try:
             self.open_next(auto_advance=True)
         except (QueueError, ResumeError, InvalidTransition) as e:
-            if isinstance(e, QueueError) and e.code == "signin_in_progress":
-                self._advance_pending = True
             logger.info("Queue did not advance: %s", e)
 
     def _open_approved(self) -> None:
@@ -724,15 +656,15 @@ class QueueService:
     def _holds(self) -> dict:
         return self.limits.holds() if self.limits is not None else {}
 
+    def _can_fill(self, platform: str, apply_url: str) -> bool:
+        return platform in self.preparers and self.app_can_fill(platform, apply_url)
+
     def _uses_app_browser(self, item: QueueItem) -> bool:
-        return (item.platform in self.preparers
-                and self.app_can_fill(item.platform, item.apply_url)
-                and self.apply_method(item.platform) == "app_browser")
+        return (self._can_fill(item.platform, item.apply_url)
+                and self.apply_method() == "app_browser")
 
     def _check_free(self, item_id: int | None) -> None:
-        """Refuse to take the browser from another item or from a sign-in."""
-        if self.signing_in():
-            raise QueueError("signin_in_progress")
+        """Refuse to take the browser from another item."""
         active = self.store.active()
         if active is not None and active.id != item_id:
             waiting = active.state in (ItemState.READY, ItemState.SUBMITTED)
@@ -818,9 +750,6 @@ class QueueService:
         except AlreadyApplied:
             logger.info("Queue item %s already has an application", item.id)
             return None
-
-    def _uses_account(self, item: QueueItem) -> bool:
-        return getattr(self.preparers.get(item.platform), "uses_account", False)
 
     def _is_allowed(self, url: str) -> bool:
         try:

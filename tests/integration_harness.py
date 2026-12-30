@@ -249,9 +249,6 @@ class World:
             if f"{url.scheme}://{url.netloc}" != APP_ORIGIN:
                 if "socket.io" in url.path:
                     route.fulfill(body=_SOCKET_STUB, content_type="application/javascript")
-                elif "chart" in url.path.lower():
-                    route.fulfill(body="window.Chart = class { destroy(){} update(){} };",
-                                  content_type="application/javascript")
                 else:
                     route.abort()
                 return

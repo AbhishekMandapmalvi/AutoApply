@@ -32,6 +32,9 @@
 .watchlist-unattended { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; }
 .watchlist-check { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; }
 .watchlist-edit { margin-top: 12px; }
+.watchlist-more { margin-top: 10px; }
+.watchlist-more summary { cursor: pointer; color: var(--text-dim); font-size: .9rem; }
+.watchlist-more[open] summary { margin-bottom: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
   #watchlist-root * { transition: none !important; animation: none !important; }

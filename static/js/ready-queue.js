@@ -114,7 +114,7 @@ export async function load() {
   let waiting;
   let applied = { items: [] };
   try {
-    await sheet.loadMethods();
+    await sheet.loadMethod();
     const query = WAITING_STATES.map(s => `state=${s}`).join('&');
     waiting = await apiJson(`/api/queue?${query}&limit=${LIMIT}`);
     if (waiting.counts && waiting.counts.applied > 0) {
@@ -310,7 +310,7 @@ async function onClick(event) {
       showError(t('ready-queue.sheet.only_own'));
       return;
     }
-    if (next && !(await sheet.explain(next.platform))) return;
+    if (next && !(await sheet.explain())) return;
   }
 
   const autoAdvance = { auto_advance: root.querySelector('#ready-queue-auto').checked };

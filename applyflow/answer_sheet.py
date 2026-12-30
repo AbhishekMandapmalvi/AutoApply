@@ -59,8 +59,7 @@ from monitor.models import Posting
 logger = logging.getLogger(__name__)
 
 # States in which the owner may still have to send the application themselves.
-_OPENABLE = (ItemState.PREPARED, ItemState.READY, ItemState.FAILED, ItemState.UNKNOWN,
-             ItemState.NEEDS_SIGNIN)
+_OPENABLE = (ItemState.PREPARED, ItemState.READY, ItemState.FAILED, ItemState.UNKNOWN)
 
 
 class SheetError(Exception):

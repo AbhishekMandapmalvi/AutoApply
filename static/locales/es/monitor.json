@@ -11,7 +11,7 @@
   "run_now_started": "Revisando todas las empresas.",
   "schedule": "Calendario de revisiones",
   "schedule_count": "Calendario de revisiones (empresas: {count})",
-  "no_companies": "Todavía no hay empresas compatibles. Añádelas en la pantalla Empresas.",
+  "no_companies": "Todavía no se revisa ninguna empresa. Añade una en Ofertas, Empresas.",
   "column_company": "Empresa",
   "column_last": "Última revisión",
   "column_next": "Próxima revisión",
